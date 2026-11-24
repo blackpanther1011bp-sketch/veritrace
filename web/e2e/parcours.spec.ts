@@ -53,6 +53,54 @@ test.describe("Scanner un vêtement", () => {
     expect(signalement).toMatchObject({ ean: EAN_INCONNU, brand: "Marque test" });
   });
 
+  test("étiquette recopiée à la main : note calculée tout de suite, ajout envoyé pour vérification", async ({ page }) => {
+    const ecritures = await simulerSupabase(page, { produit: null });
+    let demande: Record<string, unknown> | null = null;
+    await page.route(/supabase\.co\/functions\/v1\/outils/, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
+      demande = route.request().postDataJSON();
+      const product = { ...PRODUIT, ean: "L0123456789ab", name: "T-shirt", brand: { ...PRODUIT.brand, name: "Marque test" } };
+      return route.fulfill({
+        status: 200,
+        headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+        body: JSON.stringify({ ok: true, code: "L0123456789ab", method: "texte", published: false, product }),
+      });
+    });
+    await page.goto(`/#/ajouter/${EAN_INCONNU}`);
+    await expect(page.getByText("sa note est calculée tout de suite")).toBeVisible();
+    await page.getByLabel("Marque", { exact: true }).fill("Marque test");
+    await page.getByLabel("Nom du vêtement").fill("T-shirt col rond noir");
+    await page.getByLabel("Catégorie").selectOption("T-shirt");
+    await page.getByLabel("Composition").fill("60 % coton, 40 % polyester");
+    await page.getByLabel("Fabriqué en (facultatif)").fill("Maroc");
+    await page.getByRole("button", { name: "Calculer la note" }).click();
+    await expect(page).toHaveURL(/#\/p\/L0123456789ab$/);
+    await expect(page.getByText("Impact élevé")).toBeVisible();
+    expect(demande).toMatchObject({ action: "lire_etiquette", text: "60 % coton, 40 % polyester\nMade in Maroc", category: "T-shirt", ean: EAN_INCONNU, brand: "Marque test" });
+    expect(demande).not.toHaveProperty("image");
+    const ajout = await ecritureDans(page, ecritures, "product_submissions");
+    expect(ajout).toMatchObject({ ean: EAN_INCONNU, brand_name: "Marque test", composition: "60 % coton, 40 % polyester" });
+  });
+
+  test("étiquette recopiée, calcul impossible : l'ajout part quand même pour vérification", async ({ page }) => {
+    const ecritures = await simulerSupabase(page, { produit: null });
+    await page.route(/supabase\.co\/functions\/v1\/outils/, (route) =>
+      route.fulfill({
+        status: 400,
+        headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+        body: JSON.stringify({ ok: false, error: "matiere_non_prise_en_charge", message: "Matière non prise en charge." }),
+      }),
+    );
+    await page.goto(`/#/ajouter/${EAN_INCONNU}`);
+    await page.getByLabel("Marque", { exact: true }).fill("Marque test");
+    await page.getByLabel("Nom du vêtement").fill("Veste");
+    await page.getByLabel("Catégorie").selectOption("Veste");
+    await page.getByLabel("Composition").fill("100 % cuir");
+    await page.getByRole("button", { name: "Calculer la note" }).click();
+    await expect(page.getByText("Merci, c'est envoyé !")).toBeVisible();
+    await ecritureDans(page, ecritures, "product_submissions");
+  });
+
   test("serveur en panne : message clair et bouton Réessayer", async ({ page }) => {
     await simulerSupabase(page, { produit: "panne" });
     await page.goto(`/#/p/${EAN}`);

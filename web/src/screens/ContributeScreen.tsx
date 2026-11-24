@@ -5,10 +5,19 @@ import { formatEan } from "../lib/barcode";
 import { identify } from "../lib/identify";
 import { t, tv } from "../lib/i18n";
 import { CATEGORIES, checkComposition, compressPhoto, COUNTRIES, submitContribution, uploadLabelPhoto } from "../lib/contribute";
+import { readLabel } from "../lib/outils";
 import { navigate } from "../lib/router";
 import { track } from "../lib/track";
 
 type Status = "idle" | "sending" | "sent" | "error";
+
+/** Texte d'étiquette reconstitué à partir de la saisie, lu par le serveur comme une étiquette photographiée. */
+export function typedLabelText(composition: string, country: string): string {
+  const typed = composition.trim();
+  // « coton » seul (accepté par le formulaire) veut dire 100 % coton
+  const compo = typed.includes("%") ? typed : `100 % ${typed}`;
+  return country.trim() ? `${compo}\nMade in ${country.trim()}` : compo;
+}
 
 export function ContributeScreen({ ean }: { ean: string }) {
   const [brand, setBrand] = useState("");
@@ -71,13 +80,26 @@ export function ContributeScreen({ ean }: { ean: string }) {
     setTouched(true);
     if (!valid) return;
     setStatus("sending");
-    try {
-      const photoPath = photo ? await uploadLabelPhoto(photo) : null;
-      await submitContribution({ ean, brandName: brand, name, category, composition, countryMaking: country, photoPath });
-      track("contribution_sent", { ean });
+    // 1. La note est calculée tout de suite, avec le même calcul que la lecture d'étiquette (Ecobalyse) ;
+    // 2. l'ajout part aussi pour vérification, pour enrichir la base commune.
+    const [reading, contribution] = await Promise.allSettled([
+      readLabel({ photo, text: typedLabelText(composition, country), category, ean, brand }),
+      (async () => {
+        const photoPath = photo ? await uploadLabelPhoto(photo) : null;
+        await submitContribution({ ean, brandName: brand, name, category, composition, countryMaking: country, photoPath });
+      })(),
+    ]);
+    if (contribution.status === "fulfilled") track("contribution_sent", { ean });
+    if (reading.status === "fulfilled") {
+      track("label_read", { ean: reading.value.product.ean, grade: reading.value.product.global_grade });
+      navigate(`/p/${reading.value.product.ean}`, { replace: true });
+      return;
+    }
+    // note impossible à calculer (matière non prise en charge, réseau…) : l'ajout reste vérifié par l'équipe
+    if (contribution.status === "fulfilled") {
       setStatus("sent");
       window.scrollTo(0, 0);
-    } catch {
+    } else {
       setStatus("error");
     }
   }
@@ -189,7 +211,7 @@ export function ContributeScreen({ ean }: { ean: string }) {
       </main>
       <footer className="actions">
         <button type="submit" form="contribute" className="btn btn-primary" disabled={status === "sending"}>
-          {status === "sending" ? t("common.sending") : t("contrib.submit")}
+          {status === "sending" ? t("label.computing") : t("label.compute")}
         </button>
       </footer>
     </div>

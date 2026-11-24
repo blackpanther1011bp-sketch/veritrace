@@ -248,7 +248,7 @@ export const it: Dict = {
   // Aggiungi un capo
   "contrib.header": "Aggiungi questo capo",
   "contrib.sentText": "Il team VeriTrace verifica il tuo contributo, poi il capo viene valutato con Ecobalyse, il metodo ufficiale francese.",
-  "contrib.lead": "Ricopia l'etichetta cucita all'interno del capo. Verifichiamo ogni contributo prima di valutarlo.",
+  "contrib.lead": "Ricopia l'etichetta cucita all'interno del capo: il voto viene calcolato subito.",
   "contrib.brand": "Marca",
   "contrib.brandPlaceholder": "Es. Defacto, Zara, Marwa…",
   "contrib.brandMissing": "Indica la marca.",

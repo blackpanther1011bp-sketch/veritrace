@@ -248,7 +248,7 @@ export const es: Dict = {
   // Añadir una prenda
   "contrib.header": "Añadir esta prenda",
   "contrib.sentText": "El equipo de VeriTrace verifica tu aportación y después la prenda se valora con Ecobalyse, el método oficial francés.",
-  "contrib.lead": "Copia la etiqueta cosida en el interior de la prenda. Verificamos cada aportación antes de valorarla.",
+  "contrib.lead": "Copia la etiqueta cosida en el interior de la prenda: su nota se calcula al momento.",
   "contrib.brand": "Marca",
   "contrib.brandPlaceholder": "Ej. Defacto, Zara, Marwa…",
   "contrib.brandMissing": "Indica la marca.",

@@ -248,7 +248,7 @@ export const en: Dict = {
   // Add a garment
   "contrib.header": "Add this garment",
   "contrib.sentText": "The VeriTrace team checks your entry, then the garment is rated with Ecobalyse, the official French method.",
-  "contrib.lead": "Copy the label sewn inside the garment. We check every entry before rating it.",
+  "contrib.lead": "Copy the label sewn inside the garment: its rating is calculated right away.",
   "contrib.brand": "Brand",
   "contrib.brandPlaceholder": "E.g. Defacto, Zara, Marwa…",
   "contrib.brandMissing": "Enter the brand.",

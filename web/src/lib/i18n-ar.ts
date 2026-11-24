@@ -259,7 +259,7 @@ export const ar: Dict = {
   // Ajouter un vêtement
   "contrib.header": "إضافة هذه القطعة",
   "contrib.sentText": "يتحقّق فريق VeriTrace من إضافتك، ثم تُقيَّم القطعة بواسطة Ecobalyse، المنهجية الفرنسية الرسمية.",
-  "contrib.lead": "انسخ معلومات الملصق المخيط داخل القطعة. نتحقّق من كل إضافة قبل تقييمها.",
+  "contrib.lead": "انسخ معلومات الملصق المخيط داخل القطعة: يُحسب التقييم فورًا.",
   "contrib.brand": "العلامة التجارية",
   "contrib.brandPlaceholder": "مثال: Defacto، Zara، Marwa…",
   "contrib.brandMissing": "أدخل العلامة التجارية.",

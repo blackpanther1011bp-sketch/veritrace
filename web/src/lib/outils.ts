@@ -58,11 +58,12 @@ export interface LabelResult {
  * Envoie le texte lu sur la photo (et la photo, gardée pour la vérification) : le serveur en tire la
  * composition et le pays, calcule la note avec Ecobalyse et renvoie la fiche prête à afficher.
  */
-export async function readLabel(input: { photo: Blob; text: string; category: string; ean: string | null; brand: string }): Promise<LabelResult> {
+export async function readLabel(input: { photo: Blob | null; text: string; category: string; ean: string | null; brand: string }): Promise<LabelResult> {
   const result = await callOutils<LabelResult>({
     action: "lire_etiquette",
     text: input.text.slice(0, 4000),
-    image: await blobToDataUrl(input.photo),
+    // la photo est facultative quand l'étiquette a été recopiée à la main
+    image: input.photo ? await blobToDataUrl(input.photo) : undefined,
     category: input.category,
     ean: input.ean,
     brand: input.brand.trim() || null,

@@ -252,7 +252,7 @@ export const fr = {
   "contrib.header": "Ajouter ce vêtement",
   "contrib.sentText":
     "L'équipe VeriTrace vérifie votre ajout, puis le vêtement est noté avec Ecobalyse, la méthode officielle française.",
-  "contrib.lead": "Recopiez l'étiquette cousue à l'intérieur du vêtement. Nous vérifions chaque ajout avant de le noter.",
+  "contrib.lead": "Recopiez l'étiquette cousue à l'intérieur du vêtement : sa note est calculée tout de suite.",
   "contrib.brand": "Marque",
   "contrib.brandPlaceholder": "Ex. Defacto, Zara, Marwa…",
   "contrib.brandMissing": "Indiquez la marque.",
