@@ -10,7 +10,8 @@ import { IconInfo } from "./Icons";
  * 10 / 30 / 60 / 80 % du registre officiel, à poids égal), avec la ligne du vêtement mise en avant.
  */
 export function GradeMethodCard({ product }: { product: Product }) {
-  const here = product.env_grade;
+  // produits de démonstration : pas de coût Ecobalyse, on met en avant la lettre affichée sur la fiche
+  const here = product.env_grade ?? (product.data_source === "demo" ? product.global_grade : null);
   return (
     <section className="card grade-method" aria-labelledby="grade-method-title">
       <h2 id="grade-method-title" className="grade-method-title">
