@@ -358,6 +358,15 @@ button {
 .seg-on { background: var(--card); color: var(--ink); font-weight: 700; }
 .lead { margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--muted); }
 .breakdown { padding: 18px 16px; display: flex; flex-direction: column; gap: 18px; }
+
+/* « Comment la lettre est calculée » */
+.grade-method { padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.grade-method p { margin: 0; }
+.grade-method-title { margin: 0; font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
+.grade-method-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.grade-method-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; font-size: var(--text-sm); }
+.grade-method-row.is-here { font-weight: 600; }
+.grade-method-here { margin-inline-start: auto; font-size: var(--text-xs); font-weight: 700; white-space: nowrap; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 4px; }
 .note {

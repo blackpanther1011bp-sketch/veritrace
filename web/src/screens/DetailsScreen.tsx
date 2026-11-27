@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Header } from "../components/Header";
 import { IconArrow, IconInfo } from "../components/Icons";
-import { SourcesCard } from "../components/Sources";
+import { GradeMethodCard, SourcesCard } from "../components/Sources";
 import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT, STATUS_LABEL, STATUS_STYLE } from "../lib/grades";
 import { monthNames, t } from "../lib/i18n";
 import { navigate } from "../lib/router";
@@ -93,6 +93,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
                 </div>
               ))}
             </section>
+            <GradeMethodCard product={product} />
             <SourcesCard product={product} />
           </>
         ) : (

@@ -35,6 +35,16 @@ test.describe("Scanner un vêtement", () => {
     await expect(page).not.toHaveURL(/#\/p\//);
   });
 
+  test("comprendre la note : barème des lettres, ligne du vêtement mise en avant", async ({ page }) => {
+    await simulerSupabase(page);
+    await page.goto(`/#/p/${EAN}/details`);
+    await expect(page.getByRole("heading", { name: "Comment la lettre est calculée" })).toBeVisible();
+    const bareme = page.getByRole("list", { name: "Barème de la note environnement" });
+    await expect(bareme.getByRole("listitem")).toHaveCount(5);
+    await expect(bareme.getByRole("listitem").filter({ hasText: "Ce vêtement" })).toContainText("Entre 60 et 80 %");
+    await expect(page.getByText("arrondie vers la meilleure lettre")).toBeVisible();
+  });
+
   test("alternatives mieux notées", async ({ page }) => {
     await simulerSupabase(page);
     await page.goto(`/#/p/${EAN}/alternatives`);

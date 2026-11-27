@@ -1,8 +1,37 @@
+import { GRADE_TINT, GRADES } from "../lib/grades";
 import { CONFIDENCE_HELP, CONFIDENCE_LABEL, CONFIDENCE_STYLE, formatDate, formatNumber, isWebLink, SOURCE_LABEL } from "../lib/reliability";
 import { t } from "../lib/i18n";
 import type { Product } from "../lib/types";
 import { GradeBadge } from "./Grade";
 import { IconInfo } from "./Icons";
+
+/**
+ * « Comment la lettre est calculée » : barème de la note environnement (méthode VeriTrace notes v2, quantiles
+ * 10 / 30 / 60 / 80 % du registre officiel, à poids égal), avec la ligne du vêtement mise en avant.
+ */
+export function GradeMethodCard({ product }: { product: Product }) {
+  const here = product.env_grade;
+  return (
+    <section className="card grade-method" aria-labelledby="grade-method-title">
+      <h2 id="grade-method-title" className="grade-method-title">
+        {t("method.title")}
+      </h2>
+      <p className="muted-sm">{t("method.intro")}</p>
+      <ul className="grade-method-list" aria-label={t("method.aria")}>
+        {GRADES.map((g) => (
+          <li key={g} className={g === here ? "grade-method-row is-here" : "grade-method-row"} style={g === here ? { background: GRADE_TINT[g] } : undefined}>
+            <GradeBadge grade={g} size={28} />
+            <span>{t(`method.${g}`)}</span>
+            {g === here && <span className="grade-method-here">{t("method.here")}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="muted-sm">{t("method.carbon")}</p>
+      <p className="muted-sm">{t("method.global")}</p>
+      <p className="muted-sm">{t("method.missing")}</p>
+    </section>
+  );
+}
 
 /** Pastille de fiabilité (« Coût officiel » pour le registre, « Démo » pour les produits fictifs). */
 export function ConfidencePill({ product }: { product: Product }) {
@@ -101,8 +130,6 @@ export function SourcesCard({ product }: { product: Product }) {
           </div>
         </aside>
       )}
-
-      <p className="muted-sm">{t("sources.gradeMethod")}</p>
 
       <div className="sources-links">
         {product.passport_id && (
