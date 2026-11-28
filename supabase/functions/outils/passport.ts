@@ -32,7 +32,7 @@ export interface PassportInput {
   workshops: Workshop[];
 }
 
-const text =(v: unknown, max: number): string | null => {
+const text = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
   const t = v.replace(/\s+/g, " ").trim();
   return t.length === 0 ? null : t.slice(0, max);
