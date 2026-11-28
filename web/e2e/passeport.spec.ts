@@ -114,3 +114,65 @@ test("page passeport : aucune erreur d'accessibilité (WCAG 2.2 AA)", async ({ p
   });
   expect(violations).toEqual([]);
 });
+
+test("ateliers : la page ne demande que les ateliers publics et affiche leur nom", async ({ page }) => {
+  await simulerPasseports(page, [PASSEPORT]);
+  let demande: URL | null = null;
+  await page.route(/supabase\.co\/rest\/v1\/passport_workshops/, (route) => {
+    demande = new URL(route.request().url());
+    return route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify([{ stage: "confection", name: "Atelier Atlas" }]),
+    });
+  });
+  await page.goto(`/passeport/${ID}`);
+  await expect(page.getByText("Atelier Atlas")).toBeVisible();
+  await expect(page.getByText("Le nom d'un atelier n'est publié qu'avec l'accord du fabricant.")).toBeVisible();
+  expect(demande!.searchParams.get("is_public")).toBe("eq.true");
+  expect(demande!.searchParams.get("passport_id")).toBe(`eq.${ID}`);
+});
+
+test("ateliers : sans table ou sans atelier public, la page s'affiche normalement", async ({ page }) => {
+  await simulerPasseports(page, [PASSEPORT]);
+  await page.goto(`/passeport/${ID}`);
+  await expect(page.getByText("T-shirt Atlas").first()).toBeVisible();
+  await expect(page.getByText("Atelier Atlas")).toHaveCount(0);
+});
+
+test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", async ({ page }) => {
+  await simulerPasseports(page, [PASSEPORT]);
+  let envoi: Record<string, unknown> | null = null;
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
+    envoi = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify({ ok: true, id: ID, passport: { ...PASSEPORT, workshops: [{ stage: "confection", name: "Atelier Atlas" }] } }),
+    });
+  });
+  await page.goto("/#/fabricants");
+  await expect(page.getByText("seule l'équipe VeriTrace voit ces noms")).toBeVisible();
+  await page.getByLabel("Nom de l'entreprise").fill("Atelier Nour");
+  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
+  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
+  await page.getByLabel("Poids (grammes)").fill("160");
+  await page.getByLabel("Composition", { exact: true }).fill("100 % coton");
+  // pas de case « public » tant qu'aucun nom n'est saisi
+  await expect(page.getByLabel("Afficher publiquement")).toHaveCount(0);
+  await page.getByLabel("Teinture — Nom de l'atelier").fill("Teinturerie du Nord");
+  await page.getByLabel("Confection — Nom de l'atelier").fill("  Atelier Atlas ");
+  await expect(page.getByLabel("Afficher publiquement")).toHaveCount(2);
+  await expect(page.getByLabel("Afficher publiquement").first()).not.toBeChecked();
+  await page.getByLabel("Afficher publiquement").nth(1).check();
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
+  expect(envoi).toMatchObject({
+    action: "creer_passeport",
+    workshops: [
+      { stage: "teinture", name: "Teinturerie du Nord", public: false },
+      { stage: "confection", name: "Atelier Atlas", public: true },
+    ],
+  });
+});

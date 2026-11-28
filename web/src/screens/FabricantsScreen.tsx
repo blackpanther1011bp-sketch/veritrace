@@ -4,7 +4,7 @@ import { Header } from "../components/Header";
 import { IconCheck, IconInfo } from "../components/Icons";
 import { CATEGORIES, checkComposition, COUNTRIES } from "../lib/contribute";
 import { t, tv } from "../lib/i18n";
-import { createPassport, ServiceError, type PassportForm } from "../lib/outils";
+import { createPassport, ServiceError, type PassportForm, type WorkshopEntry } from "../lib/outils";
 import { navigate } from "../lib/router";
 import { track } from "../lib/track";
 
@@ -24,12 +24,18 @@ const EMPTY: PassportForm = {
   air_transport_pct: "0",
 };
 
+/** Un atelier facultatif par étape, privé par défaut. */
+const NO_WORKSHOPS: WorkshopEntry[] = (["filature", "tissage", "teinture", "confection"] as const).map((stage) => ({ stage, name: "", public: false }));
+const STAGE_LABEL = { filature: "maker.spinning", tissage: "maker.fabric", teinture: "maker.dyeing", confection: "maker.making" } as const;
+
 /**
  * Espace fabricants : une usine (ex. au Maroc, qui exporte vers l'Europe) décrit un produit et obtient son
  * coût environnemental officiel (Ecobalyse) et un passeport numérique public avec QR code.
  */
 export function FabricantsScreen() {
   const [form, setForm] = useState<PassportForm>(EMPTY);
+  const [workshops, setWorkshops] = useState<WorkshopEntry[]>(NO_WORKSHOPS);
+  const setWorkshop = (i: number, change: Partial<WorkshopEntry>) => setWorkshops((ws) => ws.map((w, j) => (j === i ? { ...w, ...change } : w)));
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +59,7 @@ export function FabricantsScreen() {
     if (!valid) return;
     setSending(true);
     try {
-      const p = await createPassport(form);
+      const p = await createPassport(form, workshops);
       track("passport_created", p.gtin ? { ean: p.gtin, grade: p.env_grade } : { grade: p.env_grade });
       navigate(`/passeport/${p.id}`);
     } catch (err) {
@@ -177,6 +183,34 @@ export function FabricantsScreen() {
               <option key={c} value={c} label={tv(c)} />
             ))}
           </datalist>
+
+          <p className="form-section">{t("maker.workshops")}</p>
+          <p className="muted-sm">{t("maker.workshopsHelp")}</p>
+          {workshops.map((w, i) => (
+            <div key={w.stage} className="stack-6 workshop-field">
+              <label htmlFor={`f-atelier-${w.stage}`} className="field-label">
+                {t(STAGE_LABEL[w.stage])}
+              </label>
+              <input
+                id={`f-atelier-${w.stage}`}
+                className="input"
+                maxLength={120}
+                autoComplete="off"
+                dir="auto"
+                placeholder={t("maker.workshopPlaceholder")}
+                // même libellé visible que le pays de l'étape : on précise qu'il s'agit du nom de l'atelier
+                aria-label={`${t(STAGE_LABEL[w.stage])} — ${t("maker.workshopPlaceholder")}`}
+                value={w.name}
+                onChange={(e) => setWorkshop(i, { name: e.target.value })}
+              />
+              {w.name.trim() && (
+                <label className="check-row">
+                  <input type="checkbox" checked={w.public} onChange={(e) => setWorkshop(i, { public: e.target.checked })} />
+                  {t("maker.workshopPublic")}
+                </label>
+              )}
+            </div>
+          ))}
           <div className="stack-6">
             <label htmlFor="f-air" className="field-label">
               {t("maker.transport")}

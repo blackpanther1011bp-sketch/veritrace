@@ -103,11 +103,13 @@ export function PassportScreen({ id }: { id: string }) {
     }
   }
   const maxStage = Math.max(...p.stages.map((s) => s.ecs), 1);
-  const chain: [string, string | null][] = [
-    [t("maker.spinning"), p.country_spinning],
-    [t("maker.fabric"), p.country_fabric],
-    [t("maker.dyeing"), p.country_dyeing],
-    [t("maker.making"), p.country_making],
+  // nom d'atelier : seulement ceux que le fabricant a choisi de rendre publics
+  const workshop = (stage: string) => p.workshops?.find((w) => w.stage === stage)?.name ?? null;
+  const chain: [string, string | null, string | null][] = [
+    [t("maker.spinning"), p.country_spinning, workshop("filature")],
+    [t("maker.fabric"), p.country_fabric, workshop("tissage")],
+    [t("maker.dyeing"), p.country_dyeing, workshop("teinture")],
+    [t("maker.making"), p.country_making, workshop("confection")],
   ];
 
   return (
@@ -163,13 +165,21 @@ export function PassportScreen({ id }: { id: string }) {
 
         <p className="lead">{t("passport.chain")}</p>
         <ol className="card chain">
-          {chain.map(([step, country]) => (
+          {chain.map(([step, country, atelier]) => (
             <li key={step}>
               <span className="chain-step">{step}</span>
-              <span className={country ? "info-value" : "muted-sm"}>{country ?? t("passport.notFilled")}</span>
+              <span className="chain-place">
+                <span className={country ? "info-value" : "muted-sm"}>{country ?? t("passport.notFilled")}</span>
+                {atelier && (
+                  <span className="muted-sm" dir="auto">
+                    {atelier}
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ol>
+        <p className="muted-sm">{t("passport.workshopsNote")}</p>
 
         <p className="lead">{t("passport.stages")}</p>
         <section className="card breakdown">

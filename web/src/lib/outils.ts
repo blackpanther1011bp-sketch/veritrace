@@ -2,7 +2,7 @@ import { rememberProduct } from "./api";
 import { normalizeGtin, isValidGtin } from "./barcode";
 import { serverMessage, t } from "./i18n";
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
-import type { Passport, Product } from "./types";
+import type { Passport, Product, PublicWorkshop, WorkshopStage } from "./types";
 
 /** Erreur expliquée par le serveur (message en français, prêt à afficher). */
 export class ServiceError extends Error {
@@ -89,15 +89,34 @@ export interface PassportForm {
   air_transport_pct: string;
 }
 
-export async function createPassport(form: PassportForm): Promise<Passport> {
-  const r = await callOutils<{ passport: Passport }>({ action: "creer_passeport", ...form });
+/** Atelier saisi dans le formulaire fabricant : privé tant que « public » n'est pas coché. */
+export interface WorkshopEntry {
+  stage: WorkshopStage;
+  name: string;
+  public: boolean;
+}
+
+export async function createPassport(form: PassportForm, workshops: WorkshopEntry[] = []): Promise<Passport> {
+  const filled = workshops.filter((w) => w.name.trim().length > 0).map((w) => ({ ...w, name: w.name.trim() }));
+  const r = await callOutils<{ passport: Passport }>({ action: "creer_passeport", ...form, workshops: filled });
   return r.passport;
 }
 
+/** Ateliers publics d'un passeport (la règle d'accès de la base ne renvoie jamais les ateliers privés). */
+async function fetchPublicWorkshops(id: string): Promise<PublicWorkshop[]> {
+  const { data, error } = await supabase.from("passport_workshops").select("stage,name").eq("passport_id", id).eq("is_public", true);
+  // table absente ou indisponible : la page du passeport s'affiche quand même, sans noms d'ateliers
+  if (error) return [];
+  return (data as PublicWorkshop[] | null) ?? [];
+}
+
 export async function fetchPassport(id: string): Promise<Passport | null> {
-  const { data, error } = await supabase.from("passports").select("*").eq("id", id).maybeSingle();
+  const [{ data, error }, workshops] = await Promise.all([
+    supabase.from("passports").select("*").eq("id", id).maybeSingle(),
+    fetchPublicWorkshops(id),
+  ]);
   if (error) throw error;
-  return (data as Passport | null) ?? null;
+  return data ? { ...(data as Passport), workshops } : null;
 }
 
 // ---------------------------------------------------------------------------------------------

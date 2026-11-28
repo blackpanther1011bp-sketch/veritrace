@@ -4,6 +4,17 @@
 import { buildQuery, type BuiltQuery, type Country, DraftError, type DraftInput, mapCountry, parseComposition } from "./core.ts";
 import { ecoProductOfCategory, LabelError } from "./label.ts";
 
+/** Étapes de la chaîne pour lesquelles le fabricant peut nommer un atelier. */
+export const WORKSHOP_STAGES = ["filature", "tissage", "teinture", "confection"] as const;
+export type WorkshopStage = (typeof WORKSHOP_STAGES)[number];
+
+/** Atelier déclaré par le fabricant : privé par défaut (vu seulement par VeriTrace pour la vérification). */
+export interface Workshop {
+  stage: WorkshopStage;
+  name: string;
+  is_public: boolean;
+}
+
 export interface PassportInput {
   company: string;
   city: string | null;
@@ -18,9 +29,10 @@ export interface PassportInput {
   country_dyeing: Country | null;
   country_making: Country;
   air_transport_ratio: number | null;
+  workshops: Workshop[];
 }
 
-const text = (v: unknown, max: number): string | null => {
+const text =(v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
   const t = v.replace(/\s+/g, " ").trim();
   return t.length === 0 ? null : t.slice(0, max);
@@ -47,6 +59,25 @@ function country(v: unknown, label: string, required = false): Country | null {
     if (e instanceof DraftError) throw new LabelError("pays", `Pays de ${label} non reconnu : « ${t} ».`);
     throw e;
   }
+}
+
+/**
+ * Ateliers facultatifs, un par étape au plus. Un nom vide est ignoré ; « public » doit valoir true pour être
+ * publié (tout autre valeur, ou son absence, garde le nom privé).
+ */
+export function validateWorkshops(v: unknown): Workshop[] {
+  if (!Array.isArray(v)) return [];
+  const out: Workshop[] = [];
+  for (const item of v.slice(0, 8)) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const stage = WORKSHOP_STAGES.find((s) => s === o.stage);
+    const name = text(o.name, 120);
+    if (!stage || !name || out.some((w) => w.stage === stage)) continue;
+    if (name.length < 2) throw new LabelError("atelier", "Le nom d'un atelier doit faire au moins 2 caractères.");
+    out.push({ stage, name, is_public: o.public === true });
+  }
+  return out;
 }
 
 /** Vérifie la saisie du formulaire fabricant ; message clair en cas d'erreur. */
@@ -92,6 +123,7 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     country_dyeing: country(body.country_dyeing, "teinture"),
     country_making: country(body.country_making, "confection", true)!,
     air_transport_ratio: air,
+    workshops: validateWorkshops(body.workshops),
   };
 }
 

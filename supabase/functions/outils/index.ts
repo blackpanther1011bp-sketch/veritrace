@@ -333,7 +333,9 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
   const stages = stagesFromLifeCycle(response.lifeCycle);
   const version = await ecobalyseVersion();
   const id = passportId(crypto.getRandomValues(new Uint8Array(6)));
-  const [row] = await sql`
+  // passeport et ateliers enregistrés ensemble (les ateliers privés vont dans une table non lisible par le public)
+  const row = await sql.begin(async (tx) => {
+    const [created] = await tx`
     insert into public.passports (
       id, gtin, company, city, product_name, reference, category, eco_product, composition, mass_kg,
       country_spinning, country_fabric, country_dyeing, country_making, air_transport_ratio,
@@ -349,7 +351,16 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
       ${sql.json(built.notes)}, ${built.confidence}, ${`Ecobalyse${version ? ` (API ${version})` : ""} · ${SCORING_VERSION}`}
     )
     returning *`;
-  return reply(200, { ok: true, id, passport: row });
+    for (const w of input.workshops) {
+      await tx`
+        insert into public.passport_workshops (passport_id, stage, name, is_public)
+        values (${id}, ${w.stage}, ${w.name}, ${w.is_public})`;
+    }
+    return created;
+  });
+  // la réponse ne renvoie que les ateliers publics, comme la page publique du passeport
+  const publicWorkshops = input.workshops.filter((w) => w.is_public).map(({ stage, name }) => ({ stage, name }));
+  return reply(200, { ok: true, id, passport: { ...row, workshops: publicWorkshops } });
 }
 
 // ---------------------------------------------------------------------------------------------

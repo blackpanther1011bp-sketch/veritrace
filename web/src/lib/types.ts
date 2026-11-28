@@ -103,4 +103,13 @@ export interface Passport {
   methodology: string;
   verified: boolean;
   created_at: string;
+  /** ateliers que le fabricant a choisi de rendre publics (les autres restent privés, vus seulement par VeriTrace) */
+  workshops?: PublicWorkshop[];
+}
+
+export type WorkshopStage = "filature" | "tissage" | "teinture" | "confection";
+
+export interface PublicWorkshop {
+  stage: WorkshopStage;
+  name: string;
 }

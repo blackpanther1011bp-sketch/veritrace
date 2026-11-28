@@ -172,3 +172,25 @@ test("adresse du client : les adresses internes de l'hébergeur sont ignorées (
   assert.equal(isInternalIp("172.32.0.1"), false);
   assert.equal(isInternalIp("faux-1"), true);
 });
+
+test("passeport : ateliers facultatifs, privés par défaut", () => {
+  assert.deepEqual(validatePassport(form).workshops, []);
+  const p = validatePassport({
+    ...form,
+    workshops: [
+      { stage: "confection", name: "  Atelier   Atlas  ", public: true },
+      { stage: "teinture", name: "Teinturerie du Nord" },
+      { stage: "tissage", name: "Tissage Sud", public: "true" },
+      { stage: "filature", name: "" },
+      { stage: "confection", name: "Doublon" },
+      { stage: "lavage", name: "Étape inconnue", public: true },
+    ],
+  });
+  assert.deepEqual(p.workshops, [
+    { stage: "confection", name: "Atelier Atlas", is_public: true },
+    { stage: "teinture", name: "Teinturerie du Nord", is_public: false },
+    { stage: "tissage", name: "Tissage Sud", is_public: false },
+  ]);
+  err(() => validatePassport({ ...form, workshops: [{ stage: "filature", name: "X" }] }), "atelier");
+  assert.deepEqual(validatePassport({ ...form, workshops: "pas une liste" }).workshops, []);
+});
