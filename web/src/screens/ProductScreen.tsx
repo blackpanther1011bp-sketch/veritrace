@@ -132,9 +132,10 @@ export function ProductScreen({ ean }: { ean: string }) {
   const hasAlternatives = altCount !== null && altCount > 0;
 
   return (
-    <div className="screen">
+    <div className="screen screen-wide">
       {header}
-      <main className="content">
+      <main className="content two-cols">
+        <div className="col">
         <section className="card product-card">
           <div className="product-thumb">
             <CategoryIcon category={product.category} />
@@ -167,7 +168,9 @@ export function ProductScreen({ ean }: { ean: string }) {
             <span className="muted-sm">{product.data_source === "registre" ? t("product.costOfficial") : t("product.costEstimated")}</span>
           </section>
         )}
+        </div>
 
+        <div className="col">
         <button type="button" className="row-card ar3d-open" onClick={() => setArOpen(true)}>
           <span className="ar3d-open-icon">
             <IconCube size={24} />
@@ -216,6 +219,7 @@ export function ProductScreen({ ean }: { ean: string }) {
             <ConfidencePill product={product} />
           </button>
         </section>
+        </div>
       </main>
 
       <footer className="actions">

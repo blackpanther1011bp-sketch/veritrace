@@ -79,9 +79,10 @@ export function FabricantsScreen() {
   );
 
   return (
-    <div className="screen">
+    <div className="screen screen-wide">
       <Header title={t("maker.title")} backTo="/" backLabel={t("common.backHome")} />
-      <main className="content">
+      <main className="content two-cols">
+        <div className="col col-side col-sticky">
         <section className="card maker-intro">
           <p className="maker-title">{t("maker.headline")}</p>
           <ul className="benefits">
@@ -97,6 +98,8 @@ export function FabricantsScreen() {
           </ul>
           <p className="muted-sm">{t("maker.eu")}</p>
         </section>
+        </div>
+        <div className="col">
 
         <form id="maker" className="card form" onSubmit={submit} noValidate>
           <p className="form-section">{t("maker.company")}</p>
@@ -239,8 +242,9 @@ export function FabricantsScreen() {
           {t("maker.termsAfter")}
         </p>
         <LegalLinks />
+        </div>
       </main>
-      <footer className="actions">
+      <footer className="actions actions-sticky">
         <button type="submit" form="maker" className="btn btn-primary" disabled={sending}>
           {sending ? t("maker.computing") : t("maker.create")}
         </button>

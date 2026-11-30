@@ -40,7 +40,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
 
   if (failed && !product) {
     return (
-      <div className="screen">
+      <div className="screen screen-medium">
         {header}
         <ErrorState onRetry={retry} />
       </div>
@@ -48,7 +48,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
   }
   if (!product) {
     return (
-      <div className="screen">
+      <div className="screen screen-medium">
         {header}
         <LoadingState />
       </div>
@@ -56,7 +56,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen-medium">
       {header}
       <main className="content">
         <div className="segmented" role="tablist" aria-label={t("details.tabs")}>

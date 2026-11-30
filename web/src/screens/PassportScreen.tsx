@@ -113,9 +113,10 @@ export function PassportScreen({ id }: { id: string }) {
   ];
 
   return (
-    <div className="screen passport-screen">
+    <div className="screen passport-screen screen-wide">
       {header}
-      <main className="content">
+      <main className="content two-cols">
+        <div className="col">
         <section className="card passport-head">
           <div className="stack-4">
             <span className="overline-brand">{p.company}</span>
@@ -181,6 +182,9 @@ export function PassportScreen({ id }: { id: string }) {
           ))}
         </ol>
         <p className="muted-sm">{t("passport.workshopsNote")}</p>
+        </div>
+
+        <div className="col">
 
         <p className="lead">{t("passport.stages")}</p>
         <section className="card breakdown">
@@ -234,7 +238,7 @@ export function PassportScreen({ id }: { id: string }) {
             <p className="muted-sm">{p.gtin ? t("passport.qrGs1") : t("passport.qrNoGtin")}</p>
           </div>
         </section>
-        <section className="card stack-6 no-print" aria-label={t("passport.shareAria")}>
+        <section className="card stack-6 share-card no-print" aria-label={t("passport.shareAria")}>
           <p className="strong">{t("passport.shareTitle")}</p>
           <p className="muted-sm share-link" dir="ltr">
             {shareLink}
@@ -268,6 +272,7 @@ export function PassportScreen({ id }: { id: string }) {
         </div>
 
         <p className="muted-xs passport-legal">{t("passport.legal")}</p>
+        </div>
       </main>
       <footer className="actions no-print">
         <button type="button" className="btn btn-primary" onClick={() => navigate("/fabricants")}>

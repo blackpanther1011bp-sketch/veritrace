@@ -1,0 +1,70 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { expect, type Page, test } from "@playwright/test";
+import { EAN, simulerSupabase } from "./supabase";
+
+// Grand écran (ordinateur, partage d'écran) : les écrans larges passent en deux colonnes côte à côte.
+// Sur téléphone, les autres tests vérifient que rien ne change (une seule colonne).
+test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+
+const PASSEPORT = {
+  id: "a1b2c3d4e5f6", gtin: null, company: "Maison Lumière", city: "Lyon", country: "Maroc", product_name: "T-shirt Atlas",
+  reference: "AT-01", category: "T-shirt", eco_product: "tshirt", composition: "100 % coton", mass_kg: 0.16,
+  country_spinning: "Turquie", country_fabric: "Portugal", country_dyeing: "Portugal", country_making: "Maroc",
+  air_transport_ratio: 0, eco_cost: 812.4, climate_kg: 4.1, env_grade: "B", carbon_grade: "B", carbon_breakdown: [],
+  stages: [{ label: "Matières", ecs: 400, cch: 2 }, { label: "Confection", ecs: 200, cch: 1 }], eco_web_url: null,
+  assumptions: [], confidence: "haute", methodology: "Ecobalyse · VeriTrace notes v2", verified: false, created_at: "2026-11-30T08:00:00Z",
+};
+
+async function deuxColonnes(page: Page, gauche: string, droite: string) {
+  const a = await page.locator(gauche).first().boundingBox();
+  const b = await page.locator(droite).first().boundingBox();
+  expect(a && b).toBeTruthy();
+  expect(a!.x + a!.width).toBeLessThan(b!.x); // côte à côte, pas l'un sous l'autre
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(40); // alignés en haut
+}
+
+async function accessibilite(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8"));
+  const violations = await page.evaluate(async () => {
+    const axe = (window as unknown as { axe: { run: (ctx: Document, opts: unknown) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }> } }).axe;
+    const res = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+    return res.violations.map((v) => `${v.id} → ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+  });
+  expect(violations).toEqual([]);
+}
+
+test("ordinateur : accueil en deux colonnes (illustration, actions)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/");
+  await deuxColonnes(page, ".viewfinder", ".sheet");
+  await accessibilite(page);
+});
+
+test("ordinateur : espace fabricants en deux colonnes (présentation, formulaire)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/fabricants");
+  await deuxColonnes(page, ".maker-intro", "form#maker");
+  await expect(page.getByRole("button", { name: "Créer le passeport" })).toBeInViewport();
+  await accessibilite(page);
+});
+
+test("ordinateur : passeport en deux colonnes (identité et chaîne, coût par étape)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.route(/supabase\.co\/rest\/v1\/passports/, (r) =>
+    r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }, body: JSON.stringify([PASSEPORT]) }),
+  );
+  await page.goto("/passeport/a1b2c3d4e5f6");
+  await expect(page.getByText("T-shirt Atlas").first()).toBeVisible();
+  await deuxColonnes(page, ".passport-head", ".breakdown");
+  await accessibilite(page);
+});
+
+test("ordinateur : fiche vêtement en deux colonnes (note, détails)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto(`/#/p/${EAN}`);
+  await expect(page.locator(".verdict")).toBeVisible();
+  await deuxColonnes(page, ".product-card", ".ar3d-open");
+  await accessibilite(page);
+});

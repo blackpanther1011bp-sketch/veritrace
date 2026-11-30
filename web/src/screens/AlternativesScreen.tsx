@@ -72,7 +72,7 @@ export function AlternativesScreen({ ean }: { ean: string }) {
 
   if (failed && !list) {
     return (
-      <div className="screen">
+      <div className="screen screen-medium">
         {header}
         <ErrorState onRetry={() => setAttempt((n) => n + 1)} />
       </div>
@@ -80,7 +80,7 @@ export function AlternativesScreen({ ean }: { ean: string }) {
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen-medium">
       {header}
       <main className="content">
         {product && (

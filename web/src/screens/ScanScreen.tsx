@@ -92,7 +92,7 @@ export function ScanScreen() {
   }
 
   return (
-    <div className="screen screen-dark">
+    <div className="screen screen-dark scan-screen">
       <header className="brandbar">
         <div className="brand">
           <Logo />
@@ -105,6 +105,7 @@ export function ScanScreen() {
       </header>
 
       <main>
+      <div className="col scan-hero">
       <div className="viewfinder">
         <div className="ar-preview" aria-hidden="true">
           <TagIllustration />
@@ -119,6 +120,7 @@ export function ScanScreen() {
       </div>
 
       <p className="hint">{t("scan.hint")}</p>
+      </div>
 
       <section className="sheet">
         <button type="button" className="btn btn-primary" onClick={startScan}>
