@@ -183,7 +183,7 @@ export function passportJson(p: Passport, link: string) {
       fibre_composition: p.composition,
       mass_kg: p.mass_kg,
     },
-    manufacturer: { name: p.company, city: p.city, country: p.country },
+    manufacturer: { name: p.company, city: p.city },
     supply_chain: {
       spinning: p.country_spinning,
       weaving_knitting: p.country_fabric,

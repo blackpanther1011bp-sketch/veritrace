@@ -59,6 +59,13 @@ test("adresse propre /passeport/<id> : la page du passeport s'affiche", async ({
   await expect(page).toHaveURL(new RegExp(`/passeport/${ID}$`));
 });
 
+test("ligne Fabricant : nom et ville seulement, jamais le pays par défaut de la base", async ({ page }) => {
+  await simulerPasseports(page, [{ ...PASSEPORT, company: "Maison Lumière", city: "Lyon", country: "Maroc" }]);
+  await page.goto(`/passeport/${ID}`);
+  const ligne = page.locator(".info-row", { hasText: "Fabricant" });
+  await expect(ligne.locator(".info-value")).toHaveText("Maison Lumière, Lyon");
+});
+
 test("ancienne adresse #/passeport/<id> : toujours valable", async ({ page }) => {
   await simulerPasseports(page, [PASSEPORT]);
   await page.goto(`/#/passeport/${ID}`);

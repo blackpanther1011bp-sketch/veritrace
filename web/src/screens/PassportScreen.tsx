@@ -149,7 +149,8 @@ export function PassportScreen({ id }: { id: string }) {
           </div>
           <div className="info-row">
             <span className="muted">{t("passport.maker")}</span>
-            <span className="info-value">{[p.company, p.city, p.country].filter(Boolean).join(", ")}</span>
+            {/* pas de pays : le formulaire ne le demande pas (la base mettait « Maroc » par défaut pour tous) */}
+            <span className="info-value">{[p.company, p.city].filter(Boolean).join(", ")}</span>
           </div>
           <div className="info-row">
             <span className="muted">{t("common.transport")}</span>
