@@ -84,6 +84,28 @@ test("pays : noms, codes, régions, vide", () => {
   assert.throws(() => mapCountry("Atlantide"), /Pays non reconnu/);
 });
 
+test("pays : tous les pays du monde, rattachés à leur région", () => {
+  assert.deepEqual(mapCountry("Guinée"), { code: "RAF", label: "Guinée", region: true });
+  assert.deepEqual(mapCountry("senegal"), { code: "RAF", label: "Sénégal", region: true });
+  assert.deepEqual(mapCountry("Côte d'Ivoire"), { code: "RAF", label: "Côte d’Ivoire", region: true });
+  assert.deepEqual(mapCountry("Ivory Coast"), { code: "RAF", label: "Côte d’Ivoire", region: true });
+  assert.deepEqual(mapCountry("GN"), { code: "RAF", label: "Guinée", region: true });
+  assert.deepEqual(mapCountry("RDC"), { code: "RAF", label: "République démocratique du Congo", region: true });
+  assert.equal(mapCountry("Nigeria")?.code, "RAF");
+  assert.equal(mapCountry("Guinée-Bissau")?.code, "RAF");
+  assert.equal(mapCountry("Liban")?.code, "RME");
+  assert.equal(mapCountry("Corée du Sud")?.code, "RAS");
+  assert.equal(mapCountry("Géorgie")?.code, "RAS");
+  assert.equal(mapCountry("Chili")?.code, "RLA");
+  assert.equal(mapCountry("Pays-Bas")?.code, "REO");
+  assert.equal(mapCountry("Russie")?.code, "REE");
+  assert.equal(mapCountry("Fidji")?.code, "ROC");
+  // noms étrangers d'un pays qu'Ecobalyse connaît directement : le pays, pas sa région
+  assert.deepEqual(mapCountry("Marokko"), { code: "MA", label: "Maroc", region: false });
+  assert.deepEqual(mapCountry("Viêt Nam"), { code: "VN", label: "Vietnam", region: false });
+  assert.throws(() => mapCountry("Wakanda"), /Pays non reconnu/);
+});
+
 test("catégories VeriTrace → produits Ecobalyse", () => {
   assert.equal(ecoProductFor("T-shirt"), "tshirt");
   assert.equal(ecoProductFor("Sweat"), "pull");

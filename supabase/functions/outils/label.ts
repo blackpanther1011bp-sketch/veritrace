@@ -92,7 +92,7 @@ const MADE_IN = new RegExp(
     "made in", "fabrique en", "fabrique au", "fabrique aux", "fabricado en", "fabricado no", "fabricado na",
     "hecho en", "prodotto in", "fabbricato in", "hergestellt in", "gemaakt in", "wyprodukowano w", "uretim yeri",
     "producido en", "confectionne en", "confectionne au", "origine", "origin", "صنع في",
-  ].join("|") + ")\\s*:?\\s*([a-z\\u0600-\\u06ff][a-z\\u0600-\\u06ff \\-]{1,30})",
+  ].join("|") + ")\\s*:?\\s*([a-z\\u0600-\\u06ff][a-z\\u0600-\\u06ff '’\\-]{1,30})",
 );
 
 /** Pays de fabrication d'un nom (dans une langue courante) ; null si inconnu. */

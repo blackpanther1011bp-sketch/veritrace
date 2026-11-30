@@ -62,6 +62,9 @@ test("pays dans plusieurs langues", () => {
   assert.equal(countryFromName("المغرب")?.code, "MA");
   assert.equal(countryFromName("Portugal")?.code, "REO");
   assert.equal(countryFromName("Marruecos")?.code, "MA");
+  assert.equal(countryFromName("Guinea")?.label, "Guinée");
+  assert.equal(countryFromName("Sénégal")?.code, "RAF");
+  assert.equal(readLabelText("95 % coton 5 % élasthanne Fabriqué en Côte d'Ivoire").country?.label, "Côte d’Ivoire");
   assert.equal(countryFromName("nulle part"), null);
   assert.equal(countryFromName(null), null);
 });

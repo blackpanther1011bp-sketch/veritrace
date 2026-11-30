@@ -277,7 +277,75 @@ const REGIONS: Record<string, string[]> = {
   ROC: ["australie", "nouvelle-zelande", "au", "nz"],
 };
 
-/** Traduit un pays saisi (nom français ou anglais, code ISO, code Ecobalyse) ; vide → null. */
+// Tous les autres pays du monde (codes ISO 3166) : région Ecobalyse de rattachement. Les noms (français, anglais,
+// espagnol, italien, allemand, portugais) viennent des données Unicode du moteur JavaScript (Intl.DisplayNames).
+const ISO_REGIONS: Record<string, string> = {
+  REO: "AD AT AX BE CH CY DE DK ES FI FO GB GG GI GL GR IE IM IS IT JE LI LU MC MT NL NO PT SE SJ SM VA",
+  REE: "AL BA BG BY CZ EE HR HU LT LV MD ME MK PL RO RS RU SI SK UA XK",
+  RAS: "AF AM AZ BN BT GE HK ID JP KG KP KR KZ LA LK MN MO MV MY NP PH SG TH TJ TL TM TW UZ",
+  RAF: "AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MG ML MR MU MW MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TZ UG YT ZA ZM ZW",
+  RME: "AE BH IL IQ IR JO KW LB OM PS QA SA SY YE",
+  RLA: "AG AI AR AW BB BL BO BQ BR BS BZ CL CO CR CU CW DM DO EC FK GD GF GP GT GY HN HT JM KN KY LC MF MQ MS MX NI PA PE PR PY SR SV SX TC TT UY VC VE VG VI",
+  RNA: "BM CA PM US",
+  ROC: "AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV VU WF WS",
+};
+const ISO_REGION_OF: Record<string, string> = Object.fromEntries(
+  Object.entries(ISO_REGIONS).flatMap(([region, codes]) => codes.split(" ").map((c) => [c, region])),
+);
+/** Pays qu'Ecobalyse connaît directement (les autres passent par leur région). */
+const ISO_DIRECT = new Set(Object.values(COUNTRIES).map((c) => c.code));
+
+/** Clé de recherche d'un nom de pays : sans accents, apostrophes, tirets ni parenthèses. */
+const countryKey = (s: string) => normalize(s).replace(/\(.*?\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+
+let isoIndex: Map<string, string> | null = null;
+/** Nom de pays (6 langues) → code ISO. Construit une fois ; sans Intl.DisplayNames, seuls les codes servent. */
+function isoByName(): Map<string, string> {
+  if (isoIndex) return isoIndex;
+  isoIndex = new Map();
+  const codes = [...Object.keys(ISO_REGION_OF), ...ISO_DIRECT];
+  for (const lang of ["fr", "en", "es", "it", "de", "pt"]) {
+    let names: Intl.DisplayNames;
+    try {
+      names = new Intl.DisplayNames([lang], { type: "region" });
+    } catch {
+      break;
+    }
+    for (const code of codes) {
+      const name = names.of(code);
+      if (!name || name === code) continue;
+      for (const key of [countryKey(name), countryKey(name.replace(/\((.*?)\)/g, "$1"))]) {
+        if (key.length >= 3 && !isoIndex.has(key)) isoIndex.set(key, code);
+      }
+    }
+  }
+  // Noms courants absents des données Unicode
+  for (const [alias, code] of Object.entries({
+    rdc: "CD",
+    "republique democratique du congo": "CD",
+    "democratic republic of the congo": "CD",
+    "cote d ivoire": "CI",
+    "ivory coast": "CI",
+    "guinee conakry": "GN",
+    swaziland: "SZ",
+  })) {
+    isoIndex.set(alias, code);
+  }
+  return isoIndex;
+}
+
+/** Nom du pays en français (code ISO), ou le code lui-même si le moteur ne le connaît pas. */
+function frenchName(code: string): string {
+  const usual: Record<string, string> = { CD: "République démocratique du Congo", CG: "Congo" };
+  if (usual[code]) return usual[code];
+  try {
+    return new Intl.DisplayNames(["fr"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Traduit un pays saisi (nom dans une langue courante, code ISO, code Ecobalyse) ; vide → null. */
 export function mapCountry(input: string | null | undefined): Country | null {
   if (input == null || input.trim() === "") return null;
   const n = normalize(input);
@@ -290,6 +358,12 @@ export function mapCountry(input: string | null | undefined): Country | null {
       const label = input.trim().length <= 2 ? CODE_LABELS[code] : input.trim().charAt(0).toUpperCase() + input.trim().slice(1);
       return { code, label, region: true };
     }
+  }
+  // Tout autre pays : son code ISO (« GN ») ou son nom (« Guinée », « Senegal », « Côte d'Ivoire »…)
+  const iso = upper.length === 2 && (ISO_REGION_OF[upper] || ISO_DIRECT.has(upper)) ? upper : isoByName().get(countryKey(input));
+  if (iso) {
+    if (ISO_DIRECT.has(iso)) return { code: iso, label: CODE_LABELS[iso], region: false };
+    return { code: ISO_REGION_OF[iso], label: frenchName(iso), region: true };
   }
   throw new DraftError(`Pays non reconnu : « ${input.trim()} » (indiquez un pays ou laissez vide)`);
 }
