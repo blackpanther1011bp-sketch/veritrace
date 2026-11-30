@@ -73,6 +73,33 @@ test("ordinateur : passeport en deux colonnes (identité et chaîne, coût par �
   await accessibilite(page);
 });
 
+test.describe("grand écran (1920 px)", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  // Chaque écran : le fond et la barre du haut occupent toute la fenêtre, le contenu reste centré et lisible
+  for (const [nom, adresse, barre, contenu, largeurMax] of [
+    ["accueil", "/", ".brandbar", ".scan-screen main > *:first-child", 1400],
+    ["espace fabricants", "/#/fabricants", ".topbar", "form#maker", 1400],
+    ["photo de l'étiquette", "/#/etiquette", ".topbar", "main.content > *:first-child", 800],
+    ["vêtement inconnu", "/#/inconnu/3666666666666", ".topbar", "main.content > *:first-child", 800],
+    ["confidentialité", "/#/confidentialite", ".topbar", "main.content > *:first-child", 800],
+  ] as const) {
+    test(`plein écran : ${nom}`, async ({ page }) => {
+      await simulerSupabase(page);
+      await page.goto(adresse);
+      await expect(page.locator(barre).first()).toBeVisible();
+      const ecran = (await page.locator(".screen").first().boundingBox())!;
+      expect(ecran.x).toBe(0);
+      expect(ecran.width).toBeGreaterThanOrEqual(1900); // toute la fenêtre (moins la barre de défilement)
+      const haut = (await page.locator(barre).first().boundingBox())!;
+      expect(haut.width).toBeGreaterThanOrEqual(1900);
+      const bloc = (await page.locator(contenu).first().boundingBox())!;
+      expect(bloc.x).toBeGreaterThan(100); // centré, pas collé au bord
+      expect(bloc.x + bloc.width).toBeLessThanOrEqual((1920 + largeurMax) / 2 + 1);
+    });
+  }
+});
+
 test("ordinateur : fiche vêtement en deux colonnes (note, détails)", async ({ page }) => {
   await simulerSupabase(page);
   await page.goto(`/#/p/${EAN}`);

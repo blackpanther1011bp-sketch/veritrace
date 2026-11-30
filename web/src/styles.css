@@ -647,18 +647,27 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
 .col { display: contents; }
 
 @media screen and (min-width: 960px) {
-  .screen-wide { max-width: 1120px; }
-  .screen-medium { max-width: 760px; }
-  .screen-wide .topbar,
-  .screen-medium .topbar { padding-inline: 32px; }
-  .screen-medium .content { padding-inline: 32px; }
+  /* Plein écran, comme une application : le fond et la barre du haut vont d'un bord à l'autre de la fenêtre.
+     Le contenu reste centré, limité à --page (lignes lisibles) : --gutter est la marge de chaque côté, au moins
+     32 px. Les pourcentages se rapportent à la largeur de l'écran (.screen), parent de la barre, du contenu et
+     des boutons. */
+  .screen {
+    max-width: none;
+    --page: 800px;
+    --gutter: max(32px, calc((100% - var(--page)) / 2));
+  }
+  .screen-wide,
+  .scan-screen { --page: 1400px; }
+
+  .screen .topbar { padding-inline: var(--gutter); border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .screen .content { padding-inline: var(--gutter); }
 
   .content.two-cols {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 24px 32px;
     align-items: start;
-    padding: 8px 32px 0;
+    padding: 8px var(--gutter) 0;
   }
   .two-cols > .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .two-cols > .col-side { grid-column: 1; }
@@ -667,24 +676,20 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
   .content.two-cols:has(> .col-side) { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 
   /* boutons du bas : alignés à droite, à leur taille, plutôt qu'en pleine largeur */
-  .screen-wide .actions,
-  .screen-medium .actions { flex-direction: row; justify-content: flex-end; flex-wrap: wrap; padding-inline: 32px; }
-  .screen-wide .actions .btn,
-  .screen-medium .actions .btn { width: auto; min-width: 260px; }
+  .screen .actions { flex-direction: row; justify-content: flex-end; flex-wrap: wrap; padding-inline: var(--gutter); }
+  .screen .actions .btn { width: auto; min-width: 260px; }
   /* sur grand écran, les boutons suivent le contenu : une barre fixe en bas de l'écran recouvrait les champs
      du formulaire placés dessous (clics sans effet sur les pays de la chaîne de fabrication) */
-  .screen-wide .actions,
-  .screen-medium .actions { position: static; background: none; }
+  .screen .actions { position: static; background: none; }
 
   /* accueil : l'illustration de la caméra à gauche, les actions à droite */
-  .scan-screen { max-width: 1120px; }
-  .scan-screen .brandbar { padding-inline: 32px; }
+  .scan-screen .brandbar { padding-inline: var(--gutter); border-bottom: 1px solid #2e4237; margin-bottom: 16px; }
   .scan-screen main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 440px;
     gap: 32px;
     align-items: start;
-    padding: 8px 32px 32px;
+    padding: 8px var(--gutter) 32px;
   }
   .scan-hero { display: flex; flex-direction: column; position: sticky; top: 24px; }
   .scan-screen .viewfinder { margin: 0; height: min(64dvh, 560px); }
