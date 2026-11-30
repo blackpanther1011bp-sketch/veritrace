@@ -660,7 +660,8 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
   .scan-screen { --page: 1400px; }
 
   .screen .topbar { padding-inline: var(--gutter); border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-  .screen .content { padding-inline: var(--gutter); }
+  /* les boutons du bas suivent le contenu au lieu d'être repoussés tout en bas d'une grande fenêtre */
+  .screen .content { padding-inline: var(--gutter); flex: none; }
 
   .content.two-cols {
     display: grid;
