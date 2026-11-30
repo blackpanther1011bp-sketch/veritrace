@@ -77,6 +77,8 @@ export const it: Dict = {
   "state.loading": "Caricamento della scheda",
   "state.offlineTitle": "Connessione assente",
   "state.offlineText": "Controlla la connessione a internet e riprova.",
+  "state.serverTitle": "Servizio momentaneamente non disponibile",
+  "state.serverText": "Il server non ha risposto in tempo. Riprova tra un attimo.",
 
   // Voti
   "verdict.A.title": "Scelta eccellente",
@@ -153,6 +155,7 @@ export const it: Dict = {
 
   // Pagina iniziale
   "scan.demo": "Demo",
+  "scan.demoHint": "Versione dimostrativa: gli esempi sono fittizi; le altre schede provengono dal registro ufficiale.",
   "scan.previewTitle": "Impatto elevato",
   "scan.previewSub": "Carbonio D · Sociale E",
   "scan.hint": "Inquadra il cartellino di un capo: il voto compare direttamente sull'immagine della fotocamera.",
@@ -268,7 +271,7 @@ export const it: Dict = {
   "contrib.nameMissing": "Dai un nome al capo.",
   "contrib.category": "Categoria",
   "contrib.categoryMissing": "Scegli una categoria.",
-  "contrib.compositionPlaceholder": "Es. 60 % coton, 40 % polyester",
+  "contrib.compositionPlaceholder": "Es. 60 % cotone, 40 % poliestere",
   "contrib.compositionHelp": "Così com'è scritta sull'etichetta, con le percentuali.",
   "contrib.country": "Prodotto in (facoltativo)",
   "contrib.countryPlaceholder": "Es. Maroc, Turquie, Bangladesh…",
@@ -380,6 +383,7 @@ export const it: Dict = {
   "ar3d.unavailable": "La realtà aumentata non è disponibile su questo dispositivo. Funziona su iPhone con Safari e su Android con Chrome. Puoi ruotare il pannello qui sopra con il dito.",
   "ar3d.place": "Posiziona nella stanza",
   "ar3d.alt": "Pannello 3D del voto {grade}: {name}",
+  "ar3d.controls": "Ruotalo con il mouse, il dito o le frecce della tastiera.",
   "panel.kicker": "Voto VeriTrace",
   "panel.costLabel": "costo ambientale",
   "panel.climateLabel": "impatto sul clima",
@@ -416,7 +420,7 @@ export const it: Dict = {
   "maker.massPlaceholder": "Es. 160",
   "maker.massInvalid": "Tra 10 e 5.000 g.",
   "maker.composition": "Composizione",
-  "maker.compositionPlaceholder": "Es. 95 % coton bio, 5 % élasthanne",
+  "maker.compositionPlaceholder": "Es. 95 % cotone biologico, 5 % elastan",
   "maker.compositionMissing": "Indica la composizione.",
   "maker.chain": "Filiera di produzione",
   "maker.chainHelp": "Più paesi indichi, più il calcolo è preciso. Un paese sconosciuto prende il valore predefinito di Ecobalyse, che è sfavorevole.",
@@ -429,8 +433,8 @@ export const it: Dict = {
   "maker.fabric": "Tessitura o maglieria",
   "maker.dyeing": "Tintura",
   "maker.making": "Confezione",
-  "maker.exTurkey": "Es. Turquie",
-  "maker.exMorocco": "Es. Maroc",
+  "maker.exTurkey": "Es. Turchia",
+  "maker.exMorocco": "Es. Marocco",
   "maker.makingMissing": "Indica il paese di confezione.",
   "maker.transport": "Trasporto verso il cliente",
   "maker.noAir": "Camion o nave, senza aereo",

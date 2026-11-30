@@ -81,6 +81,8 @@ export const ar: Dict = {
   "state.loading": "جارٍ تحميل البطاقة",
   "state.offlineTitle": "تعذّر الاتصال",
   "state.offlineText": "تحقّق من اتصالك بالإنترنت، ثم أعد المحاولة.",
+  "state.serverTitle": "الخدمة غير متاحة مؤقتًا",
+  "state.serverText": "لم يستجب الخادم في الوقت المحدد. أعد المحاولة بعد لحظات.",
 
   // Notes
   "verdict.A.title": "اختيار ممتاز",
@@ -159,6 +161,7 @@ export const ar: Dict = {
 
   // Accueil
   "scan.demo": "عرض توضيحي",
+  "scan.demoHint": "نسخة تجريبية: الأمثلة خيالية، وباقي البطاقات من السجل الرسمي.",
   "scan.previewTitle": "أثر مرتفع",
   "scan.previewSub": "الكربون D · اجتماعي E",
   "scan.hint": "وجّه الكاميرا نحو ملصق قطعة الملابس: يظهر تقييمها مباشرةً على صورة الكاميرا.",
@@ -393,6 +396,7 @@ export const ar: Dict = {
     "الواقع المعزز غير متاح على هذا الجهاز. يعمل على iPhone مع Safari وعلى Android مع Chrome. يمكنك تدوير اللوحة أعلاه بإصبعك.",
   "ar3d.place": "وضعها في الغرفة",
   "ar3d.alt": "لوحة ثلاثية الأبعاد للتقييم {grade}: {name}",
+  "ar3d.controls": "أدِره بالفأرة أو بإصبعك أو بأسهم لوحة المفاتيح.",
   "panel.kicker": "تقييم VeriTrace",
   "panel.costLabel": "الكلفة البيئية",
   "panel.climateLabel": "الأثر المناخي",
@@ -443,8 +447,8 @@ export const ar: Dict = {
   "maker.fabric": "النسج أو الحياكة",
   "maker.dyeing": "الصباغة",
   "maker.making": "الخياطة",
-  "maker.exTurkey": "مثال: Turquie",
-  "maker.exMorocco": "مثال: Maroc",
+  "maker.exTurkey": "مثال: تركيا",
+  "maker.exMorocco": "مثال: المغرب",
   "maker.makingMissing": "أدخل بلد الخياطة.",
   "maker.transport": "النقل نحو الزبون",
   "maker.noAir": "شاحنة أو باخرة، بدون طائرة",

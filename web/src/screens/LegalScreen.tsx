@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Header } from "../components/Header";
-import { navigate } from "../lib/router";
+import { navigate, useRoute } from "../lib/router";
 import { getLang, isRtl, t, tv, type Key } from "../lib/i18n";
 import { supabase } from "../lib/supabase";
 import { sessionId } from "../lib/track";
@@ -28,10 +28,18 @@ export function LegalLinks() {
 
 export function LegalScreen({ page }: { page: LegalPage }) {
   const rtl = isRtl();
-  // Lien « formulaire de contact » : on descend directement au formulaire
+  // Lien « formulaire de contact » : on descend directement au formulaire, y compris depuis la même page.
+  // Le défilement attend l'image suivante : l'application remonte d'abord en haut à chaque changement d'adresse.
+  const path = useRoute();
   useEffect(() => {
-    if (/[?&]contact=1\b/.test(window.location.hash)) document.getElementById("contact")?.scrollIntoView({ block: "start" });
-  }, [page]);
+    if (!/[?&]contact=1\b/.test(path)) return;
+    const frame = requestAnimationFrame(() => {
+      const form = document.getElementById("contact");
+      form?.scrollIntoView({ block: "start" });
+      form?.querySelector<HTMLElement>("select, textarea, input")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [path]);
 
   return (
     <div className="screen">

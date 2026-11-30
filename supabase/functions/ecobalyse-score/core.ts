@@ -295,16 +295,16 @@ const ISO_REGION_OF: Record<string, string> = Object.fromEntries(
 /** Pays qu'Ecobalyse connaît directement (les autres passent par leur région). */
 const ISO_DIRECT = new Set(Object.values(COUNTRIES).map((c) => c.code));
 
-/** Clé de recherche d'un nom de pays : sans accents, apostrophes, tirets ni parenthèses. */
-const countryKey = (s: string) => normalize(s).replace(/\(.*?\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+/** Clé de recherche d'un nom de pays : sans accents, apostrophes, tirets ni parenthèses (lettres arabes gardées). */
+const countryKey = (s: string) => normalize(s).replace(/\(.*?\)/g, " ").replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
 
 let isoIndex: Map<string, string> | null = null;
-/** Nom de pays (6 langues) → code ISO. Construit une fois ; sans Intl.DisplayNames, seuls les codes servent. */
+/** Nom de pays (7 langues, arabe compris) → code ISO. Construit une fois ; sans Intl.DisplayNames, seuls les codes servent. */
 function isoByName(): Map<string, string> {
   if (isoIndex) return isoIndex;
   isoIndex = new Map();
   const codes = [...Object.keys(ISO_REGION_OF), ...ISO_DIRECT];
-  for (const lang of ["fr", "en", "es", "it", "de", "pt"]) {
+  for (const lang of ["fr", "en", "es", "it", "de", "pt", "ar"]) {
     let names: Intl.DisplayNames;
     try {
       names = new Intl.DisplayNames([lang], { type: "region" });

@@ -69,6 +69,8 @@ export const fr = {
   "state.loading": "Chargement de la fiche",
   "state.offlineTitle": "Connexion impossible",
   "state.offlineText": "Vérifiez votre connexion internet, puis réessayez.",
+  "state.serverTitle": "Service momentanément indisponible",
+  "state.serverText": "Le serveur n'a pas répondu à temps. Réessayez dans un instant.",
 
   // Notes
   "verdict.A.title": "Excellent choix",
@@ -148,6 +150,7 @@ export const fr = {
 
   // Accueil
   "scan.demo": "Démo",
+  "scan.demoHint": "Version de démonstration : les exemples sont fictifs, les autres fiches viennent du registre officiel.",
   "scan.previewTitle": "Impact élevé",
   "scan.previewSub": "Carbone D · Social E",
   "scan.hint": "Visez l'étiquette d'un vêtement : sa note s'affiche directement sur l'image de la caméra.",
@@ -386,6 +389,7 @@ export const fr = {
     "La réalité augmentée n'est pas disponible sur cet appareil. Elle fonctionne sur iPhone avec Safari et sur Android avec Chrome. Vous pouvez faire tourner le panneau ci-dessus avec le doigt.",
   "ar3d.place": "Placer dans la pièce",
   "ar3d.alt": "Panneau 3D de la note {grade} : {name}",
+  "ar3d.controls": "Faites-le tourner avec la souris, le doigt ou les flèches du clavier.",
   "panel.kicker": "Note VeriTrace",
   "panel.costLabel": "coût environnemental",
   "panel.climateLabel": "impact climat",

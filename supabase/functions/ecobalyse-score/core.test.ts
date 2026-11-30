@@ -84,6 +84,15 @@ test("pays : noms, codes, régions, vide", () => {
   assert.throws(() => mapCountry("Atlantide"), /Pays non reconnu/);
 });
 
+test("pays : noms en arabe (interface arabe du formulaire fabricant)", () => {
+  assert.deepEqual(mapCountry("المغرب"), { code: "MA", label: "Maroc", region: false });
+  assert.equal(mapCountry("تركيا")?.code, "TR");
+  assert.equal(mapCountry("الصين")?.code, "CN");
+  assert.equal(mapCountry("السنغال")?.code, "RAF");
+  assert.equal(mapCountry("إسبانيا")?.code, "REO");
+  assert.throws(() => mapCountry("بلد غير موجود"));
+});
+
 test("pays : tous les pays du monde, rattachés à leur région", () => {
   assert.deepEqual(mapCountry("Guinée"), { code: "RAF", label: "Guinée", region: true });
   assert.deepEqual(mapCountry("senegal"), { code: "RAF", label: "Sénégal", region: true });

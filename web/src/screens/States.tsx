@@ -15,10 +15,12 @@ export function LoadingState() {
 }
 
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
+  // Hors ligne : on parle de la connexion ; en ligne, c'est le service qui n'a pas répondu (ne pas accuser le réseau)
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   return (
     <main className="content center-state" role="alert">
-      <p className="state-title">{t("state.offlineTitle")}</p>
-      <p className="muted">{t("state.offlineText")}</p>
+      <p className="state-title">{t(offline ? "state.offlineTitle" : "state.serverTitle")}</p>
+      <p className="muted">{t(offline ? "state.offlineText" : "state.serverText")}</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>
         {t("common.retry")}
       </button>

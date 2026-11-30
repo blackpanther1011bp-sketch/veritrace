@@ -2,7 +2,7 @@
 // et détail des étapes du cycle de vie. Aucune dépendance ni API propre à Deno (testé avec Node).
 
 import { buildQuery, type BuiltQuery, type Country, DraftError, type DraftInput, mapCountry, parseComposition } from "./core.ts";
-import { ecoProductOfCategory, LabelError } from "./label.ts";
+import { ecoProductOfCategory, LabelError, readLabelText } from "./label.ts";
 
 /** Étapes de la chaîne pour lesquelles le fabricant peut nommer un atelier. */
 export const WORKSHOP_STAGES = ["filature", "tissage", "teinture", "confection"] as const;
@@ -26,7 +26,10 @@ export interface PassportInput {
   reference: string | null;
   gtin: string | null;
   category: string;
+  /** composition telle que saisie (affichée sur le passeport) */
   composition: string;
+  /** même composition en français, comprise par le calcul (saisie en espagnol, allemand… traduite) */
+  composition_eco: string;
   mass_kg: number;
   country_spinning: Country | null;
   country_fabric: Country | null;
@@ -88,6 +91,27 @@ export function validateWorkshops(v: unknown): Workshop[] {
   return out;
 }
 
+/**
+ * Composition comprise par le calcul. Saisie en français ou en anglais : telle quelle. Dans une autre langue
+ * (« 100 % algodón », « 95 % Bio-Baumwolle, 5 % Elasthan », « 100 % cotone ») : traduite avec le vocabulaire des
+ * étiquettes (label.ts, une dizaine de langues). Sinon : message d'erreur du calcul (matière inconnue, total ≠ 100 %).
+ */
+export function compositionForEcobalyse(composition: string): string {
+  try {
+    parseComposition(composition);
+    return composition;
+  } catch (e) {
+    if (!(e instanceof DraftError)) throw e;
+    try {
+      const translated = readLabelText(composition).composition;
+      parseComposition(translated);
+      return translated;
+    } catch {
+      throw new LabelError("composition", e.message);
+    }
+  }
+}
+
 /** Vérifie la saisie du formulaire fabricant ; message clair en cas d'erreur. */
 export function validatePassport(body: Record<string, unknown>): PassportInput {
   const company = text(body.company, 120);
@@ -101,12 +125,7 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
   ecoProductOfCategory(category);
   const composition = text(body.composition, 300);
   if (!composition) throw new LabelError("composition", "Indiquez la composition (ex. « 100 % coton »).");
-  try {
-    parseComposition(composition);
-  } catch (e) {
-    if (e instanceof DraftError) throw new LabelError("composition", e.message);
-    throw e;
-  }
+  const composition_eco = compositionForEcobalyse(composition);
   const massG = Number(String(body.mass_g ?? "").replace(",", "."));
   if (!Number.isFinite(massG) || massG < 10 || massG > 5000) {
     throw new LabelError("poids", "Indiquez le poids du vêtement en grammes (entre 10 et 5 000 g).");
@@ -142,6 +161,7 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     gtin,
     category,
     composition,
+    composition_eco,
     mass_kg: Math.round(massG) / 1000,
     country_spinning: country(body.country_spinning, "filature"),
     country_fabric: country(body.country_fabric, "tissage ou tricotage"),
@@ -162,7 +182,7 @@ export function passportQuery(p: PassportInput): BuiltQuery {
     brand_id: "fabricant",
     name: p.product_name,
     category: p.category,
-    composition: p.composition,
+    composition: p.composition_eco,
     social_grade: "C",
     data_source: "marque",
     mass_kg: p.mass_kg,
@@ -173,6 +193,7 @@ export function passportQuery(p: PassportInput): BuiltQuery {
     price_eur: p.price_eur,
   };
   const built = buildQuery(draft, { eco_business: p.business, eco_references: p.references });
+  if (p.composition_eco !== p.composition) built.notes.unshift(`composition comprise comme : ${p.composition_eco}`);
   if (p.country_spinning) built.query.countrySpinning = p.country_spinning.code;
   else built.notes.push("pays de filature inconnu : valeur par défaut Ecobalyse");
   // Sans ces informations, Ecobalyse retient la durabilité la plus basse (grande entreprise sans réparation)

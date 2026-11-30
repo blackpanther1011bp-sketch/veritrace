@@ -100,7 +100,7 @@ export function ScanScreen() {
         </div>
         <div className="brandbar-end">
           <LangSwitch />
-          <span className="pill-outline">{t("scan.demo")}</span>
+          <span className="pill-tag" title={t("scan.demoHint")}>{t("scan.demo")}</span>
         </div>
       </header>
 

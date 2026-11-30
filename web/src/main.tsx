@@ -9,7 +9,13 @@ import "@fontsource/space-grotesk/latin-700.css";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initLang, useLang } from "./lib/i18n";
+import { reloadForNewVersion } from "./lib/version";
 import "./styles.css";
+
+// Site mis à jour pendant que l'onglet était ouvert : un fichier de l'ancienne version manque → rechargement
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadForNewVersion()) event.preventDefault();
+});
 
 // Suivi des erreurs (Sentry) chargé à part, sans retarder le premier affichage
 const sentry = import("./instrument");

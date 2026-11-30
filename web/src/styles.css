@@ -127,13 +127,16 @@ button {
   cursor: pointer;
 }
 
-.pill-outline {
+/* Étiquette « Démo » : une mention, pas un bouton (pas de contour arrondi comme le choix de la langue à côté) */
+.pill-tag {
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: #a9b8ae;
-  border: 1px solid #2e4237;
-  border-radius: 999px;
-  padding: 6px 12px;
+  background: rgba(244, 245, 240, 0.08);
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: default;
 }
 .pill-muted {
   font-size: var(--text-xs);
@@ -591,6 +594,12 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
 .lang-select { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #2e4237; border-radius: 999px; color: #a9b8ae; }
 .lang-select select { appearance: none; -webkit-appearance: none; border: none; background: transparent; color: #f4f5f0; font: inherit; font-size: var(--text-xs); font-weight: 700; min-height: 32px; cursor: pointer; padding: 0; max-width: 96px; }
 .lang-select select:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; border-radius: 4px; }
+/* Indicateur de focus (clavier, et clic dans Chrome pour un menu déroulant) : il entoure tout le bouton
+   « globe + langue » en suivant son arrondi, au lieu d'un cadre autour du seul mot qui chevauchait le contour */
+@supports selector(:has(*)) {
+  .lang-select select:focus-visible { outline: none; }
+  .lang-select:has(select:focus-visible) { outline: 2px solid var(--mint); outline-offset: 3px; border-color: var(--mint); color: #f4f5f0; }
+}
 .lang-select option { color: #0e1a15; }
 .lang-switch { display: inline-flex; border: 1px solid #2e4237; border-radius: 999px; overflow: hidden; }
 .lang-switch button {

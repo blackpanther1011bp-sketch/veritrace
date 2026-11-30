@@ -21,6 +21,22 @@ async function enArabe(page: Page) {
 }
 
 test.describe("Bascule de langue", () => {
+  test("menu des langues : le cadre de focus entoure tout le bouton (globe + langue), pas le seul mot", async ({ page }) => {
+    await simulerSupabase(page);
+    await page.goto("/");
+    const menu = page.getByRole("combobox", { name: fr["lang.label"] });
+    await menu.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab"); // focus au clavier
+    await expect(menu).toBeFocused();
+    const style = await page.evaluate(() => {
+      const pill = document.querySelector(".lang-select")!;
+      const select = pill.querySelector("select")!;
+      return { pill: getComputedStyle(pill).outlineStyle, select: getComputedStyle(select).outlineStyle };
+    });
+    expect(style).toEqual({ pill: "solid", select: "none" });
+  });
+
   test("accueil : passer en arabe puis revenir en français, choix mémorisé", async ({ page }) => {
     await simulerSupabase(page);
     await page.goto("/");

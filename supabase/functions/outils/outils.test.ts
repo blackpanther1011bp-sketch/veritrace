@@ -144,6 +144,26 @@ test("passeport : durabilité (prix, modèles au catalogue, type d'entreprise) t
   err(() => validatePassport({ ...form, business: "multinationale" }), "type_entreprise");
 });
 
+test("passeport : composition saisie dans une autre langue, traduite pour le calcul", () => {
+  const es = validatePassport({ ...form, composition: "100 % algodón" });
+  assert.equal(es.composition, "100 % algodón"); // affichée telle que saisie
+  assert.equal(es.composition_eco, "100 % coton");
+  const built = passportQuery(es);
+  assert.deepEqual(built.query.materials, parseComposition("100 % coton").materials);
+  assert.equal(built.notes[0], "composition comprise comme : 100 % coton");
+  const de = validatePassport({ ...form, composition: "95 % Bio-Baumwolle, 5 % Elasthan" });
+  assert.equal(de.composition_eco, "95 % coton bio, 5 % élasthanne");
+  assert.equal(validatePassport({ ...form, composition: "60 % cotone, 40 % poliestere" }).composition_eco, "60 % coton, 40 % polyester");
+  assert.equal(validatePassport({ ...form, composition: "100 % algodão orgânico" }).composition_eco, "100 % coton bio");
+  // français ou anglais : inchangée, sans note
+  const fr = validatePassport(form);
+  assert.equal(fr.composition_eco, "100 % coton bio");
+  assert.ok(!passportQuery(fr).notes.some((n) => n.startsWith("composition comprise")));
+  // matière inconnue ou absente d'Ecobalyse : toujours refusée, avec le message du calcul
+  err(() => validatePassport({ ...form, composition: "100 % seda" }), "composition");
+  err(() => validatePassport({ ...form, composition: "60 % algodón, 30 % poliéster" }), "composition");
+});
+
 test("passeport : erreurs de saisie", () => {
   err(() => validatePassport({ ...form, company: "" }), "entreprise");
   err(() => validatePassport({ ...form, gtin: "6111234567890" }), "gtin");

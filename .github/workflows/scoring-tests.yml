@@ -22,4 +22,4 @@ jobs:
       - name: Tests unitaires du cœur de calcul
         run: node --experimental-strip-types --test supabase/functions/ecobalyse-score/core.test.ts supabase/functions/outils/outils.test.ts
       - name: Tests unitaires du site web (lecture en direct, comparateur, note sociale, page de partage des passeports)
-        run: node --experimental-strip-types --test web/src/lib/labelLive.test.ts web/src/lib/compare.test.ts web/src/lib/social.test.ts web/server/partage.test.ts
+        run: node --experimental-strip-types --test web/src/lib/labelLive.test.ts web/src/lib/compare.test.ts web/src/lib/social.test.ts web/src/lib/version.test.ts web/server/partage.test.ts

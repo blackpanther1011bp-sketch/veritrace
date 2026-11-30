@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "../lib/i18n";
+import { isStaleChunkError, reloadForNewVersion } from "../lib/version";
 
 /** Page de secours si un écran plante : plutôt qu'une page blanche, un message et un bouton pour recharger. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -10,6 +11,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    // fichier d'une ancienne version du site (mise à jour pendant que l'onglet était ouvert) : rechargement
+    if (isStaleChunkError(error) && reloadForNewVersion()) return;
     console.error("Écran en erreur :", error, info.componentStack);
   }
 

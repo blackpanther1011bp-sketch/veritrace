@@ -111,11 +111,32 @@ test.describe("Scanner un vêtement", () => {
     await ecritureDans(page, ecritures, "product_submissions");
   });
 
-  test("serveur en panne : message clair et bouton Réessayer", async ({ page }) => {
+  test("serveur en panne : message clair et bouton Réessayer (sans accuser la connexion)", async ({ page }) => {
     await simulerSupabase(page, { produit: "panne" });
     await page.goto(`/#/p/${EAN}`);
-    await expect(page.getByText("Connexion impossible")).toBeVisible();
+    await expect(page.getByText("Service momentanément indisponible")).toBeVisible();
+    await expect(page.getByText("Connexion impossible")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+  });
+
+  test("téléphone hors ligne : message sur la connexion", async ({ page, context }) => {
+    await simulerSupabase(page, { produit: "panne" });
+    await page.goto("/");
+    await context.setOffline(true);
+    await page.evaluate((ean) => (window.location.hash = `/p/${ean}`), EAN);
+    await expect(page.getByText("Connexion impossible")).toBeVisible();
+    await context.setOffline(false);
+  });
+
+  test("comprendre la note : les onglets Carbone et Social répondent au doigt", async ({ page }) => {
+    await simulerSupabase(page);
+    await page.goto(`/#/p/${EAN}/details`);
+    const social = page.getByRole("tab", { name: /Social/ });
+    await social.click();
+    await expect(social).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText(/Engagements sociaux/)).toBeVisible();
+    await page.getByRole("tab", { name: /Carbone/ }).click();
+    await expect(page.getByRole("tab", { name: /Carbone/ })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -139,6 +160,16 @@ test.describe("Pages légales", () => {
     const message = await ecritureDans(page, ecritures, "contact_messages");
     expect(message).toMatchObject({ subject: "Erreur sur un vêtement", reply_email: "test@example.com" });
   });
+
+  for (const depuis of ["/#/mentions-legales", "/#/confidentialite"]) {
+    test(`lien « formulaire de contact » depuis ${depuis} : on arrive sur le formulaire`, async ({ page }) => {
+      await simulerSupabase(page);
+      await page.goto(depuis);
+      await page.getByRole("link", { name: "formulaire de contact" }).first().click();
+      await expect(page.locator("form#contact")).toBeInViewport();
+      await expect(page.locator("#contact-subject")).toBeFocused();
+    });
+  }
 
   test("mentions légales : éditeur et hébergeurs", async ({ page }) => {
     await simulerSupabase(page);

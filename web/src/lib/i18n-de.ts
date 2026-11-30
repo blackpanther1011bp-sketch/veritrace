@@ -77,6 +77,8 @@ export const de: Dict = {
   "state.loading": "Produktseite wird geladen",
   "state.offlineTitle": "Keine Verbindung",
   "state.offlineText": "Prüfe deine Internetverbindung und versuche es erneut.",
+  "state.serverTitle": "Dienst vorübergehend nicht verfügbar",
+  "state.serverText": "Der Server hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
 
   // Noten
   "verdict.A.title": "Ausgezeichnete Wahl",
@@ -153,6 +155,7 @@ export const de: Dict = {
 
   // Startseite
   "scan.demo": "Demo",
+  "scan.demoHint": "Demoversion: Die Beispiele sind fiktiv, die übrigen Einträge stammen aus dem offiziellen Register.",
   "scan.previewTitle": "Hohe Auswirkungen",
   "scan.previewSub": "CO₂ D · Soziales E",
   "scan.hint": "Richte die Kamera auf das Etikett eines Kleidungsstücks: Die Note erscheint direkt im Kamerabild.",
@@ -268,7 +271,7 @@ export const de: Dict = {
   "contrib.nameMissing": "Gib dem Kleidungsstück einen Namen.",
   "contrib.category": "Kategorie",
   "contrib.categoryMissing": "Wähle eine Kategorie.",
-  "contrib.compositionPlaceholder": "Z. B. 60 % coton, 40 % polyester",
+  "contrib.compositionPlaceholder": "Z. B. 60 % Baumwolle, 40 % Polyester",
   "contrib.compositionHelp": "So wie sie auf dem Etikett steht, mit den Prozentangaben.",
   "contrib.country": "Hergestellt in (optional)",
   "contrib.countryPlaceholder": "Z. B. Maroc, Turquie, Bangladesh…",
@@ -380,6 +383,7 @@ export const de: Dict = {
   "ar3d.unavailable": "Augmented Reality ist auf diesem Gerät nicht verfügbar. Sie funktioniert auf dem iPhone mit Safari und auf Android mit Chrome. Du kannst die Tafel oben mit dem Finger drehen.",
   "ar3d.place": "Im Raum platzieren",
   "ar3d.alt": "3D-Tafel der Note {grade}: {name}",
+  "ar3d.controls": "Drehe es mit der Maus, dem Finger oder den Pfeiltasten.",
   "panel.kicker": "VeriTrace-Note",
   "panel.costLabel": "Umweltkosten",
   "panel.climateLabel": "Klimawirkung",
@@ -416,7 +420,7 @@ export const de: Dict = {
   "maker.massPlaceholder": "Z. B. 160",
   "maker.massInvalid": "Zwischen 10 und 5.000 g.",
   "maker.composition": "Zusammensetzung",
-  "maker.compositionPlaceholder": "Z. B. 95 % coton bio, 5 % élasthanne",
+  "maker.compositionPlaceholder": "Z. B. 95 % Bio-Baumwolle, 5 % Elasthan",
   "maker.compositionMissing": "Gib die Zusammensetzung an.",
   "maker.chain": "Herstellungskette",
   "maker.chainHelp": "Je mehr Länder du angibst, desto genauer die Berechnung. Für ein unbekanntes Land gilt der Standardwert von Ecobalyse, der ungünstig ist.",
@@ -429,8 +433,8 @@ export const de: Dict = {
   "maker.fabric": "Weben oder Stricken",
   "maker.dyeing": "Färben",
   "maker.making": "Konfektion",
-  "maker.exTurkey": "Z. B. Turquie",
-  "maker.exMorocco": "Z. B. Maroc",
+  "maker.exTurkey": "Z. B. Türkei",
+  "maker.exMorocco": "Z. B. Marokko",
   "maker.makingMissing": "Gib das Land der Konfektion an.",
   "maker.transport": "Transport zum Kunden",
   "maker.noAir": "Lkw oder Schiff, ohne Flugzeug",

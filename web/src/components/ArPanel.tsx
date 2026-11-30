@@ -37,6 +37,8 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
           // iPhone : notre fichier animé remplace la conversion automatique (qui donne un panneau fixe)
           ...(models.usdz ? { "ios-src": models.usdz } : {}),
           alt: t("ar3d.alt", { grade: product.global_grade, name: product.name }),
+          // consigne lue par les lecteurs d'écran (sinon en anglais : « Use mouse, touch or arrow keys to move »)
+          a11y: JSON.stringify({ "interaction-prompt": t("ar3d.controls") }),
           ar: "",
           "ar-modes": "webxr quick-look",
           "ar-placement": "floor",
