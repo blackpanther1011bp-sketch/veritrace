@@ -87,6 +87,10 @@ export interface PassportForm {
   country_dyeing: string;
   country_making: string;
   air_transport_pct: string;
+  /** durabilité (facultatif) : prix de vente en euros, modèles au catalogue, type d'entreprise au sens d'Ecobalyse */
+  price_eur: string;
+  references: string;
+  business: string;
 }
 
 /** Atelier saisi dans le formulaire fabricant : privé tant que « public » n'est pas coché. */

@@ -22,6 +22,9 @@ const EMPTY: PassportForm = {
   country_dyeing: "",
   country_making: "Maroc",
   air_transport_pct: "0",
+  price_eur: "",
+  references: "",
+  business: "",
 };
 
 /** Un atelier facultatif par étape, privé par défaut. */
@@ -43,12 +46,17 @@ export function FabricantsScreen() {
   const set = (k: keyof PassportForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const compositionError = form.composition ? checkComposition(form.composition) : t("maker.compositionMissing");
   const mass = Number(form.mass_g.replace(",", "."));
+  const price = Number(form.price_eur.replace(",", ".").replace(/\s|€/g, ""));
+  const refs = Number(form.references.replace(/\s/g, ""));
   const missing = {
     company: form.company.trim().length < 2,
     product_name: form.product_name.trim().length < 2,
     category: !form.category,
     mass: !(mass >= 10 && mass <= 5000),
     country_making: !form.country_making.trim(),
+    // facultatifs : vérifiés seulement s'ils sont remplis (bornes d'Ecobalyse)
+    price: form.price_eur.trim() !== "" && !(price >= 1 && price <= 1000),
+    references: form.references.trim() !== "" && !(Number.isInteger(refs) && refs >= 1 && refs <= 999999),
   };
   const valid = !Object.values(missing).some(Boolean) && !compositionError;
 
@@ -225,6 +233,36 @@ export function FabricantsScreen() {
             </select>
           </div>
 
+          <p className="form-section">{t("maker.durability")}</p>
+          <p className="muted-sm">{t("maker.durabilityHelp")}</p>
+          <div className="grid-2">
+            <div className="stack-6">
+              <label htmlFor="f-price" className="field-label">
+                {t("maker.price")}
+              </label>
+              <input id="f-price" className="input" inputMode="decimal" autoComplete="off" placeholder={t("maker.pricePlaceholder")} value={form.price_eur} onChange={set("price_eur")} aria-invalid={touched && missing.price} />
+              {err(missing.price, t("maker.priceInvalid"))}
+            </div>
+            <div className="stack-6">
+              <label htmlFor="f-references" className="field-label">
+                {t("maker.references")}
+              </label>
+              <input id="f-references" className="input" inputMode="numeric" autoComplete="off" placeholder={t("maker.referencesPlaceholder")} value={form.references} onChange={set("references")} aria-invalid={touched && missing.references} />
+              {err(missing.references, t("maker.referencesInvalid"))}
+            </div>
+          </div>
+          <div className="stack-6">
+            <label htmlFor="f-business" className="field-label">
+              {t("maker.business")}
+            </label>
+            <select id="f-business" className="input" value={form.business} onChange={set("business")}>
+              <option value="">{t("maker.unknown")}</option>
+              <option value="small-business">{t("maker.businessSmall")}</option>
+              <option value="large-business-with-services">{t("maker.businessLargeRepair")}</option>
+              <option value="large-business-without-services">{t("maker.businessLarge")}</option>
+            </select>
+          </div>
+
           {error && (
             <p className="field-error" role="alert">
               {error}
@@ -244,7 +282,7 @@ export function FabricantsScreen() {
         <LegalLinks />
         </div>
       </main>
-      <footer className="actions actions-sticky">
+      <footer className="actions">
         <button type="submit" form="maker" className="btn btn-primary" disabled={sending}>
           {sending ? t("maker.computing") : t("maker.create")}
         </button>

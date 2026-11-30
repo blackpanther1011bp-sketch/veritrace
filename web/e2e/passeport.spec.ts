@@ -183,3 +183,35 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
     ],
   });
 });
+
+test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise envoyés (facultatifs, vérifiés)", async ({ page }) => {
+  await simulerPasseports(page, [PASSEPORT]);
+  let envoi: Record<string, unknown> | null = null;
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
+    envoi = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify({ ok: true, id: ID, passport: { ...PASSEPORT, workshops: [] } }),
+    });
+  });
+  await page.goto("/#/fabricants");
+  await page.getByLabel("Nom de l'entreprise").fill("Maison Lumière");
+  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
+  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
+  await page.getByLabel("Poids (grammes)").fill("160");
+  await page.getByLabel("Composition", { exact: true }).fill("100 % coton bio");
+  await expect(page.getByText("celle d'une grande marque sans service de réparation")).toBeVisible();
+  // valeur hors des bornes d'Ecobalyse : message, rien n'est envoyé
+  await page.getByLabel("Prix de vente (€)").fill("5000");
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page.getByText("Entre 1 et 1 000 €.")).toBeVisible();
+  expect(envoi).toBeNull();
+  await page.getByLabel("Prix de vente (€)").fill("35");
+  await page.getByLabel("Modèles au catalogue").fill("200");
+  await page.getByLabel("Type d'entreprise").selectOption("small-business");
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
+  expect(envoi).toMatchObject({ action: "creer_passeport", price_eur: "35", references: "200", business: "small-business" });
+});

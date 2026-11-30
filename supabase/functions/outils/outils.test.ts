@@ -118,6 +118,30 @@ test("passeport : saisie valide → requête Ecobalyse complète, fiabilité hau
   assert.equal(built.query.countryMaking, "MA");
   assert.equal(built.query.airTransportRatio, 0);
   assert.equal(built.confidence, "haute");
+  // sans prix, modèles ni type d'entreprise : Ecobalyse prend la durabilité la plus basse, et la page le dit
+  assert.equal(built.query.business, undefined);
+  assert.ok(built.notes.some((n) => n.startsWith("type d'entreprise non renseigné")));
+  assert.ok(built.notes.some((n) => n.startsWith("prix de vente non renseigné")));
+  assert.ok(built.notes.some((n) => n.startsWith("nombre de modèles au catalogue non renseigné")));
+});
+
+test("passeport : durabilité (prix, modèles au catalogue, type d'entreprise) transmise à Ecobalyse", () => {
+  const p = validatePassport({ ...form, price_eur: "35,90 €", references: "200", business: "small-business" });
+  assert.equal(p.price_eur, 35.9);
+  assert.equal(p.references, 200);
+  assert.equal(p.business, "small-business");
+  const built = passportQuery(p);
+  assert.equal(built.query.price, 35.9);
+  assert.equal(built.query.numberOfReferences, 200);
+  assert.equal(built.query.business, "small-business");
+  assert.ok(!built.notes.some((n) => /entreprise|prix|modèles/.test(n)));
+  // facultatifs : vides, ils sont ignorés ; hors des bornes d'Ecobalyse, message clair
+  assert.equal(validatePassport({ ...form, price_eur: "", references: " ", business: "" }).business, null);
+  err(() => validatePassport({ ...form, price_eur: "0" }), "prix");
+  err(() => validatePassport({ ...form, price_eur: "2500" }), "prix");
+  err(() => validatePassport({ ...form, references: "12,5" }), "references");
+  err(() => validatePassport({ ...form, references: "0" }), "references");
+  err(() => validatePassport({ ...form, business: "multinationale" }), "type_entreprise");
 });
 
 test("passeport : erreurs de saisie", () => {

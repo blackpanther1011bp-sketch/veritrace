@@ -331,6 +331,10 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
   const response = await ecobalyseDetailed(built.query);
   const score = scoreResponse(built, response, await thresholds(built.product));
   const stages = stagesFromLifeCycle(response.lifeCycle);
+  // coefficient de durabilité retenu par Ecobalyse (0,67 : fast fashion ; 1,45 : marque la plus vertueuse)
+  if (typeof response.durability === "number" && Number.isFinite(response.durability)) {
+    built.notes.push(`coefficient de durabilité Ecobalyse : ${String(Math.round(response.durability * 100) / 100).replace(".", ",")} (de 0,67 à 1,45)`);
+  }
   const version = await ecobalyseVersion();
   const id = passportId(crypto.getRandomValues(new Uint8Array(6)));
   // passeport et ateliers enregistrés ensemble (les ateliers privés vont dans une table non lisible par le public)

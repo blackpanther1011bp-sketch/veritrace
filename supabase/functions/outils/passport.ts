@@ -8,6 +8,10 @@ import { ecoProductOfCategory, LabelError } from "./label.ts";
 export const WORKSHOP_STAGES = ["filature", "tissage", "teinture", "confection"] as const;
 export type WorkshopStage = (typeof WORKSHOP_STAGES)[number];
 
+/** Type d'entreprise au sens d'Ecobalyse (durabilité non physique : incitation à la réparation). */
+export const BUSINESS_TYPES = ["small-business", "large-business-with-services", "large-business-without-services"] as const;
+export type BusinessType = (typeof BUSINESS_TYPES)[number];
+
 /** Atelier déclaré par le fabricant : privé par défaut (vu seulement par VeriTrace pour la vérification). */
 export interface Workshop {
   stage: WorkshopStage;
@@ -29,6 +33,10 @@ export interface PassportInput {
   country_dyeing: Country | null;
   country_making: Country;
   air_transport_ratio: number | null;
+  /** Durabilité non physique (Ecobalyse) : facultatifs ; sans eux, la valeur la plus défavorable s'applique. */
+  price_eur: number | null;
+  references: number | null;
+  business: BusinessType | null;
   workshops: Workshop[];
 }
 
@@ -109,6 +117,23 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new LabelError("avion", "La part de transport en avion va de 0 à 100 %.");
     air = Math.round(pct) / 100;
   }
+  // Durabilité non physique : prix de vente, nombre de modèles au catalogue, type d'entreprise (bornes d'Ecobalyse)
+  let price_eur: number | null = null;
+  const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
+  if (filled(body.price_eur)) {
+    const v = Number(String(body.price_eur).replace(",", ".").replace(/\s|€/g, ""));
+    if (!Number.isFinite(v) || v < 1 || v > 1000) throw new LabelError("prix", "Le prix de vente va de 1 à 1 000 €.");
+    price_eur = Math.round(v * 100) / 100;
+  }
+  let references: number | null = null;
+  if (filled(body.references)) {
+    const v = Number(String(body.references).replace(/\s/g, ""));
+    if (!Number.isInteger(v) || v < 1 || v > 999999) throw new LabelError("references", "Le nombre de modèles au catalogue va de 1 à 999 999.");
+    references = v;
+  }
+  const businessRaw = text(body.business, 40);
+  const business = businessRaw ? BUSINESS_TYPES.find((b) => b === businessRaw) ?? null : null;
+  if (businessRaw && !business) throw new LabelError("type_entreprise", "Type d'entreprise inconnu : choisissez-en un dans la liste.");
   return {
     company,
     city: text(body.city, 80),
@@ -123,6 +148,9 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     country_dyeing: country(body.country_dyeing, "teinture"),
     country_making: country(body.country_making, "confection", true)!,
     air_transport_ratio: air,
+    price_eur,
+    references,
+    business,
     workshops: validateWorkshops(body.workshops),
   };
 }
@@ -142,10 +170,15 @@ export function passportQuery(p: PassportInput): BuiltQuery {
     country_dyeing: p.country_dyeing?.code ?? null,
     country_making: p.country_making.code,
     air_transport_ratio: p.air_transport_ratio,
+    price_eur: p.price_eur,
   };
-  const built = buildQuery(draft);
+  const built = buildQuery(draft, { eco_business: p.business, eco_references: p.references });
   if (p.country_spinning) built.query.countrySpinning = p.country_spinning.code;
   else built.notes.push("pays de filature inconnu : valeur par défaut Ecobalyse");
+  // Sans ces informations, Ecobalyse retient la durabilité la plus basse (grande entreprise sans réparation)
+  if (!p.business) built.notes.push("type d'entreprise non renseigné : valeur par défaut Ecobalyse (grande entreprise sans service de réparation)");
+  if (p.price_eur === null) built.notes.push("prix de vente non renseigné : valeur par défaut Ecobalyse");
+  if (p.references === null) built.notes.push("nombre de modèles au catalogue non renseigné : valeur par défaut Ecobalyse");
   return built;
 }
 

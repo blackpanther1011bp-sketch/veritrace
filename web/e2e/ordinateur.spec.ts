@@ -46,8 +46,20 @@ test("ordinateur : espace fabricants en deux colonnes (présentation, formulaire
   await simulerSupabase(page);
   await page.goto("/#/fabricants");
   await deuxColonnes(page, ".maker-intro", "form#maker");
-  await expect(page.getByRole("button", { name: "Créer le passeport" })).toBeInViewport();
   await accessibilite(page);
+});
+
+test("ordinateur : un champ tout en bas de l'écran reste utilisable (aucune barre ne le recouvre)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/fabricants");
+  const champ = page.locator("#f-country_spinning");
+  await champ.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - window.innerHeight + 70));
+  const box = (await champ.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(800); // tout en bas de la fenêtre de 900 px
+  await page.mouse.click(box.x + 30, box.y + box.height / 2);
+  await expect(champ).toBeFocused();
+  await page.keyboard.type("Turquie");
+  await expect(champ).toHaveValue("Turquie");
 });
 
 test("ordinateur : passeport en deux colonnes (identité et chaîne, coût par étape)", async ({ page }) => {
