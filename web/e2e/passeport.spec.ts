@@ -162,6 +162,7 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
   await page.goto("/#/fabricants");
   await expect(page.getByText("seule l'équipe VeriTrace voit ces noms")).toBeVisible();
   await page.getByLabel("Nom de l'entreprise").fill("Atelier Nour");
+  await page.getByLabel("E-mail de contact").fill("contact@ateliernour.ma");
   await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
   await page.getByLabel("Type de vêtement").selectOption("T-shirt");
   await page.getByLabel("Poids (grammes)").fill("160");
@@ -213,6 +214,7 @@ test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise en
   });
   await page.goto("/#/fabricants");
   await page.getByLabel("Nom de l'entreprise").fill("Maison Lumière");
+  await page.getByLabel("E-mail de contact").fill("bonjour@maisonlumiere.fr");
   await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
   await page.getByLabel("Type de vêtement").selectOption("T-shirt");
   await page.getByLabel("Poids (grammes)").fill("160");
@@ -230,4 +232,43 @@ test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise en
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
   expect(envoi).toMatchObject({ action: "creer_passeport", price_eur: "35", references: "200", business: "small-business" });
+});
+
+test("formulaire fabricant : e-mail de contact obligatoire et numéro d'entreprise, privés, envoyés pour la vérification", async ({ page }) => {
+  await simulerPasseports(page, [PASSEPORT]);
+  let envoi: Record<string, unknown> | null = null;
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" } });
+    envoi = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify({ ok: true, id: ID, passport: { ...PASSEPORT, workshops: [] } }),
+    });
+  });
+  await page.goto("/#/fabricants");
+  await expect(page.getByText("seule l'équipe VeriTrace voit votre e-mail et votre numéro d'entreprise")).toBeVisible();
+  await expect(page.getByText("VeriTrace vous contactera à l'e-mail indiqué")).toBeVisible();
+  await page.getByLabel("Nom de l'entreprise").fill("Atelier Nour");
+  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
+  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
+  await page.getByLabel("Poids (grammes)").fill("160");
+  await page.getByLabel("Composition", { exact: true }).fill("100 % coton");
+  await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  // e-mail absent ou invalide : message, rien n'est envoyé
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page.getByText("Indiquez un e-mail valide")).toBeVisible();
+  await page.getByLabel("E-mail de contact").fill("contact@atelier");
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page.getByText("Indiquez un e-mail valide")).toBeVisible();
+  expect(envoi).toBeNull();
+  await page.getByLabel("E-mail de contact").fill("contact@ateliernour.ma");
+  await page.getByLabel("Numéro d'entreprise (facultatif)").fill("ICE 001234567000089");
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
+  expect(envoi).toMatchObject({ contact_email: "contact@ateliernour.ma", company_number: "ICE 001234567000089" });
+  // jamais affichés sur la page publique du passeport
+  await expect(page.getByText("T-shirt Atlas").first()).toBeVisible();
+  await expect(page.getByText("contact@ateliernour.ma")).toHaveCount(0);
+  await expect(page.getByText("001234567000089")).toHaveCount(0);
 });

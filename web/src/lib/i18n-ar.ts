@@ -421,6 +421,12 @@ export const ar: Dict = {
   "maker.companyMissing": "أدخل اسم المقاولة.",
   "maker.city": "المدينة (اختياري)",
   "maker.cityPlaceholder": "مثال: الدار البيضاء، طنجة، فاس…",
+  "maker.email": "البريد الإلكتروني للتواصل",
+  "maker.emailPlaceholder": "مثال: contact@brand.com",
+  "maker.emailInvalid": "أدخل بريدًا إلكترونيًا صالحًا: تستخدمه VeriTrace للتحقق من جوازك.",
+  "maker.companyNumber": "رقم المقاولة (اختياري)",
+  "maker.companyNumberPlaceholder": "مثال: ICE أو SIREN…",
+  "maker.contactHelp": "خاص: لا يرى بريدك الإلكتروني ورقم مقاولتك إلا فريق VeriTrace، للتحقق من جوازك. لا يُنشران أبدًا.",
   "maker.product": "المنتج",
   "maker.productName": "اسم المنتج",
   "maker.productPlaceholder": "مثال: تي شيرت بياقة دائرية",
@@ -468,7 +474,7 @@ export const ar: Dict = {
   "maker.businessLargeRepair": "شركة كبيرة، مع خدمة إصلاح",
   "maker.businessLarge": "شركة كبيرة، بدون خدمة إصلاح",
   "maker.note":
-    "البيانات مُصرَّح بها من طرفك؛ وتحسب VeriTrace النتيجة بالأداة الرسمية Ecobalyse. يظهر الجواز في التطبيق الموجَّه للعموم عند مسح رمزه الشريطي، بعد أن يتحقّق منه فريق VeriTrace.",
+    "البيانات مُصرَّح بها من طرفك؛ وتحسب VeriTrace النتيجة بالأداة الرسمية Ecobalyse. يظهر الجواز في التطبيق الموجَّه للعموم عند مسح رمزه الشريطي، بعد أن يتحقّق منه فريق VeriTrace. ستتواصل معك VeriTrace عبر البريد الإلكتروني المُدخَل لهذا التحقق.",
   "maker.termsBefore": "بإنشاء جواز، فإنك توافق على ",
   "maker.termsLink": "شروط الاستعمال",
   "maker.termsAfter":

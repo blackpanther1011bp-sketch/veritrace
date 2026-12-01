@@ -112,6 +112,11 @@ function Privacy() {
             <td>Jusqu'à demande de suppression</td>
           </tr>
           <tr>
+            <td>Contact de l'entreprise qui crée un passeport (e-mail, numéro d'entreprise facultatif) et noms d'ateliers privés. Jamais publiés</td>
+            <td>Vérifier le passeport avant qu'il apparaisse au scan en magasin ; contacter l'entreprise à ce sujet</td>
+            <td>Tant que le passeport existe ; supprimés avec lui</td>
+          </tr>
+          <tr>
             <td>Empreinte de la connexion (adresse IP transformée de façon irréversible, renouvelée chaque jour)</td>
             <td>Limiter les abus (quotas journaliers)</td>
             <td>30 jours</td>

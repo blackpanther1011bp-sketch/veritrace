@@ -103,6 +103,8 @@ const form = {
   country_dyeing: "Maroc",
   country_making: "Maroc",
   air_transport_pct: "0",
+  contact_email: "Contact@Atelier-Casa.ma",
+  company_number: "ICE 001234567000089",
 };
 
 test("passeport : saisie valide → requête Ecobalyse complète, fiabilité haute", () => {
@@ -162,6 +164,20 @@ test("passeport : composition saisie dans une autre langue, traduite pour le cal
   // matière inconnue ou absente d'Ecobalyse : toujours refusée, avec le message du calcul
   err(() => validatePassport({ ...form, composition: "100 % seda" }), "composition");
   err(() => validatePassport({ ...form, composition: "60 % algodón, 30 % poliéster" }), "composition");
+});
+
+test("passeport : contact privé de la marque (e-mail obligatoire, numéro d'entreprise facultatif)", () => {
+  const p = validatePassport(form);
+  assert.equal(p.contact_email, "contact@atelier-casa.ma");
+  assert.equal(p.company_number, "ICE 001234567000089");
+  assert.equal(validatePassport({ ...form, company_number: "" }).company_number, null);
+  assert.equal(validatePassport({ ...form, company_number: "SIREN 123 456 789" }).company_number, "SIREN 123 456 789");
+  err(() => validatePassport({ ...form, contact_email: "" }), "email");
+  err(() => validatePassport({ ...form, contact_email: "contact@atelier" }), "email");
+  err(() => validatePassport({ ...form, contact_email: "pas un e-mail" }), "email");
+  err(() => validatePassport({ ...form, company_number: "<script>" }), "numero_entreprise");
+  // jamais transmis à Ecobalyse
+  assert.ok(!JSON.stringify(passportQuery(p).query).includes("atelier-casa"));
 });
 
 test("passeport : erreurs de saisie", () => {

@@ -26,6 +26,8 @@ const EMPTY: PassportForm = {
   price_eur: "",
   references: "",
   business: "",
+  contact_email: "",
+  company_number: "",
 };
 
 /** Un atelier facultatif par étape, privé par défaut. */
@@ -51,6 +53,7 @@ export function FabricantsScreen() {
   const refs = Number(form.references.replace(/\s/g, ""));
   const missing = {
     company: form.company.trim().length < 2,
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.contact_email.trim()),
     product_name: form.product_name.trim().length < 2,
     category: !form.category,
     mass: !(mass >= 10 && mass <= 5000),
@@ -125,6 +128,34 @@ export function FabricantsScreen() {
             </label>
             <input id="f-city" className="input" maxLength={80} placeholder={t("maker.cityPlaceholder")} value={form.city} onChange={set("city")} />
           </div>
+          <div className="stack-6">
+            <label htmlFor="f-email" className="field-label">
+              {t("maker.email")}
+            </label>
+            <input
+              id="f-email"
+              className="input"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              maxLength={254}
+              placeholder={t("maker.emailPlaceholder")}
+              value={form.contact_email}
+              onChange={set("contact_email")}
+              aria-invalid={touched && missing.email}
+              aria-describedby="f-contact-help"
+            />
+            {err(missing.email, t("maker.emailInvalid"))}
+          </div>
+          <div className="stack-6">
+            <label htmlFor="f-company-number" className="field-label">
+              {t("maker.companyNumber")}
+            </label>
+            <input id="f-company-number" className="input" maxLength={40} autoComplete="off" placeholder={t("maker.companyNumberPlaceholder")} value={form.company_number} onChange={set("company_number")} aria-describedby="f-contact-help" />
+          </div>
+          <p id="f-contact-help" className="muted-sm">
+            {t("maker.contactHelp")}
+          </p>
 
           <p className="form-section">{t("maker.product")}</p>
           <div className="stack-6">

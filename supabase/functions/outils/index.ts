@@ -337,7 +337,7 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
   }
   const version = await ecobalyseVersion();
   const id = passportId(crypto.getRandomValues(new Uint8Array(6)));
-  // passeport et ateliers enregistrés ensemble (les ateliers privés vont dans une table non lisible par le public)
+  // passeport, ateliers et contact enregistrés ensemble (ateliers privés et contact : tables non lisibles par le public)
   const row = await sql.begin(async (tx) => {
     const [created] = await tx`
     insert into public.passports (
@@ -360,6 +360,10 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
         insert into public.passport_workshops (passport_id, stage, name, is_public)
         values (${id}, ${w.stage}, ${w.name}, ${w.is_public})`;
     }
+    // contact de la marque : table privée, lue seulement par l'équipe VeriTrace pour la vérification
+    await tx`
+      insert into public.passport_contacts (passport_id, email, company_number)
+      values (${id}, ${input.contact_email}, ${input.company_number})`;
     return created;
   });
   // la réponse ne renvoie que les ateliers publics, comme la page publique du passeport

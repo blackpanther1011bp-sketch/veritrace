@@ -91,6 +91,9 @@ export interface PassportForm {
   price_eur: string;
   references: string;
   business: string;
+  /** contact privé de la marque, pour la vérification par VeriTrace (jamais publié) */
+  contact_email: string;
+  company_number: string;
 }
 
 /** Atelier saisi dans le formulaire fabricant : privé tant que « public » n'est pas coché. */

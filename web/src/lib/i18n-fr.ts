@@ -414,6 +414,12 @@ export const fr = {
   "maker.companyMissing": "Indiquez le nom de l'entreprise.",
   "maker.city": "Ville (facultatif)",
   "maker.cityPlaceholder": "Ex. Casablanca, Tanger, Fès…",
+  "maker.email": "E-mail de contact",
+  "maker.emailPlaceholder": "Ex. contact@votremarque.com",
+  "maker.emailInvalid": "Indiquez un e-mail valide : VeriTrace l'utilise pour vérifier votre passeport.",
+  "maker.companyNumber": "Numéro d'entreprise (facultatif)",
+  "maker.companyNumberPlaceholder": "Ex. SIREN 123 456 789, ICE…",
+  "maker.contactHelp": "Privés : seule l'équipe VeriTrace voit votre e-mail et votre numéro d'entreprise, pour vérifier votre passeport. Ils ne sont jamais publiés.",
   "maker.product": "Produit",
   "maker.productName": "Nom du produit",
   "maker.productPlaceholder": "Ex. T-shirt col rond",
@@ -461,7 +467,7 @@ export const fr = {
   "maker.businessLargeRepair": "Grande entreprise, avec service de réparation",
   "maker.businessLarge": "Grande entreprise, sans service de réparation",
   "maker.note":
-    "Les données sont déclarées par vous ; VeriTrace calcule le résultat avec l'outil officiel Ecobalyse. Un passeport apparaît dans l'app grand public quand on scanne son code-barres, une fois vérifié par l'équipe VeriTrace.",
+    "Les données sont déclarées par vous ; VeriTrace calcule le résultat avec l'outil officiel Ecobalyse. Un passeport apparaît dans l'app grand public quand on scanne son code-barres, une fois vérifié par l'équipe VeriTrace. VeriTrace vous contactera à l'e-mail indiqué pour cette vérification.",
   "maker.termsBefore": "En créant un passeport, vous acceptez les ",
   "maker.termsLink": "conditions d'utilisation",
   "maker.termsAfter":

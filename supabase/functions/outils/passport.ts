@@ -41,6 +41,9 @@ export interface PassportInput {
   references: number | null;
   business: BusinessType | null;
   workshops: Workshop[];
+  /** Contact privé de la marque, pour la vérification (jamais publié) */
+  contact_email: string;
+  company_number: string | null;
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -150,6 +153,15 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     if (!Number.isInteger(v) || v < 1 || v > 999999) throw new LabelError("references", "Le nombre de modèles au catalogue va de 1 à 999 999.");
     references = v;
   }
+  // Contact privé pour la vérification : e-mail obligatoire, numéro d'entreprise (SIREN, ICE…) facultatif
+  const contact_email = text(body.contact_email, 254)?.toLowerCase() ?? null;
+  if (!contact_email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact_email)) {
+    throw new LabelError("email", "Indiquez un e-mail de contact valide : VeriTrace l'utilise pour vérifier votre passeport.");
+  }
+  const company_number = text(body.company_number, 40);
+  if (company_number && !/^[\p{L}\p{N}][\p{L}\p{N} .\-\/]{1,39}$/u.test(company_number)) {
+    throw new LabelError("numero_entreprise", "Numéro d'entreprise invalide : chiffres et lettres seulement (ex. SIREN ou ICE).");
+  }
   const businessRaw = text(body.business, 40);
   const business = businessRaw ? BUSINESS_TYPES.find((b) => b === businessRaw) ?? null : null;
   if (businessRaw && !business) throw new LabelError("type_entreprise", "Type d'entreprise inconnu : choisissez-en un dans la liste.");
@@ -172,6 +184,8 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     references,
     business,
     workshops: validateWorkshops(body.workshops),
+    contact_email,
+    company_number,
   };
 }
 
