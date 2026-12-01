@@ -73,6 +73,21 @@ test("ordinateur : passeport en deux colonnes (identité et chaîne, coût par �
   await accessibilite(page);
 });
 
+test("ordinateur : pointeur d'application (flèche sur les textes fixes, barre seulement dans les champs)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/fabricants");
+  const cursor = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).cursor);
+  expect(await cursor("main p")).toBe("default");
+  expect(await cursor(".maker-title")).toBe("default");
+  expect(await cursor("#f-company")).toBe("text");
+  expect(await cursor("#f-category")).toBe("pointer");
+  expect(await cursor("button[type=submit][form=maker]")).toBe("pointer");
+  expect(await cursor(".topbar button")).toBe("pointer");
+  // le texte d'un bouton ne se surligne pas au double-clic ; un texte fixe reste copiable
+  expect(await page.locator("button[type=submit][form=maker]").evaluate((el) => getComputedStyle(el).userSelect)).toBe("none");
+  expect(await page.locator("main p").first().evaluate((el) => getComputedStyle(el).userSelect)).not.toBe("none");
+});
+
 test.describe("grand écran (1920 px)", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 

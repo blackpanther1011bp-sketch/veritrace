@@ -45,6 +45,29 @@ button {
   color: inherit;
 }
 
+/* Pointeur comme dans une application (ordinateur) : flèche sur les textes fixes, main sur ce qui se clique,
+   barre d'écriture seulement dans les champs de saisie. Les textes restent sélectionnables pour être copiés
+   (code-barres, lien du passeport), et un double-clic sur un bouton ne surligne plus son texte. */
+body { cursor: default; }
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+summary,
+[role="tab"],
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) { cursor: pointer; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:disabled),
+textarea:not(:disabled),
+.share-link { cursor: text; }
+button,
+[role="tab"],
+summary,
+.pill-tag,
+.lang-select { -webkit-user-select: none; user-select: none; }
+
 :focus-visible {
   outline: 3px solid var(--mint);
   outline-offset: 2px;
