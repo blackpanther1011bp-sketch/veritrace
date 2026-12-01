@@ -426,6 +426,7 @@ export const ar: Dict = {
   "maker.productPlaceholder": "مثال: تي شيرت بياقة دائرية",
   "maker.productMissing": "أدخل اسم المنتج.",
   "maker.reference": "المرجع (اختياري)",
+  "maker.referencePlaceholder": "مثال: TS-COLROND-BLANC (رمز الطراز)",
   "maker.gtin": "الرمز الشريطي (اختياري)",
   "maker.gtinPlaceholder": "EAN من 13 رقمًا",
   "maker.type": "نوع القطعة",

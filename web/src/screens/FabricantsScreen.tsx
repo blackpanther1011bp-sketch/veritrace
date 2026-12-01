@@ -20,7 +20,8 @@ const EMPTY: PassportForm = {
   country_spinning: "",
   country_fabric: "",
   country_dyeing: "",
-  country_making: "Maroc",
+  // vide : un pays déjà rempli limitait la liste des suggestions à ce seul pays (menu qui « ne répondait plus »)
+  country_making: "",
   air_transport_pct: "0",
   price_eur: "",
   references: "",
@@ -138,7 +139,7 @@ export function FabricantsScreen() {
               <label htmlFor="f-ref" className="field-label">
                 {t("maker.reference")}
               </label>
-              <input id="f-ref" className="input" maxLength={80} value={form.reference} onChange={set("reference")} />
+              <input id="f-ref" className="input" maxLength={80} placeholder={t("maker.referencePlaceholder")} value={form.reference} onChange={set("reference")} />
             </div>
             <div className="stack-6">
               <label htmlFor="f-gtin" className="field-label">
@@ -185,7 +186,7 @@ export function FabricantsScreen() {
             {countryInput("country_fabric", t("maker.fabric"), t("maker.exMorocco"))}
             {countryInput("country_dyeing", t("maker.dyeing"), t("maker.exMorocco"))}
             <div className="stack-6">
-              {countryInput("country_making", t("maker.making"))}
+              {countryInput("country_making", t("maker.making"), t("maker.exMorocco"))}
               {err(missing.country_making, t("maker.makingMissing"))}
             </div>
           </div>

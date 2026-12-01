@@ -412,6 +412,7 @@ export const es: Dict = {
   "maker.productPlaceholder": "Ej. Camiseta de cuello redondo",
   "maker.productMissing": "Indica el nombre del producto.",
   "maker.reference": "Referencia (opcional)",
+  "maker.referencePlaceholder": "Ej. TS-CUELLO-BLANCO (código del modelo)",
   "maker.gtin": "Código de barras (opcional)",
   "maker.gtinPlaceholder": "EAN de 13 cifras",
   "maker.type": "Tipo de prenda",

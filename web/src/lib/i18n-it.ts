@@ -412,6 +412,7 @@ export const it: Dict = {
   "maker.productPlaceholder": "Es. T-shirt girocollo",
   "maker.productMissing": "Indica il nome del prodotto.",
   "maker.reference": "Riferimento (facoltativo)",
+  "maker.referencePlaceholder": "Es. TS-GIROCOLLO-BIANCO (codice del modello)",
   "maker.gtin": "Codice a barre (facoltativo)",
   "maker.gtinPlaceholder": "EAN a 13 cifre",
   "maker.type": "Tipo di capo",

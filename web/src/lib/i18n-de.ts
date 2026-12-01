@@ -412,6 +412,7 @@ export const de: Dict = {
   "maker.productPlaceholder": "Z. B. T-Shirt mit Rundhals",
   "maker.productMissing": "Gib den Namen des Produkts an.",
   "maker.reference": "Artikelnummer (optional)",
+  "maker.referencePlaceholder": "Z. B. TS-RUNDHALS-WEISS (Modellcode)",
   "maker.gtin": "Strichcode (optional)",
   "maker.gtinPlaceholder": "EAN mit 13 Ziffern",
   "maker.type": "Art des Kleidungsstücks",

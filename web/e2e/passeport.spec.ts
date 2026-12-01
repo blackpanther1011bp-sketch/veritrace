@@ -166,6 +166,7 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
   await page.getByLabel("Type de vêtement").selectOption("T-shirt");
   await page.getByLabel("Poids (grammes)").fill("160");
   await page.getByLabel("Composition", { exact: true }).fill("100 % coton");
+  await page.getByLabel("Confection", { exact: true }).fill("Maroc");
   // pas de case « public » tant qu'aucun nom n'est saisi
   await expect(page.getByLabel("Afficher publiquement")).toHaveCount(0);
   await page.getByLabel("Teinture — Nom de l'atelier").fill("Teinturerie du Nord");
@@ -182,6 +183,20 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
       { stage: "confection", name: "Atelier Atlas", public: true },
     ],
   });
+});
+
+test("formulaire fabricant : pays de confection vide au départ, liste complète des pays, obligatoire", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/fabricants");
+  const confection = page.getByLabel("Confection", { exact: true });
+  // aucun pays imposé : la liste des suggestions n'est pas réduite à un seul pays
+  await expect(confection).toHaveValue("");
+  await expect(confection).toHaveAttribute("placeholder", "Ex. Maroc");
+  expect(await page.locator("#f-countries option").count()).toBeGreaterThan(10);
+  await expect(page.getByLabel("Référence (facultatif)")).toHaveAttribute("placeholder", "Ex. TS-COLROND-BLANC (code du modèle)");
+  // toujours obligatoire : message clair si on l'oublie
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page.getByText("Indiquez le pays de confection.")).toBeVisible();
 });
 
 test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise envoyés (facultatifs, vérifiés)", async ({ page }) => {
@@ -202,6 +217,7 @@ test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise en
   await page.getByLabel("Type de vêtement").selectOption("T-shirt");
   await page.getByLabel("Poids (grammes)").fill("160");
   await page.getByLabel("Composition", { exact: true }).fill("100 % coton bio");
+  await page.getByLabel("Confection", { exact: true }).fill("Maroc");
   await expect(page.getByText("celle d'une grande marque sans service de réparation")).toBeVisible();
   // valeur hors des bornes d'Ecobalyse : message, rien n'est envoyé
   await page.getByLabel("Prix de vente (€)").fill("5000");

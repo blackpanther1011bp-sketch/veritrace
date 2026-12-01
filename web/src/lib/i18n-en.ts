@@ -412,6 +412,7 @@ export const en: Dict = {
   "maker.productPlaceholder": "E.g. Crew-neck T-shirt",
   "maker.productMissing": "Enter the product name.",
   "maker.reference": "Reference (optional)",
+  "maker.referencePlaceholder": "E.g. TS-CREW-WHITE (model code)",
   "maker.gtin": "Barcode (optional)",
   "maker.gtinPlaceholder": "13-digit EAN",
   "maker.type": "Type of garment",

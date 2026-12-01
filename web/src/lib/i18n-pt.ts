@@ -412,6 +412,7 @@ export const pt: Dict = {
   "maker.productPlaceholder": "Ex. T-shirt de gola redonda",
   "maker.productMissing": "Indica o nome do produto.",
   "maker.reference": "Referência (opcional)",
+  "maker.referencePlaceholder": "Ex. TS-GOLA-BRANCA (código do modelo)",
   "maker.gtin": "Código de barras (opcional)",
   "maker.gtinPlaceholder": "EAN de 13 algarismos",
   "maker.type": "Tipo de peça",

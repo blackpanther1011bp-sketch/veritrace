@@ -419,6 +419,7 @@ export const fr = {
   "maker.productPlaceholder": "Ex. T-shirt col rond",
   "maker.productMissing": "Indiquez le nom du produit.",
   "maker.reference": "Référence (facultatif)",
+  "maker.referencePlaceholder": "Ex. TS-COLROND-BLANC (code du modèle)",
   "maker.gtin": "Code-barres (facultatif)",
   "maker.gtinPlaceholder": "EAN à 13 chiffres",
   "maker.type": "Type de vêtement",
