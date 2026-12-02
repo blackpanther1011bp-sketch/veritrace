@@ -34,6 +34,22 @@ const LEVEL_LABEL: Record<Level, string> = { bloquant: "Bloquant", attention: "�
 const date = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const message = (e: unknown) => (e instanceof ServiceError || e instanceof Error ? e.message : "Erreur inattendue : réessayez.");
 
+/** Adresse affichée sans « https:// », coupée seulement après une barre oblique (jamais au milieu d'un numéro). */
+function UrlLabel({ url }: { url: string }) {
+  const parts = url.replace(/^https?:\/\//, "").replace(/\/$/, "").split("/");
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && "/"}
+          {i > 0 && <wbr />}
+          {part}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** Texte avec ses adresses https cliquables (liens vers l'annuaire des entreprises, VIES…). */
 function Linkify({ text }: { text: string }) {
   const parts = text.split(/(https:\/\/[^\s)]+)/g);
@@ -42,7 +58,7 @@ function Linkify({ text }: { text: string }) {
       {parts.map((p, i) =>
         p.startsWith("https://") ? (
           <a key={i} href={p} target="_blank" rel="noopener noreferrer">
-            {p.replace(/^https:\/\//, "")}
+            <UrlLabel url={p} />
           </a>
         ) : (
           p
@@ -72,12 +88,15 @@ function Controls({ controls }: { controls: Control[] }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="info-row">
-      <span className="muted">{label}</span>
-      <span className="info-value">{children}</span>
+    <div className="team-fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
+
+/** « 1 passeport », « 2 passeports » */
+const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 type Run = (action: () => Promise<string>) => Promise<void>;
 
@@ -132,14 +151,14 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
         <GradeBadge grade={p.note as Grade} size={40} round />
       </div>
 
-      <div className="info-list">
+      <dl className="team-facts">
         <Row label="Contact">{p.contact ? <a href={`mailto:${p.contact}`}>{p.contact}</a> : "aucun"}</Row>
         <Row label="N° d'entreprise">{p.numero_entreprise ?? "non indiqué"}</Row>
         <Row label="Code-barres">{p.code_barres ?? "aucun"}</Row>
         <Row label="Produit">
           {p.categorie} · {p.composition} · {Math.round(p.mass_kg * 1000)} g{p.ville ? ` · ${p.ville}` : ""}
         </Row>
-        <Row label="Chaîne">{chain.map(([step, country]) => `${step} : ${country ?? "?"}`).join(" · ")}</Row>
+        <Row label="Chaîne">{chain.map(([step, country]) => `${step} : ${country ?? "non renseigné"}`).join(" · ")}</Row>
         <Row label="Ateliers">
           {p.ateliers.length === 0 ? "aucun" : p.ateliers.map((w) => `${w.etape} : ${w.nom}${w.public ? " (public)" : " (privé)"}`).join(" · ")}
         </Row>
@@ -153,7 +172,7 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
             "aucune (pas de note sociale)"
           )}
         </Row>
-      </div>
+      </dl>
 
       <Controls controls={p.controles} />
 
@@ -217,18 +236,18 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
           <span className="muted-sm">
             Reçu le {date(s.recu_le)} ·{" "}
             <a href={s.site} target="_blank" rel="noopener noreferrer">
-              {s.site.replace(/^https:\/\//, "")}
+              <UrlLabel url={s.site} />
             </a>
           </span>
         </div>
         {!missingChoice && <GradeBadge grade={gradeFor(choices) as Grade} size={40} round />}
       </div>
-      <div className="info-list">
+      <dl className="team-facts">
         <Row label="Contact">
           <a href={`mailto:${s.contact}`}>{s.contact}</a>
         </Row>
         <Row label="N° d'entreprise">{s.numero_entreprise ?? "non indiqué"}</Row>
-      </div>
+      </dl>
 
       <ul className="team-criteria">
         {CRITERIA.map((c) => {
@@ -240,7 +259,7 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
               {url ? (
                 <>
                   <a href={url} target="_blank" rel="noopener noreferrer" className="team-url">
-                    {url}
+                    <UrlLabel url={url} />
                   </a>
                   {note && <span className="muted-sm">Précision de la marque : {note}</span>}
                   <select className="input" aria-label={`Décision : ${c.label}`} value={choices[c.id] ?? ""} onChange={(e) => setChoices((x) => ({ ...x, [c.id]: (e.target.value || undefined) as SocialChoice | undefined }))}>
@@ -266,9 +285,10 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
         </label>
         <textarea id={`motif-s${s.id}`} className="input" rows={2} maxLength={500} value={motif} onChange={(e) => setMotif(e.target.value)} />
       </div>
+      {missingChoice && <p className="muted-sm">Choisissez une décision pour chaque lien avant de valider.</p>}
       <div className="sources-links">
         <button type="button" className="btn btn-primary" disabled={missingChoice} onClick={() => run(() => teamAction(code, { op: "valider_social", id: s.id, ...choices, motif }))}>
-          {missingChoice ? "Choisissez une décision pour chaque lien" : `Valider (note sociale ${gradeFor(choices)})`}
+          {missingChoice ? "Valider" : `Valider (note sociale ${gradeFor(choices)})`}
         </button>
         <button type="button" className="btn btn-outline" onClick={() => run(() => teamAction(code, { op: "refuser_social", id: s.id, motif }))}>
           Refuser
@@ -281,19 +301,16 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
 function Decisions({ items }: { items: TeamDecision[] }) {
   if (items.length === 0) return <p className="muted-sm">Aucune décision pour l'instant.</p>;
   return (
-    <section className="card info-list">
-      {items.map((d) => (
-        <div key={`${d.type}-${d.id}`} className="info-row">
-          <span className="muted">
-            {date(d.decided_at)} · {d.type === "passeport" ? "Passeport" : "Preuves sociales"}
-          </span>
-          <span className="info-value">
+    <section className="card team-card">
+      <dl className="team-facts team-facts-plain">
+        {items.map((d) => (
+          <Row key={`${d.type}-${d.id}`} label={`${date(d.decided_at)} · ${d.type === "passeport" ? "Passeport" : "Preuves sociales"}`}>
             {d.marque}
             {d.produit ? ` – ${d.produit}` : ""} : {d.decision === "verifie" ? "vérifié" : "refusé"}
             {d.motif ? ` (${d.motif})` : ""}
-          </span>
-        </div>
-      ))}
+          </Row>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -394,11 +411,11 @@ export default function EquipeScreen() {
         ) : (
           <>
             <div className="team-top">
-              <div className="split">
-                <p className="muted-sm">
-                  {data.passeports.length} passeport(s) et {data.preuves.length} dépôt(s) de preuves à vérifier
+              <div className="team-summary">
+                <p className="team-count">
+                  {count(data.passeports.length, "passeport", "passeports")} et {count(data.preuves.length, "dépôt de preuves", "dépôts de preuves")} à vérifier
                 </p>
-                <div className="sources-links">
+                <div className="team-actions">
                   <button type="button" className="btn btn-outline" disabled={loading} onClick={() => void load(code)}>
                     Actualiser
                   </button>
@@ -421,7 +438,9 @@ export default function EquipeScreen() {
 
             {/* ordinateur : passeports à gauche, preuves sociales et décisions à droite ; téléphone : l'un sous l'autre */}
             <div className="col">
-              <p className="lead">Passeports à vérifier</p>
+              <h2 className="team-h2">
+                Passeports à vérifier <span className="team-h2-count">{data.passeports.length}</span>
+              </h2>
               {data.passeports.length === 0 ? (
                 <p className="muted-sm">Aucun passeport en attente.</p>
               ) : (
@@ -429,14 +448,16 @@ export default function EquipeScreen() {
               )}
             </div>
             <div className="col">
-              <p className="lead">Preuves sociales à vérifier</p>
+              <h2 className="team-h2">
+                Preuves sociales à vérifier <span className="team-h2-count">{data.preuves.length}</span>
+              </h2>
               {data.preuves.length === 0 ? (
                 <p className="muted-sm">Aucune preuve en attente.</p>
               ) : (
                 data.preuves.map((s) => <SocialCard key={s.id} s={s} code={code} run={run} />)
               )}
 
-              <p className="lead">Dernières décisions</p>
+              <h2 className="team-h2">Dernières décisions</h2>
               <Decisions items={data.decisions} />
             </div>
           </>

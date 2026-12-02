@@ -162,7 +162,7 @@ test.describe("Page Équipe", () => {
 
     await page.getByLabel("Code de l'équipe").fill(CODE);
     await page.getByRole("button", { name: "Entrer" }).click();
-    await expect(page.getByText("1 passeport(s) et 1 dépôt(s) de preuves à vérifier")).toBeVisible();
+    await expect(page.getByText("1 passeport et 1 dépôt de preuves à vérifier")).toBeVisible();
     await expect(page.getByText("confection : Atelier Tanger (privé)")).toBeVisible();
     await expect(page.getByText("Atelier Nord (note sociale D)")).toBeVisible();
     await expect(page.getByRole("link", { name: "annuaire-entreprises.data.gouv.fr/entreprise/443061841" })).toBeVisible();
@@ -176,8 +176,9 @@ test.describe("Page Équipe", () => {
     await expect(page.getByText("Passeport bbbbbbbbbbb1 vérifié")).toBeVisible();
     expect(recus.find((r) => r.op === "verifier")).toMatchObject({ id: "bbbbbbbbbbb1", forcer: false });
 
-    const valider = page.getByRole("button", { name: "Choisissez une décision pour chaque lien" });
+    const valider = page.getByRole("button", { name: "Valider", exact: true });
     await expect(valider).toBeDisabled();
+    await expect(page.getByText("Choisissez une décision pour chaque lien avant de valider.")).toBeVisible();
     await page.getByRole("combobox", { name: "Décision : Liste des usines publiée" }).selectOption("partiel");
     await page.getByRole("button", { name: "Valider (note sociale E)" }).click();
     await expect(page.getByText("Preuves de Bleu Coton validées")).toBeVisible();

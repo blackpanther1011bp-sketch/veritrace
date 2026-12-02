@@ -196,28 +196,26 @@ export function PassportScreen({ id }: { id: string }) {
         </ol>
         <p className="muted-sm">{t("passport.workshopsNote")}</p>
 
-        <section className="card stack-6 passport-social" aria-label={t("passport.socialTitle")}>
-          <div className="split">
-            <span className="strong">{t("passport.socialTitle")}</span>
-            {social?.grade ? (
-              <GradeBadge grade={social.grade} size={40} round />
-            ) : (
-              <span className="status-pill" style={{ color: "#3F4A44", background: "#ECEFED" }}>
-                {t("passport.socialNotRated")}
-              </span>
+        <section className="stack-8 passport-social" aria-label={t("passport.socialTitle")}>
+          <p className="lead">{t("passport.socialTitle")}</p>
+          <div className="card social-card">
+            <div className="social-head">
+              <GradeBadge grade={social?.grade ?? null} size={48} round />
+              <p className="strong">
+                {social?.grade && socialScore(social.checks)
+                  ? t("product.socialPoints", { points: socialScore(social.checks)!.points, max: SOCIAL_MAX_POINTS })
+                  : t("passport.socialNotRated")}
+              </p>
+            </div>
+            {(!social || social.checks.length === 0) && <p className="muted-sm">{p.verified ? t("passport.socialNone") : t("passport.socialPending")}</p>}
+            {!social?.grade && (
+              <a className="social-send no-print" href="#/fabricants/social">
+                {t("passport.socialSend")}
+              </a>
             )}
+            {social && social.checks.length > 0 && <SocialChecksList checks={social.checks} embedded />}
           </div>
-          {social?.grade && socialScore(social.checks) && (
-            <p className="muted-sm">{t("details.socialPoints", { points: socialScore(social.checks)!.points, max: SOCIAL_MAX_POINTS })}</p>
-          )}
-          {(!social || social.checks.length === 0) && <p className="muted-sm">{p.verified ? t("passport.socialNone") : t("passport.socialPending")}</p>}
-          {!social?.grade && (
-            <a className="no-print" href="#/fabricants/social">
-              {t("passport.socialSend")}
-            </a>
-          )}
         </section>
-        {social && social.checks.length > 0 && <SocialChecksList checks={social.checks} />}
         </div>
 
         <div className="col">

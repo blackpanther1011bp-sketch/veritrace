@@ -152,7 +152,7 @@ test("ordinateur : page Équipe en deux colonnes (passeports, preuves sociales)"
     route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }, body: JSON.stringify(liste) }));
   await page.addInitScript(() => localStorage.setItem("vt_equipe_code", "code-de-test-tres-long-2026"));
   await page.goto("/#/equipe");
-  await expect(page.getByText("1 passeport(s) et 1 dépôt(s) de preuves à vérifier")).toBeVisible();
+  await expect(page.getByText("1 passeport et 1 dépôt de preuves à vérifier")).toBeVisible();
   await deuxColonnes(page, ".team-layout > .col:nth-of-type(2) .team-card", ".team-layout > .col:nth-of-type(3) .team-card");
   await accessibilite(page);
 });

@@ -3,10 +3,10 @@ import { monthNames, t } from "../lib/i18n";
 import { formatPeriod } from "../lib/social";
 import type { SocialCheck } from "../lib/types";
 
-/** Critères de la note sociale avec leur source (fiche d'un vêtement, page d'un passeport). */
-export function SocialChecksList({ checks }: { checks: SocialCheck[] }) {
+/** Critères de la note sociale avec leur source (fiche d'un vêtement, page d'un passeport). `embedded` : dans une carte existante. */
+export function SocialChecksList({ checks, embedded = false }: { checks: SocialCheck[]; embedded?: boolean }) {
   return (
-    <ul className="card social-checks" aria-label={t("details.socialChecksAria")}>
+    <ul className={embedded ? "social-checks social-checks-embedded" : "card social-checks"} aria-label={t("details.socialChecksAria")}>
       {checks.map((check) => {
         const period = formatPeriod(check.source_period, monthNames());
         const checked = formatPeriod(check.checked_at, monthNames());
