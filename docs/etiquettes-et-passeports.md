@@ -47,9 +47,48 @@ la page l'indique.
 
 ### Vérification
 
-Un passeport est visible par son lien dès sa création, mais il n'apparaît dans l'app grand public (quand on
-scanne son code-barres) qu'après vérification : table `passports`, colonne `verified` → `true`.
-Plafond : `passeports_par_jour` (200 par défaut).
+Un passeport est visible par son lien dès sa création, marqué « Déclaré par le fabricant, non vérifié ». Il
+n'apparaît dans l'app grand public (quand on scanne son code-barres) qu'après vérification par l'équipe VeriTrace
+(migration 023). Plafond : `passeports_par_jour` (200 par défaut).
+
+La vérification est assistée : l'appli fait les contrôles, une personne décide. Tout se fait dans l'éditeur SQL de
+Supabase ; rien de tout cela n'est accessible depuis les apps ou le site.
+
+```sql
+select * from public.passeports_a_verifier;                     -- file d'attente, points bloquants et à contrôler
+select * from public.controles_passeport('<id>');               -- détail des contrôles d'un passeport
+select public.demande_justificatifs('<id>');                    -- e-mail prêt à envoyer à la marque
+select public.verifier_passeport('<id>', 'Facture reçue le 3/12');    -- visible au scan
+select public.refuser_passeport('<id>', 'Marque injoignable');        -- reste « non vérifié »
+```
+
+Contrôles automatiques (niveaux : bloquant, attention, info, ok) :
+
+- **Contact** : adresse de messagerie personnelle (Gmail, Hotmail…) ; domaine de l'e-mail sans lien avec le nom
+  de la marque ; passeport créé avant le 1er décembre 2026, donc sans contact.
+- **Numéro d'entreprise** : SIREN et SIRET contrôlés par leur clé (lien vers l'annuaire des entreprises), TVA
+  française contrôlée par sa clé (fausse = bloquant), ICE marocain (15 chiffres, à contrôler sur l'OMPIC), autres
+  TVA européennes (à contrôler sur VIES), numéro absent ou de format inconnu.
+- **Code-barres** : pays GS1 du préfixe (pays où la marque a pris ses codes, pas pays de fabrication) ; préfixe
+  réservé à un usage interne ; code de carton à 14 chiffres ; code déjà dans le registre officiel (autre marque =
+  bloquant ; même marque = le scan affichera la fiche du registre) ; code d'un produit de démonstration
+  (bloquant) ; même code qu'un passeport déjà vérifié d'une autre marque (bloquant).
+- **Marque déjà vérifiée** : même numéro d'entreprise ou même domaine d'e-mail professionnel qu'un passeport vérifié.
+- **Chaîne de fabrication** : pays inconnus (filature, tissage, teinture) ; part d'avion non communiquée.
+- **Ateliers** : aucun atelier nommé (les noms restent privés par défaut).
+- **Poids** : hors de 0,35 à 3 fois le poids type d'Ecobalyse pour ce vêtement (faute de frappe probable).
+- **Note A** : demander les certificats des matières. **Fiabilité faible** du calcul.
+- **Envois** : 20 passeports ou plus en 24 h depuis la même adresse.
+
+Un point bloquant empêche la vérification. Pour passer outre (par exemple, la marque a expliqué pourquoi son code
+est au registre sous un autre nom), relancer avec `p_forcer => true` et la raison dans le motif (10 caractères au
+moins) : `select public.verifier_passeport('<id>', 'Fabrique pour X, confirmé par e-mail', true);`
+
+Chaque décision est gardée dans `passport_reviews` (privée) : vérifié ou refusé, motif, passage outre, et les
+contrôles du moment. Un refus n'est jamais affiché publiquement : le passeport reste « non vérifié » et sort de la
+file d'attente ; si la marque revient avec ses preuves, `verifier_passeport` reste possible. `verifier_passeport`
+dit aussi ce qui se passera au scan : sans code-barres, le passeport reste accessible par son lien et son QR code ;
+si le code est au registre officiel ou dans les produits de démonstration, c'est cette fiche qui s'affiche au scan.
 
 ## 3. Lecture des QR codes
 
