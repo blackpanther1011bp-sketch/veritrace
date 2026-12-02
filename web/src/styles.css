@@ -729,3 +729,19 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
   .scan-screen .hint { margin: 16px 0 0; }
   .scan-screen .sheet { margin-top: 0; border-radius: 28px; }
 }
+
+/* Preuves sociales (espace fabricants) et note sociale sur la page du passeport */
+.social-proof { border: 0; padding: 0; margin: 0; min-width: 0; }
+.social-proof legend { padding: 0; margin-bottom: 4px; }
+.passport-social { padding: 16px; }
+
+/* Page Équipe (#/equipe) */
+.team-card { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.team-controls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-xs); line-height: 1.45; }
+.team-controls li { display: flex; gap: 8px; align-items: flex-start; }
+.team-controls .status-pill { flex: none; }
+.team-controls a, .team-url { word-break: break-all; }
+.team-criteria { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.team-url { font-size: var(--text-xs); }
+.team-email { white-space: pre-wrap; font-family: inherit; font-size: var(--text-xs); line-height: 1.5; background: #F4F6F5; padding: 12px; border-radius: 10px; margin: 0; }
+.check-row { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); }

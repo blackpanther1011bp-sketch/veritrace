@@ -61,6 +61,25 @@ Six marques du registre officiel, toutes vérifiées le 5 novembre 2026 :
 Les 146 autres marques du registre restent « non évaluées ». Les liens exacts sont dans la migration 017 et
 s'affichent dans l'application.
 
+## Marques fabricantes (passeports numériques, décembre 2026)
+
+Une marque qui crée des passeports envoie ses preuves depuis l'espace fabricants (`#/fabricants/social`) : le site de
+la marque et un lien public par critère (au moins un), avec son e-mail et son numéro d'entreprise (privés). Rien n'est
+publié avant la vérification par l'équipe VeriTrace (page Équipe ou `valider_preuves_sociales`, migration 024) :
+
+- l'équipe ouvre chaque lien et choisit oui, partiel ou non démontré ; un critère sans lien est non démontré, avec pour
+  source l'endroit où VeriTrace a cherché (site de la marque, liste des membres Fair Wear, annuaire B Lab) ;
+- des contrôles l'aident : adresse e-mail au nom du site de la marque ou messagerie personnelle, numéro d'entreprise,
+  lien vers l'organisme lui-même (Fair Wear, FLA, B Lab) ou simple déclaration sur le site de la marque ;
+- à la validation, la marque est créée (table privée `maker_brands`) ou retrouvée par son numéro d'entreprise ou le
+  domaine de son e-mail professionnel ; ses trois critères remplacent les précédents ;
+- la note s'affiche seulement sur les passeports **vérifiés** de la marque (reliés à la vérification, ou à la
+  validation des preuves pour ceux déjà vérifiés) : un passeport non vérifié n'affiche jamais de note sociale, sinon
+  n'importe qui pourrait se réclamer d'une marque en tapant son adresse e-mail.
+
+Même barème que les marques du registre (fonction commune `social_json`). La note apparaît sur la page du passeport
+et au scan (fiche `passport_product_json`), où la note globale combine environnement et social.
+
 ## Produits de démonstration
 
 Les 50 produits et 8 marques de démonstration sont **fictifs** (marqués « Exemple » dans l'application) : leurs

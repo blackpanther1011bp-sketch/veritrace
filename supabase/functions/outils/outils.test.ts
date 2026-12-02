@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { parseComposition } from "./core.ts";
 import { countryFromName, fixOcr, fromAiReading, LabelError, readLabelText } from "./label.ts";
 import { isValidGtin, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
+import { alertText, httpsUrl, MIN_CODE_LENGTH, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 
 const err = (fn: () => unknown, code: string) =>
   assert.throws(fn, (e: unknown) => e instanceof LabelError && e.code === code);
@@ -256,4 +257,51 @@ test("passeport : ateliers facultatifs, privés par défaut", () => {
   ]);
   err(() => validatePassport({ ...form, workshops: [{ stage: "filature", name: "X" }] }), "atelier");
   assert.deepEqual(validatePassport({ ...form, workshops: "pas une liste" }).workshops, []);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Espace équipe et preuves sociales
+
+test("preuves sociales : liens https, site complété, au moins une preuve", () => {
+  const ok = validateSocial({
+    company: "  Atelier   Nord ", email: "Contact@AtelierNord.com", company_number: "443 061 841", website: "www.ateliernord.com",
+    usines_url: "https://ateliernord.com/usines", usines_note: "Liste à jour", controle_url: "", entreprise_url: null,
+  });
+  assert.equal(ok.company, "Atelier Nord");
+  assert.equal(ok.email, "contact@ateliernord.com");
+  assert.equal(ok.website, "https://www.ateliernord.com/");
+  assert.equal(ok.usines_url, "https://ateliernord.com/usines");
+  assert.equal(ok.usines_note, "Liste à jour");
+  assert.equal(ok.controle_url, null);
+  assert.equal(ok.controle_note, null);
+  const base = { company: "Atelier Nord", email: "a@ateliernord.com", website: "https://ateliernord.com" };
+  err(() => validateSocial(base), "preuve");
+  err(() => validateSocial({ ...base, usines_url: "http://ateliernord.com/usines" }), "lien");
+  err(() => validateSocial({ ...base, usines_url: "javascript:alert(1)" }), "lien");
+  err(() => validateSocial({ ...base, website: "ftp://x", usines_url: "https://a.fr" }), "site");
+  err(() => validateSocial({ ...base, email: "pas-un-email", usines_url: "https://a.fr" }), "email");
+  err(() => validateSocial({ ...base, company: "A", usines_url: "https://a.fr" }), "marque");
+  err(() => validateSocial({ ...base, company_number: "<script>", usines_url: "https://a.fr" }), "numero");
+  assert.equal(httpsUrl("https://user:pass@a.fr/x"), null);
+  assert.equal(httpsUrl("https://localhost/x"), null);
+});
+
+test("code de l'équipe : comparaison exacte", async () => {
+  const code = "un-code-long-de-test-2026";
+  assert.equal(await sameCode(code, code), true);
+  assert.equal(await sameCode(code.toUpperCase(), code), false);
+  assert.equal(await sameCode("", code), false);
+  assert.equal(await sameCode(undefined, code), false);
+  assert.equal(await sameCode("x".repeat(300), code), false);
+  assert.ok(MIN_CODE_LENGTH >= 16);
+});
+
+test("choix de l'équipe et alerte sans données privées", () => {
+  assert.equal(socialChoice("oui"), "oui");
+  assert.equal(socialChoice("non_demontre"), "non_demontre");
+  assert.equal(socialChoice("OUI"), null);
+  assert.equal(socialChoice(undefined), null);
+  const a = alertText("social", "Atelier Nord", "https://veritrace-wine.vercel.app");
+  assert.match(a.subject, /preuves sociales/);
+  assert.match(a.text, /#\/equipe/);
 });

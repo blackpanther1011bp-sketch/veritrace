@@ -12,6 +12,7 @@ import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { PassportScreen } from "./screens/PassportScreen";
 import { ProductScreen } from "./screens/ProductScreen";
 import { ScanScreen } from "./screens/ScanScreen";
+import { SocialProofsScreen } from "./screens/SocialProofsScreen";
 // styles de la réalité augmentée (écran caméra et aperçu de l'accueil)
 import "./ar.css";
 
@@ -19,6 +20,8 @@ import "./ar.css";
 const ArScanScreen = lazy(() => import("./screens/ArScanScreen"));
 // Lecture de l'étiquette en direct dans la caméra (moteur de lecture chargé à la demande)
 const LabelLiveScreen = lazy(() => import("./screens/LabelLiveScreen"));
+// Page de l'équipe VeriTrace (vérification des passeports et des preuves sociales), chargée à part
+const EquipeScreen = lazy(() => import("./screens/EquipeScreen"));
 
 // QR code imprimé sur une étiquette (GS1 Digital Link : https://…/01/<GTIN>?passeport=…), ouvert avec
 // l'appareil photo du téléphone : on redirige vers la page du passeport ou la fiche du vêtement.
@@ -39,6 +42,8 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   label: "title.label",
   labelLive: "title.labelLive",
   makers: "title.makers",
+  socialProofs: "title.socialProofs",
+  team: "title.team",
   passport: "title.passport",
   legal: "title.legal",
 };
@@ -77,6 +82,14 @@ export default function App() {
       );
     case "makers":
       return <FabricantsScreen />;
+    case "socialProofs":
+      return <SocialProofsScreen />;
+    case "team":
+      return (
+        <Suspense fallback={<div className="screen" />}>
+          <EquipeScreen />
+        </Suspense>
+      );
     case "passport":
       return <PassportScreen key={route.id} id={route.id} />;
     case "legal":

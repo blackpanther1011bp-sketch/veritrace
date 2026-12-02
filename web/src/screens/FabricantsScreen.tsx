@@ -109,6 +109,9 @@ export function FabricantsScreen() {
             </li>
           </ul>
           <p className="muted-sm">{t("maker.eu")}</p>
+          <button type="button" className="btn btn-outline" onClick={() => navigate("/fabricants/social")}>
+            {t("maker.socialLink")}
+          </button>
         </section>
         </div>
         <div className="col">

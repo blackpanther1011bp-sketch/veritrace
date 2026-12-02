@@ -2,7 +2,7 @@ import { rememberProduct } from "./api";
 import { normalizeGtin, isValidGtin } from "./barcode";
 import { serverMessage, t } from "./i18n";
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
-import type { Passport, Product, PublicWorkshop, WorkshopStage } from "./types";
+import type { Grade, Passport, Product, PublicWorkshop, SocialCheck, WorkshopStage } from "./types";
 
 /** Erreur expliquée par le serveur (message en français, prêt à afficher). */
 export class ServiceError extends Error {
@@ -13,7 +13,7 @@ export class ServiceError extends Error {
   }
 }
 
-async function callOutils<T>(body: Record<string, unknown>): Promise<T> {
+export async function callOutils<T>(body: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${SUPABASE_URL}/functions/v1/outils`, {
@@ -115,6 +115,32 @@ async function fetchPublicWorkshops(id: string): Promise<PublicWorkshop[]> {
   // table absente ou indisponible : la page du passeport s'affiche quand même, sans noms d'ateliers
   if (error) return [];
   return (data as PublicWorkshop[] | null) ?? [];
+}
+
+/** Note sociale de la marque d'un passeport : seulement s'il est vérifié et relié à une marque (sinon null). */
+export async function fetchPassportSocial(id: string): Promise<{ grade: Grade | null; checks: SocialCheck[] } | null> {
+  const { data, error } = await supabase.rpc("passport_social", { p_id: id });
+  // fonction absente ou indisponible : la page du passeport s'affiche quand même, note sociale « non évaluée »
+  if (error || !data) return null;
+  return data as { grade: Grade | null; checks: SocialCheck[] };
+}
+
+export interface SocialProofsForm {
+  company: string;
+  email: string;
+  company_number: string;
+  website: string;
+  usines_url: string;
+  usines_note: string;
+  controle_url: string;
+  controle_note: string;
+  entreprise_url: string;
+  entreprise_note: string;
+}
+
+/** Preuves sociales d'une marque : gardées en attente jusqu'à leur vérification par l'équipe VeriTrace. */
+export async function sendSocialProofs(form: SocialProofsForm): Promise<void> {
+  await callOutils<{ id: number }>({ action: "envoyer_preuves_sociales", ...form });
 }
 
 export async function fetchPassport(id: string): Promise<Passport | null> {

@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
 import { IconInfo } from "../components/Icons";
+import { SocialChecksList } from "../components/SocialChecks";
 import { formatEan } from "../lib/barcode";
 import { t } from "../lib/i18n";
-import { fetchPassport, passportJson, passportLink, passportShareLink } from "../lib/outils";
+import { fetchPassport, fetchPassportSocial, passportJson, passportLink, passportShareLink } from "../lib/outils";
 import { CONFIDENCE_LABEL, CONFIDENCE_STYLE, formatDate, formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { track } from "../lib/track";
-import type { Passport } from "../lib/types";
+import { SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
+import type { Grade, Passport, SocialCheck } from "../lib/types";
 import { ErrorState, LoadingState } from "./States";
 
 function download(name: string, content: string, type: string) {
@@ -29,6 +31,17 @@ export function PassportScreen({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0);
   const [qrSvg, setQrSvg] = useState<string | null>(null);
   const [shared, setShared] = useState<"copie" | "erreur" | null>(null);
+  // note sociale de la marque : seulement pour un passeport vérifié relié à une marque aux preuves validées
+  const [social, setSocial] = useState<{ grade: Grade | null; checks: SocialCheck[] } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setSocial(null);
+    fetchPassportSocial(id).then((s) => alive && setSocial(s));
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
 
   useEffect(() => {
     let alive = true;
@@ -182,6 +195,29 @@ export function PassportScreen({ id }: { id: string }) {
           ))}
         </ol>
         <p className="muted-sm">{t("passport.workshopsNote")}</p>
+
+        <section className="card stack-6 passport-social" aria-label={t("passport.socialTitle")}>
+          <div className="split">
+            <span className="strong">{t("passport.socialTitle")}</span>
+            {social?.grade ? (
+              <GradeBadge grade={social.grade} size={40} round />
+            ) : (
+              <span className="status-pill" style={{ color: "#3F4A44", background: "#ECEFED" }}>
+                {t("passport.socialNotRated")}
+              </span>
+            )}
+          </div>
+          {social?.grade && socialScore(social.checks) && (
+            <p className="muted-sm">{t("details.socialPoints", { points: socialScore(social.checks)!.points, max: SOCIAL_MAX_POINTS })}</p>
+          )}
+          {(!social || social.checks.length === 0) && <p className="muted-sm">{p.verified ? t("passport.socialNone") : t("passport.socialPending")}</p>}
+          {!social?.grade && (
+            <a className="no-print" href="#/fabricants/social">
+              {t("passport.socialSend")}
+            </a>
+          )}
+        </section>
+        {social && social.checks.length > 0 && <SocialChecksList checks={social.checks} />}
         </div>
 
         <div className="col">

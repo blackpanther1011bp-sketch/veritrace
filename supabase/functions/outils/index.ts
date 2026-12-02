@@ -5,9 +5,13 @@
 //    Avec un code-barres, le résultat est gardé en attente de vérification (publication automatique
 //    désactivée par défaut, réglage etiquette_publication_auto).
 //  - creer_passeport : formulaire d'un fabricant → coût environnemental officiel → passeport numérique public.
+//  - envoyer_preuves_sociales : liens vers les preuves sociales d'une marque, gardés en attente de vérification.
+//  - equipe : page Équipe du site (passeports et preuves à vérifier), protégée par le code EQUIPE_CODE.
 //
 // Secrets : ECOBALYSE_TOKEN (déjà utilisé par ecobalyse-score) ; ANTHROPIC_API_KEY facultatif (sans elle, seule la
 // lecture de texte faite sur l'appareil est utilisée : gratuite, c'est le fonctionnement par défaut).
+// EQUIPE_CODE : code de la page Équipe (16 caractères au moins ; sans lui, la page reste fermée).
+// RESEND_API_KEY et EQUIPE_EMAIL, facultatifs : alerte par e-mail à chaque passeport ou dépôt de preuves sociales.
 // Réglages (table app_settings) : quotas journaliers, publication automatique des étiquettes.
 // Appelée sans compte utilisateur (verify_jwt désactivé) : quotas par jour et par connexion contre les abus.
 
@@ -25,6 +29,7 @@ import {
   readLabelText,
 } from "./label.ts";
 import { isValidGtin, passportId, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
+import { alertText, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { clientIp, ipSource } from "./reseau.ts";
 import { reportError, reportWarning } from "./suivi.ts";
 
@@ -366,9 +371,150 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
       values (${id}, ${input.contact_email}, ${input.company_number})`;
     return created;
   });
+  await alertTeam("passeport", `${input.company} – ${input.product_name}`);
   // la réponse ne renvoie que les ateliers publics, comme la page publique du passeport
   const publicWorkshops = input.workshops.filter((w) => w.is_public).map(({ stage, name }) => ({ stage, name }));
   return reply(200, { ok: true, id, passport: { ...row, workshops: publicWorkshops } });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Alertes de l'équipe (facultatives : secrets RESEND_API_KEY et EQUIPE_EMAIL)
+
+const SITE = Deno.env.get("SITE_URL") ?? "https://veritrace-wine.vercel.app";
+
+async function alertTeam(kind: "passeport" | "social", name: string): Promise<void> {
+  const key = Deno.env.get("RESEND_API_KEY")?.trim();
+  const to = Deno.env.get("EQUIPE_EMAIL")?.trim();
+  if (!key || !to) return;
+  const { subject, text } = alertText(kind, name, SITE);
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ from: Deno.env.get("EQUIPE_EMAIL_FROM") ?? "VeriTrace <onboarding@resend.dev>", to: [to], subject, text }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) await reportWarning(`Alerte e-mail refusée (HTTP ${res.status})`, "outils");
+  } catch {
+    // l'alerte est un confort : le passeport ou le dépôt est enregistré quand même
+    await reportWarning("Alerte e-mail impossible", "outils");
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Preuves sociales envoyées par une marque (espace fabricants)
+
+async function sendSocialProofs(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const input = validateSocial(body);
+  if (!(await takeQuota(await clientBucket(req, "social"), 5)) || !(await takeQuota("preuves_sociales", 100))) {
+    throw new LabelError("quota", "Nombre maximal d'envois atteint pour aujourd'hui : réessayez demain.");
+  }
+  const [row] = await sql`
+    insert into public.social_submissions (
+      company, email, company_number, website, usines_url, usines_note, controle_url, controle_note, entreprise_url, entreprise_note
+    ) values (
+      ${input.company}, ${input.email}, ${input.company_number}, ${input.website}, ${input.usines_url}, ${input.usines_note},
+      ${input.controle_url}, ${input.controle_note}, ${input.entreprise_url}, ${input.entreprise_note}
+    )
+    returning id`;
+  await alertTeam("social", input.company);
+  return reply(200, { ok: true, id: Number(row.id) });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page Équipe : passeports et preuves sociales à vérifier. Accès par le code EQUIPE_CODE (10 essais faux par jour
+// et par connexion, 50 au total) ; les décisions passent par les fonctions SQL de l'équipe (migrations 023, 024).
+
+const MAX_FAILS_PER_DEVICE = 10;
+const MAX_FAILS_TOTAL = 50;
+
+async function failures(bucket: string): Promise<number> {
+  const [r] = await sql`select coalesce((select n from public.usage_counters where day = current_date and bucket = ${bucket}), 0) as n`;
+  return Number(r.n);
+}
+
+async function teamList(): Promise<Response> {
+  const passeports = await sql`
+    select q.id, q.cree_le, q.marque, q.produit, q.code_barres, q.contact, q.numero_entreprise, q.bloquants, q.a_controler, q.page,
+           p.city as ville, p.category as categorie, p.composition, p.mass_kg, p.env_grade as note, p.country_making as confection,
+           p.country_spinning as filature, p.country_fabric as tissage, p.country_dyeing as teinture,
+           (select coalesce(jsonb_agg(jsonb_build_object('etape', w.stage, 'nom', w.name, 'public', w.is_public)), '[]'::jsonb)
+              from public.passport_workshops w where w.passport_id = q.id) as ateliers,
+           (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.controles_passeport(q.id) x) as controles,
+           -- marque à laquelle la vérification reliera le passeport (sa note sociale s'affichera dessus)
+           m.name as marque_reliee, public.maker_social(m.id) ->> 'grade' as note_sociale,
+           (m.id is null or public.meme_marque(m.name, q.marque)) as marque_coherente
+      from public.passeports_a_verifier q
+      join public.passports p on p.id = q.id
+      left join public.maker_brands m on m.id = public.marque_du_contact(q.contact, q.numero_entreprise)`;
+  const preuves = await sql`
+    select q.id::int as id, q.recu_le, q.marque, q.contact, q.numero_entreprise, q.site, q.a_controler,
+           q.usines_url, s.usines_note, q.controle_url, s.controle_note, q.entreprise_url, s.entreprise_note,
+           (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.controles_preuves_sociales(q.id) x) as controles
+      from public.preuves_sociales_a_verifier q
+      join public.social_submissions s on s.id = q.id`;
+  const decisions = await sql`
+    select * from (
+      (select 'passeport' as type, r.passport_id as id, p.company as marque, p.product_name as produit, r.decision, r.motif, r.decided_at
+         from public.passport_reviews r join public.passports p on p.id = r.passport_id
+        order by r.decided_at desc limit 15)
+      union all
+      (select 'social', s.id::text, s.company, null, case s.statut when 'validee' then 'verifie' else 'refuse' end, s.motif, s.decided_at
+         from public.social_submissions s where s.statut <> 'en_attente'
+        order by s.decided_at desc limit 15)
+    ) d order by decided_at desc limit 20`;
+  return reply(200, { ok: true, passeports, preuves, decisions });
+}
+
+async function team(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const expected = Deno.env.get("EQUIPE_CODE") ?? "";
+  if (expected.length < MIN_CODE_LENGTH) {
+    return reply(503, { ok: false, error: "equipe_fermee", message: `Espace équipe fermé : créez le secret EQUIPE_CODE (${MIN_CODE_LENGTH} caractères au moins) dans Supabase.` });
+  }
+  const device = await clientBucket(req, "equipe_echec");
+  if ((await failures(device)) >= MAX_FAILS_PER_DEVICE || (await failures("equipe_echec")) >= MAX_FAILS_TOTAL) {
+    return reply(429, { ok: false, error: "quota", message: "Trop d'essais de code aujourd'hui : réessayez demain." });
+  }
+  if (!(await sameCode(body.code, expected))) {
+    await takeQuota(device, MAX_FAILS_PER_DEVICE);
+    await takeQuota("equipe_echec", MAX_FAILS_TOTAL);
+    return reply(401, { ok: false, error: "code", message: "Code de l'équipe incorrect." });
+  }
+  const id = typeof body.id === "string" ? body.id : "";
+  const socialId = Number.isInteger(body.id) ? Number(body.id) : 0;
+  try {
+    switch (body.op) {
+      case "liste":
+        return await teamList();
+      case "verifier": {
+        const [r] = await sql`select public.verifier_passeport(${id}::text, ${motif(body.motif)}::text, ${body.forcer === true}::boolean) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      case "refuser": {
+        const [r] = await sql`select public.refuser_passeport(${id}::text, ${motif(body.motif)}::text) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      case "justificatifs": {
+        const [r] = await sql`select public.demande_justificatifs(${id}::text) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      case "valider_social": {
+        const [r] = await sql`select public.valider_preuves_sociales(${socialId}::bigint, ${socialChoice(body.usines)}::text, ${socialChoice(body.controle)}::text,
+          ${socialChoice(body.entreprise)}::text, ${motif(body.motif)}::text) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      case "refuser_social": {
+        const [r] = await sql`select public.refuser_preuves_sociales(${socialId}::bigint, ${motif(body.motif)}::text) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      default:
+        return reply(400, { ok: false, error: "action", message: "Opération inconnue." });
+    }
+  } catch (e) {
+    // refus expliqué par la base (point bloquant, motif manquant…) : message destiné à l'équipe
+    if ((e as { code?: string })?.code === "P0001") return reply(422, { ok: false, error: "refus", message: (e as Error).message });
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -401,6 +547,10 @@ Deno.serve(async (req) => {
         return await readLabel(body, req);
       case "creer_passeport":
         return await createPassport(body, req);
+      case "envoyer_preuves_sociales":
+        return await sendSocialProofs(body, req);
+      case "equipe":
+        return await team(body, req);
       case "etat":
         return await quotaCheck(req);
       case "diagnostic_sentry":

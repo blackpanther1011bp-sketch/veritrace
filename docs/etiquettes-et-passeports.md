@@ -51,8 +51,23 @@ Un passeport est visible par son lien dès sa création, marqué « Déclaré pa
 n'apparaît dans l'app grand public (quand on scanne son code-barres) qu'après vérification par l'équipe VeriTrace
 (migration 023). Plafond : `passeports_par_jour` (200 par défaut).
 
-La vérification est assistée : l'appli fait les contrôles, une personne décide. Tout se fait dans l'éditeur SQL de
-Supabase ; rien de tout cela n'est accessible depuis les apps ou le site.
+La vérification est assistée : l'appli fait les contrôles, une personne décide. L'équipe décide depuis la **page
+Équipe** du site (`#/equipe`, en français, utilisable sur téléphone) ou depuis l'éditeur SQL de Supabase ; aucune de
+ces fonctions n'est accessible au public.
+
+Page Équipe (migration 024, fonction `outils`, action `equipe`) :
+
+- accès par un code, le secret `EQUIPE_CODE` de la fonction `outils` (16 caractères au moins ; sans lui, la page
+  reste fermée). Le code peut être gardé sur l'appareil (« Rester connecté »). 10 essais faux par jour et par
+  connexion, 50 au total : au-delà, la page se ferme jusqu'au lendemain ;
+- pour chaque passeport en attente : contact, numéro d'entreprise, chaîne, ateliers (même privés), contrôles
+  automatiques, marque à laquelle il sera relié (et sa note sociale), boutons « Demander des justificatifs » (texte
+  prêt à copier ou à ouvrir dans la messagerie), « Vérifier » et « Refuser » ;
+- les dépôts de preuves sociales (voir `docs/methode-note-sociale.md`), et les dernières décisions ;
+- alerte par e-mail à chaque nouveau passeport ou dépôt, si les secrets `RESEND_API_KEY` (compte Resend gratuit) et
+  `EQUIPE_EMAIL` sont créés ; sans eux, rien n'est envoyé.
+
+Éditeur SQL :
 
 ```sql
 select * from public.passeports_a_verifier;                     -- file d'attente, points bloquants et à contrôler

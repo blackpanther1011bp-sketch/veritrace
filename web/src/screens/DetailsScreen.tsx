@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Header } from "../components/Header";
 import { IconArrow, IconInfo } from "../components/Icons";
+import { SocialChecksList } from "../components/SocialChecks";
 import { GradeMethodCard, SourcesCard } from "../components/Sources";
 import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT, STATUS_LABEL, STATUS_STYLE } from "../lib/grades";
-import { monthNames, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 import { navigate } from "../lib/router";
-import { formatPeriod, isSourced, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
+import { isSourced, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 import { useProduct } from "./ProductScreen";
@@ -100,31 +101,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
           <>
             <p className="lead">{t("details.socialLead", { brand: product.brand.name })}</p>
             {isSourced(product.brand.social_checks) ? (
-              <ul className="card social-checks" aria-label={t("details.socialChecksAria")}>
-                {product.brand.social_checks.map((check) => {
-                  const period = formatPeriod(check.source_period, monthNames());
-                  const checked = formatPeriod(check.checked_at, monthNames());
-                  return (
-                    <li key={check.label} className="social-check">
-                      <div className="split">
-                        <span className="info-label">{check.label}</span>
-                        <span className="status-pill" style={STATUS_STYLE[check.status]}>
-                          {STATUS_LABEL[check.status]}
-                        </span>
-                      </div>
-                      {check.detail && <p className="muted-sm social-detail">{check.detail}</p>}
-                      <p className="muted-sm">
-                        {t("details.source")}{" "}
-                        <a href={check.source_url} target="_blank" rel="noopener noreferrer">
-                          {check.source_title ?? t("details.seeSource")}
-                        </a>
-                        {period ? ` (${period})` : ""}
-                        {checked ? ` · ${t("details.checkedOn", { date: checked })}` : ""}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
+              <SocialChecksList checks={product.brand.social_checks} />
             ) : (
               product.brand.social_checks.length > 0 && (
                 <section className="card info-list">

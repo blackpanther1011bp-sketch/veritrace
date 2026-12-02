@@ -117,6 +117,11 @@ function Privacy() {
             <td>Tant que le passeport existe ; supprimés avec lui</td>
           </tr>
           <tr>
+            <td>Preuves sociales envoyées par une marque (liens publics, e-mail, numéro d'entreprise facultatif). E-mail et numéro jamais publiés ; liens publiés avec la note sociale une fois validés</td>
+            <td>Vérifier les preuves et calculer la note sociale de la marque ; contacter la marque à ce sujet</td>
+            <td>Tant que la marque utilise VeriTrace, ou jusqu'à demande de suppression</td>
+          </tr>
+          <tr>
             <td>Empreinte de la connexion (adresse IP transformée de façon irréversible, renouvelée chaque jour)</td>
             <td>Limiter les abus (quotas journaliers)</td>
             <td>30 jours</td>
@@ -236,6 +241,10 @@ function Terms() {
           s'agissait d'un label ou d'une certification. Seul le coût environnemental, avec sa source, peut être repris.
         </li>
         <li>Il est interdit de créer un passeport au nom d'une entreprise que l'on ne représente pas. VeriTrace peut retirer tout passeport.</li>
+        <li>
+          Les preuves sociales doivent être des pages publiques qui concernent la marque elle-même. VeriTrace les vérifie avant de les publier et peut les
+          refuser, ou retirer une note sociale, à tout moment.
+        </li>
       </ul>
 
       <h2>Responsabilité et droit applicable</h2>
