@@ -201,7 +201,7 @@ function Notice() {
 
       <h2>Propriété intellectuelle</h2>
       <p>
-        Polices DM Sans et Space Grotesk sous licence SIL Open Font License 1.1. Marques et noms de produits cités : propriété de leurs titulaires. Les
+        Police IBM Plex Sans sous licence SIL Open Font License 1.1. Marques et noms de produits cités : propriété de leurs titulaires. Les
         produits et marques de démonstration (Urbanline, Flashwear…) sont fictifs.
       </p>
     </>

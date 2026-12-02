@@ -28,8 +28,8 @@ const SOFT = "#C9D4CD";
 const LINE = "#26342D";
 const MINT = "#3DDC97";
 // « Noto Sans Arabic » : lettres arabes (chargée seulement quand l'interface est en arabe)
-const FONT = '"DM Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif';
-const DISPLAY = '"Space Grotesk", "DM Sans", "Noto Sans Arabic", system-ui, sans-serif';
+const FONT = '"IBM Plex Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif';
+const DISPLAY = FONT;
 
 export interface PanelData {
   grade: Grade;

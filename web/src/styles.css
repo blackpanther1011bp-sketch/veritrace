@@ -19,8 +19,9 @@
   --mint-tint: #ddf2e5;
   --danger: #a3361f;
   --radius: 20px;
-  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "DM Sans", system-ui, sans-serif;
+  /* une seule famille pour les titres, les chiffres et le texte */
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
 
@@ -642,10 +643,10 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
 /* Flèches et chevrons : retournés en arabe (« retour » pointe vers la droite) */
 [dir="rtl"] svg[data-flip] { transform: scaleX(-1); }
 
-/* Police arabe (chargée seulement en arabe) ; les lettres latines restent en DM Sans */
+/* Police arabe (chargée seulement en arabe) ; les lettres latines restent en IBM Plex Sans */
 :root[lang="ar"] {
-  --font-body: "DM Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "DM Sans", "Noto Sans Arabic", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 /* L'arabe est une écriture liée : pas d'espacement entre les lettres ni de majuscules */
 :root[lang="ar"] .overline,

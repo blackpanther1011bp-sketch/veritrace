@@ -71,6 +71,6 @@ test.describe("Sécurité", () => {
     await page.waitForLoadState("networkidle");
     expect(externes).toEqual([]);
     const police = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(police).toContain("DM Sans");
+    expect(police).toContain("IBM Plex Sans");
   });
 });
