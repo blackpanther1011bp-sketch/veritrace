@@ -122,3 +122,37 @@ test("ordinateur : fiche vêtement en deux colonnes (note, détails)", async ({ 
   await deuxColonnes(page, ".product-card", ".ar3d-open");
   await accessibilite(page);
 });
+
+test("ordinateur : preuves sociales en deux colonnes (présentation, formulaire)", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/fabricants/social");
+  await deuxColonnes(page, ".maker-intro", "form.form");
+  await accessibilite(page);
+});
+
+test("ordinateur : page Équipe en deux colonnes (passeports, preuves sociales)", async ({ page }) => {
+  await simulerSupabase(page);
+  const ctrl = [{ niveau: "info", controle: "Contact", detail: "à vérifier" }];
+  const liste = {
+    ok: true,
+    passeports: [{
+      id: "bbbbbbbbbbb1", cree_le: "2026-12-02T09:00:00Z", marque: "Atelier Nord", produit: "T-shirt Rif", code_barres: null,
+      contact: "hello@ateliernord.com", numero_entreprise: null, bloquants: 0, a_controler: 0, page: "https://veritrace-wine.vercel.app/passeport/bbbbbbbbbbb1",
+      ville: null, categorie: "T-shirt", composition: "100 % coton", mass_kg: 0.16, note: "C", confection: "Maroc", filature: null, tissage: null,
+      teinture: null, ateliers: [], controles: ctrl, marque_reliee: null, note_sociale: null, marque_coherente: true,
+    }],
+    preuves: [{
+      id: 3, recu_le: "2026-12-02T10:00:00Z", marque: "Bleu Coton", contact: "bonjour@bleucoton.fr", numero_entreprise: null, site: "https://bleucoton.fr/",
+      a_controler: 0, usines_url: "https://bleucoton.fr/usines", usines_note: null, controle_url: null, controle_note: null, entreprise_url: null,
+      entreprise_note: null, controles: ctrl,
+    }],
+    decisions: [],
+  };
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) =>
+    route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }, body: JSON.stringify(liste) }));
+  await page.addInitScript(() => localStorage.setItem("vt_equipe_code", "code-de-test-tres-long-2026"));
+  await page.goto("/#/equipe");
+  await expect(page.getByText("1 passeport(s) et 1 dépôt(s) de preuves à vérifier")).toBeVisible();
+  await deuxColonnes(page, ".team-layout > .col:nth-of-type(2) .team-card", ".team-layout > .col:nth-of-type(3) .team-card");
+  await accessibilite(page);
+});

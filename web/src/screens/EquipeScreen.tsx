@@ -306,7 +306,7 @@ function Login({ onCode, error }: { onCode: (code: string, remember: boolean) =>
     if (code.trim()) onCode(code.trim(), remember);
   }
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="card form team-login" onSubmit={submit}>
       <p className="strong">Espace réservé à l'équipe VeriTrace</p>
       <div className="stack-6">
         <label htmlFor="team-code" className="field-label">
@@ -384,7 +384,7 @@ export default function EquipeScreen() {
   return (
     <div className="screen screen-wide">
       <Header title="Équipe VeriTrace" backTo="/" backLabel="Retour à l'accueil" />
-      <main className="content">
+      <main className={code && data ? "content two-cols team-layout" : "content"}>
         {!code || !data ? (
           loading ? (
             <p className="muted">Chargement…</p>
@@ -393,46 +393,52 @@ export default function EquipeScreen() {
           )
         ) : (
           <>
-            <div className="split">
-              <p className="muted-sm">
-                {data.passeports.length} passeport(s) et {data.preuves.length} dépôt(s) de preuves à vérifier
-              </p>
-              <div className="sources-links">
-                <button type="button" className="btn btn-outline" disabled={loading} onClick={() => void load(code)}>
-                  Actualiser
-                </button>
-                <button type="button" className="btn btn-text" onClick={logout}>
-                  Se déconnecter
-                </button>
+            <div className="team-top">
+              <div className="split">
+                <p className="muted-sm">
+                  {data.passeports.length} passeport(s) et {data.preuves.length} dépôt(s) de preuves à vérifier
+                </p>
+                <div className="sources-links">
+                  <button type="button" className="btn btn-outline" disabled={loading} onClick={() => void load(code)}>
+                    Actualiser
+                  </button>
+                  <button type="button" className="btn btn-text" onClick={logout}>
+                    Se déconnecter
+                  </button>
+                </div>
               </div>
+              {notice && (
+                <aside className="note" role="status">
+                  <p>{notice}</p>
+                </aside>
+              )}
+              {error && (
+                <p className="field-error" role="alert">
+                  {error}
+                </p>
+              )}
             </div>
-            {notice && (
-              <aside className="note" role="status">
-                <p>{notice}</p>
-              </aside>
-            )}
-            {error && (
-              <p className="field-error" role="alert">
-                {error}
-              </p>
-            )}
 
-            <p className="lead">Passeports à vérifier</p>
-            {data.passeports.length === 0 ? (
-              <p className="muted-sm">Aucun passeport en attente.</p>
-            ) : (
-              data.passeports.map((p) => <PassportCard key={p.id} p={p} code={code} run={run} />)
-            )}
+            {/* ordinateur : passeports à gauche, preuves sociales et décisions à droite ; téléphone : l'un sous l'autre */}
+            <div className="col">
+              <p className="lead">Passeports à vérifier</p>
+              {data.passeports.length === 0 ? (
+                <p className="muted-sm">Aucun passeport en attente.</p>
+              ) : (
+                data.passeports.map((p) => <PassportCard key={p.id} p={p} code={code} run={run} />)
+              )}
+            </div>
+            <div className="col">
+              <p className="lead">Preuves sociales à vérifier</p>
+              {data.preuves.length === 0 ? (
+                <p className="muted-sm">Aucune preuve en attente.</p>
+              ) : (
+                data.preuves.map((s) => <SocialCard key={s.id} s={s} code={code} run={run} />)
+              )}
 
-            <p className="lead">Preuves sociales à vérifier</p>
-            {data.preuves.length === 0 ? (
-              <p className="muted-sm">Aucune preuve en attente.</p>
-            ) : (
-              data.preuves.map((s) => <SocialCard key={s.id} s={s} code={code} run={run} />)
-            )}
-
-            <p className="lead">Dernières décisions</p>
-            <Decisions items={data.decisions} />
+              <p className="lead">Dernières décisions</p>
+              <Decisions items={data.decisions} />
+            </div>
           </>
         )}
       </main>

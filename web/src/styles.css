@@ -745,3 +745,14 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
 .team-url { font-size: var(--text-xs); }
 .team-email { white-space: pre-wrap; font-family: inherit; font-size: var(--text-xs); line-height: 1.5; background: #F4F6F5; padding: 12px; border-radius: 10px; margin: 0; }
 .check-row { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); }
+.team-top { display: flex; flex-direction: column; gap: 12px; }
+.team-login { width: 100%; max-width: 480px; margin-inline: auto; }
+@media screen and (min-width: 960px) {
+  /* ordinateur : passeports à gauche, preuves sociales et décisions à droite */
+  .content.two-cols.team-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .team-layout > .team-top { grid-column: 1 / -1; }
+  /* boutons côte à côte plutôt qu'empilés */
+  .team-top .sources-links, .team-card .sources-links { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .team-top .sources-links .btn, .team-card .sources-links .btn { width: auto; flex: 1 1 auto; }
+  .team-top .sources-links .btn { flex: none; }
+}
