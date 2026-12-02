@@ -122,6 +122,11 @@ function Privacy() {
             <td>Tant que la marque utilise VeriTrace, ou jusqu'à demande de suppression</td>
           </tr>
           <tr>
+            <td>Réponses d'une marque au questionnaire du pilote (marque, fonction, e-mail, avis). E-mail jamais publié ; avis cité seulement avec l'accord donné dans le questionnaire</td>
+            <td>Améliorer l'espace fabricants ; écrire à la marque au sujet du pilote</td>
+            <td>24 mois au plus, ou jusqu'à demande de suppression</td>
+          </tr>
+          <tr>
             <td>Empreinte de la connexion (adresse IP transformée de façon irréversible, renouvelée chaque jour)</td>
             <td>Limiter les abus (quotas journaliers)</td>
             <td>30 jours</td>

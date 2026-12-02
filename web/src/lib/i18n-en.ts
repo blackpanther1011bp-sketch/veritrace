@@ -525,8 +525,10 @@ export const en: Dict = {
   "passport.copyFailed": "Copy failed: select the link above.",
   // Note sociale des marques fabricantes (preuves envoyées, page du passeport) et page Équipe
   "title.socialProofs": "Social proof",
+  "title.makerFeedback": "Pilot feedback",
   "title.team": "Team",
   "maker.socialLink": "Your brand's social rating: send your proof",
+  "maker.feedbackLink": "Pilot: give your feedback (in French, 5 minutes)",
   "passport.socialTitle": "Brand social rating",
   "passport.socialNotRated": "Not assessed",
   "passport.socialNone": "The brand has no social proof verified by VeriTrace yet: no source, no rating.",

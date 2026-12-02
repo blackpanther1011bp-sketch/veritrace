@@ -544,8 +544,10 @@ export const ar: Dict = {
   "passport.copyFailed": "تعذّر النسخ: حدِّد الرابط أعلاه.",
   // Note sociale des marques fabricantes (preuves envoyées, page du passeport) et page Équipe
   "title.socialProofs": "الإثباتات الاجتماعية",
+  "title.makerFeedback": "رأيك في المرحلة التجريبية",
   "title.team": "الفريق",
   "maker.socialLink": "التقييم الاجتماعي لعلامتك التجارية: أرسل إثباتاتك",
+  "maker.feedbackLink": "المرحلة التجريبية: شارك رأيك (بالفرنسية، 5 دقائق)",
   "passport.socialTitle": "التقييم الاجتماعي للعلامة التجارية",
   "passport.socialNotRated": "غير مُقيَّم",
   "passport.socialNone": "لا تملك العلامة التجارية بعدُ إثباتات اجتماعية تحقّقت منها VeriTrace: لا مصدر، لا تقييم.",

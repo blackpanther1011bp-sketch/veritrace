@@ -6,12 +6,13 @@
 //    désactivée par défaut, réglage etiquette_publication_auto).
 //  - creer_passeport : formulaire d'un fabricant → coût environnemental officiel → passeport numérique public.
 //  - envoyer_preuves_sociales : liens vers les preuves sociales d'une marque, gardés en attente de vérification.
+//  - envoyer_avis : réponses d'une marque testeuse au questionnaire du pilote (privées, lues par l'équipe).
 //  - equipe : page Équipe du site (passeports et preuves à vérifier), protégée par le code EQUIPE_CODE.
 //
 // Secrets : ECOBALYSE_TOKEN (déjà utilisé par ecobalyse-score) ; ANTHROPIC_API_KEY facultatif (sans elle, seule la
 // lecture de texte faite sur l'appareil est utilisée : gratuite, c'est le fonctionnement par défaut).
 // EQUIPE_CODE : code de la page Équipe (16 caractères au moins ; sans lui, la page reste fermée).
-// RESEND_API_KEY et EQUIPE_EMAIL, facultatifs : alerte par e-mail à chaque passeport ou dépôt de preuves sociales.
+// RESEND_API_KEY et EQUIPE_EMAIL, facultatifs : alerte par e-mail à chaque passeport, dépôt de preuves sociales ou avis.
 // Réglages (table app_settings) : quotas journaliers, publication automatique des étiquettes.
 // Appelée sans compte utilisateur (verify_jwt désactivé) : quotas par jour et par connexion contre les abus.
 
@@ -30,6 +31,7 @@ import {
 } from "./label.ts";
 import { isValidGtin, passportId, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
 import { alertText, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
+import { validateAvis } from "./avis.ts";
 import { clientIp, ipSource } from "./reseau.ts";
 import { reportError, reportWarning } from "./suivi.ts";
 
@@ -382,7 +384,7 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://veritrace-wine.vercel.app";
 
-async function alertTeam(kind: "passeport" | "social", name: string): Promise<void> {
+async function alertTeam(kind: "passeport" | "social" | "avis", name: string): Promise<void> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   const to = Deno.env.get("EQUIPE_EMAIL")?.trim();
   if (!key || !to) return;
@@ -418,6 +420,30 @@ async function sendSocialProofs(body: Record<string, unknown>, req: Request): Pr
     )
     returning id`;
   await alertTeam("social", input.company);
+  return reply(200, { ok: true, id: Number(row.id) });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Questionnaire des marques testeuses (pilote de l'espace fabricants)
+
+async function sendAvis(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const a = validateAvis(body);
+  if (!(await takeQuota(await clientBucket(req, "avis"), 3)) || !(await takeQuota("avis_marques", 100))) {
+    throw new LabelError("quota", "Nombre maximal d'envois atteint pour aujourd'hui : réessayez demain.");
+  }
+  const [row] = await sql`
+    insert into public.avis_marques (
+      company, role, email, references_saison, affichage, teste, note_juste, note_remarque, temps_formulaire,
+      infos_manquantes, ateliers_prives, ateliers_condition, blocages, payer, prix_mensuel, fonctions, fonction_autre,
+      recommander, recommander_pourquoi, citation, avis
+    ) values (
+      ${a.company}, ${a.role}, ${a.email}, ${a.references_saison}, ${a.affichage}, ${a.teste}::text[], ${a.note_juste},
+      ${a.note_remarque}, ${a.temps_formulaire}, ${a.infos_manquantes}::text[], ${a.ateliers_prives}, ${a.ateliers_condition},
+      ${a.blocages}, ${a.payer}, ${a.prix_mensuel}, ${a.fonctions}::text[], ${a.fonction_autre}, ${a.recommander},
+      ${a.recommander_pourquoi}, ${a.citation}, ${a.avis}
+    )
+    returning id`;
+  await alertTeam("avis", a.company);
   return reply(200, { ok: true, id: Number(row.id) });
 }
 
@@ -463,7 +489,15 @@ async function teamList(): Promise<Response> {
          from public.social_submissions s where s.statut <> 'en_attente'
         order by s.decided_at desc limit 15)
     ) d order by decided_at desc limit 20`;
-  return reply(200, { ok: true, passeports, preuves, decisions });
+  // avis des marques testeuses : les 50 derniers (e-mail visible par l'équipe seulement)
+  const avis = await sql`
+    select id::int as id, created_at as recu_le, company as marque, role as fonction, email as contact, references_saison, affichage,
+           teste, note_juste, note_remarque, temps_formulaire, infos_manquantes, ateliers_prives, ateliers_condition, blocages,
+           payer, prix_mensuel, fonctions, fonction_autre, recommander, recommander_pourquoi, citation, avis
+      from public.avis_marques
+     order by created_at desc
+     limit 50`;
+  return reply(200, { ok: true, passeports, preuves, decisions, avis });
 }
 
 async function team(body: Record<string, unknown>, req: Request): Promise<Response> {
@@ -549,6 +583,8 @@ Deno.serve(async (req) => {
         return await createPassport(body, req);
       case "envoyer_preuves_sociales":
         return await sendSocialProofs(body, req);
+      case "envoyer_avis":
+        return await sendAvis(body, req);
       case "equipe":
         return await team(body, req);
       case "etat":

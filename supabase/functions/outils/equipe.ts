@@ -111,11 +111,11 @@ export function motif(v: unknown): string | null {
   return text(v, 500);
 }
 
-/** Alerte envoyée à l'équipe à chaque passeport ou dépôt de preuves (sans données privées de la marque). */
-export function alertText(kind: "passeport" | "social", name: string, origin: string): { subject: string; text: string } {
-  const what = kind === "passeport" ? "Nouveau passeport à vérifier" : "Nouvelles preuves sociales à vérifier";
+/** Alerte envoyée à l'équipe à chaque passeport, dépôt de preuves ou avis (sans données privées de la marque). */
+export function alertText(kind: "passeport" | "social" | "avis", name: string, origin: string): { subject: string; text: string } {
+  const what = kind === "passeport" ? "Nouveau passeport à vérifier" : kind === "social" ? "Nouvelles preuves sociales à vérifier" : "Nouvel avis d'une marque testeuse";
   return {
     subject: `VeriTrace : ${what} (${name})`,
-    text: `${what} : ${name}.\n\nOuvrez la page Équipe pour décider : ${origin}/#/equipe\n\nL'équipe VeriTrace`,
+    text: `${what} : ${name}.\n\nOuvrez la page Équipe pour ${kind === "avis" ? "le lire" : "décider"} : ${origin}/#/equipe\n\nL'équipe VeriTrace`,
   };
 }

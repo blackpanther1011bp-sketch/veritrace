@@ -59,6 +59,7 @@ export type Route =
   | { name: "labelLive"; ean: string | null }
   | { name: "makers" }
   | { name: "socialProofs" }
+  | { name: "makerFeedback" }
   | { name: "team" }
   | { name: "passport"; id: string }
   | { name: "legal"; page: "confidentialite" | "mentions-legales" | "conditions" };
@@ -81,6 +82,7 @@ export function parseRoute(fullPath: string): Route {
   if (parts[0] === "etiquette-direct") return { name: "labelLive", ean: /^\d{8,14}$/.test(ean) ? ean : null };
   if (parts[0] === "etiquette") return { name: "label", ean: /^\d{8,14}$/.test(ean) ? ean : null };
   if (parts[0] === "fabricants" && parts[1] === "social") return { name: "socialProofs" };
+  if (parts[0] === "fabricants" && parts[1] === "avis") return { name: "makerFeedback" };
   if (parts[0] === "fabricants") return { name: "makers" };
   if (parts[0] === "equipe") return { name: "team" };
   if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean)) return { name: "passport", id: ean };

@@ -1,10 +1,25 @@
-// Page Équipe (#/equipe) : passeports et preuves sociales à vérifier. Réservée à l'équipe VeriTrace, en français
+// Page Équipe (#/equipe) : passeports et preuves sociales à vérifier, avis des marques testeuses. Réservée à l'équipe VeriTrace, en français
 // seulement ; chargée à part pour ne pas alourdir le site. Les décisions passent par la fonction « outils ».
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
 import { ServiceError } from "../lib/outils";
+import {
+  AFFICHAGE,
+  ATELIERS,
+  CITATION,
+  FONCTIONS,
+  INFOS,
+  label,
+  OUI_PARTIEL_NON,
+  OUI_PEUT_ETRE_NON,
+  PRIX,
+  REFERENCES,
+  TEMPS,
+  TESTE,
+  type TeamAvis,
+} from "../lib/avis";
 import {
   gradeFor,
   rememberCode,
@@ -315,6 +330,61 @@ function Decisions({ items }: { items: TeamDecision[] }) {
   );
 }
 
+/** Réponses d'une marque testeuse au questionnaire du pilote (lecture seule). */
+function AvisCard({ a }: { a: TeamAvis }) {
+  const list = (opts: Parameters<typeof label>[0], values: string[]) => values.map((v) => label(opts, v)).join(", ");
+  const extra = (text: string | null) => text && <span className="team-quote">« {text} »</span>;
+  return (
+    <article className="card team-card">
+      <div className="stack-4">
+        <span className="overline-brand">{a.marque}</span>
+        <span className="muted-sm">
+          Reçu le {date(a.recu_le)}
+          {a.fonction ? `, ${a.fonction}` : ""}
+        </span>
+      </div>
+      <dl className="team-facts">
+        <Row label="Contact">
+          <a href={`mailto:${a.contact}`}>{a.contact}</a>
+        </Row>
+        <Row label="Modèles par saison">{label(REFERENCES, a.references_saison)}</Row>
+        <Row label="Affichage environnemental">{label(AFFICHAGE, a.affichage)}</Row>
+        <Row label="A testé">{list(TESTE, a.teste)}</Row>
+        <Row label="Note juste et claire">
+          {label(OUI_PARTIEL_NON, a.note_juste)} {extra(a.note_remarque)}
+        </Row>
+        <Row label="Formulaire du passeport">
+          {label(TEMPS, a.temps_formulaire)}
+          {a.infos_manquantes.length > 0 && `. Manquait : ${list(INFOS, a.infos_manquantes).toLowerCase()}`}
+        </Row>
+        <Row label="Ateliers privés">
+          {label(ATELIERS, a.ateliers_prives)} {extra(a.ateliers_condition)}
+        </Row>
+        <Row label="Ce qui manque ou bloque">{a.blocages ? extra(a.blocages) : "non renseigné"}</Row>
+        <Row label="Prête à payer">
+          {label(OUI_PEUT_ETRE_NON, a.payer)}
+          {a.prix_mensuel && `, ${label(PRIX, a.prix_mensuel).toLowerCase()} par mois`}
+        </Row>
+        <Row label="Fonctions utiles">
+          {[list(FONCTIONS, a.fonctions), a.fonction_autre].filter(Boolean).join(", ") || "non renseigné"}
+        </Row>
+        <Row label="Recommande">
+          {label(OUI_PEUT_ETRE_NON, a.recommander)} {extra(a.recommander_pourquoi)}
+        </Row>
+        <Row label="Citation">
+          {label(CITATION, a.citation)} {extra(a.avis)}
+        </Row>
+      </dl>
+    </article>
+  );
+}
+
+/** « Prêtes à payer : 2 oui, 1 peut-être, 0 non » */
+function payerResume(avis: TeamAvis[]): string {
+  const n = (v: string) => avis.filter((a) => a.payer === v).length;
+  return `Prêtes à payer : ${n("oui")} oui, ${n("peut_etre")} peut-être, ${n("non")} non`;
+}
+
 function Login({ onCode, error }: { onCode: (code: string, remember: boolean) => void; error: string | null }) {
   const [code, setCode] = useState("");
   const [remember, setRemember] = useState(true);
@@ -459,6 +529,22 @@ export default function EquipeScreen() {
 
               <h2 className="team-h2">Dernières décisions</h2>
               <Decisions items={data.decisions} />
+
+              <h2 className="team-h2">
+                Avis des marques testeuses <span className="team-h2-count">{data.avis?.length ?? 0}</span>
+              </h2>
+              {!data.avis || data.avis.length === 0 ? (
+                <p className="muted-sm">
+                  Aucun avis pour l'instant. Le questionnaire : <a href="#/fabricants/avis">espace fabricants, page Avis</a>
+                </p>
+              ) : (
+                <>
+                  <p className="muted-sm">{payerResume(data.avis)}</p>
+                  {data.avis.map((a) => (
+                    <AvisCard key={a.id} a={a} />
+                  ))}
+                </>
+              )}
             </div>
           </>
         )}

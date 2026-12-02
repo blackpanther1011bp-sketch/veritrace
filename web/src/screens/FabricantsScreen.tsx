@@ -112,6 +112,9 @@ export function FabricantsScreen() {
           <button type="button" className="btn btn-outline" onClick={() => navigate("/fabricants/social")}>
             {t("maker.socialLink")}
           </button>
+          <button type="button" className="btn btn-outline" onClick={() => navigate("/fabricants/avis")}>
+            {t("maker.feedbackLink")}
+          </button>
         </section>
         </div>
         <div className="col">

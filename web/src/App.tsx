@@ -3,6 +3,7 @@ import { parseScannedCode } from "./lib/outils";
 import { t, type Key } from "./lib/i18n";
 import { parseRoute, useRoute } from "./lib/router";
 import { AlternativesScreen } from "./screens/AlternativesScreen";
+import { AvisScreen } from "./screens/AvisScreen";
 import { ContributeScreen } from "./screens/ContributeScreen";
 import { DetailsScreen } from "./screens/DetailsScreen";
 import { FabricantsScreen } from "./screens/FabricantsScreen";
@@ -43,6 +44,7 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   labelLive: "title.labelLive",
   makers: "title.makers",
   socialProofs: "title.socialProofs",
+  makerFeedback: "title.makerFeedback",
   team: "title.team",
   passport: "title.passport",
   legal: "title.legal",
@@ -84,6 +86,8 @@ export default function App() {
       return <FabricantsScreen />;
     case "socialProofs":
       return <SocialProofsScreen />;
+    case "makerFeedback":
+      return <AvisScreen />;
     case "team":
       return (
         <Suspense fallback={<div className="screen" />}>

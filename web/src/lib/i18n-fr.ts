@@ -536,8 +536,10 @@ export const fr = {
   "passport.copyFailed": "Copie impossible : sélectionnez le lien ci-dessus.",
   // Note sociale des marques fabricantes (preuves envoyées, page du passeport) et page Équipe
   "title.socialProofs": "Preuves sociales",
+  "title.makerFeedback": "Votre avis sur le pilote",
   "title.team": "Équipe",
   "maker.socialLink": "Note sociale de votre marque : envoyer vos preuves",
+  "maker.feedbackLink": "Pilote : donner votre avis (5 minutes)",
   "passport.socialTitle": "Note sociale de la marque",
   "passport.socialNotRated": "Non évaluée",
   "passport.socialNone": "La marque n'a pas encore de preuves sociales vérifiées par VeriTrace : pas de source, pas de note.",

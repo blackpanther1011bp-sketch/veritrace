@@ -525,8 +525,10 @@ export const pt: Dict = {
   "passport.copyFailed": "Não foi possível copiar: seleciona a ligação acima.",
   // Note sociale des marques fabricantes (preuves envoyées, page du passeport) et page Équipe
   "title.socialProofs": "Provas sociais",
+  "title.makerFeedback": "A tua opinião sobre o piloto",
   "title.team": "Equipa",
   "maker.socialLink": "Nota social da tua marca: envia as tuas provas",
+  "maker.feedbackLink": "Piloto: dá a tua opinião (em francês, 5 minutos)",
   "passport.socialTitle": "Nota social da marca",
   "passport.socialNotRated": "Não avaliada",
   "passport.socialNone": "A marca ainda não tem provas sociais verificadas pela VeriTrace: sem fonte, não há nota.",

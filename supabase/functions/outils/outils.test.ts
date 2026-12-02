@@ -5,6 +5,7 @@ import { parseComposition } from "./core.ts";
 import { countryFromName, fixOcr, fromAiReading, LabelError, readLabelText } from "./label.ts";
 import { isValidGtin, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
 import { alertText, httpsUrl, MIN_CODE_LENGTH, sameCode, socialChoice, validateSocial } from "./equipe.ts";
+import { validateAvis } from "./avis.ts";
 
 const err = (fn: () => unknown, code: string) =>
   assert.throws(fn, (e: unknown) => e instanceof LabelError && e.code === code);
@@ -304,4 +305,34 @@ test("choix de l'équipe et alerte sans données privées", () => {
   const a = alertText("social", "Atelier Nord", "https://veritrace-wine.vercel.app");
   assert.match(a.subject, /preuves sociales/);
   assert.match(a.text, /#\/equipe/);
+});
+
+test("questionnaire des marques testeuses : réponses contrôlées", () => {
+  const base = {
+    company: "  Atelier   Nord ", email: "Hello@AtelierNord.com", role: "Fondatrice", references_saison: "20_100", affichage: "prepare",
+    teste: ["passeport", "qr", "passeport"], note_juste: "partiel", note_remarque: "  Le poids  par défaut \n\n\n surprend ",
+    temps_formulaire: "10_30", infos_manquantes: ["aucune", "filature"], ateliers_prives: "indispensable", blocages: "",
+    payer: "peut_etre", prix_mensuel: "20_50", fonctions: ["import", "statistiques"], recommander: "oui", citation: "oui_anonyme",
+    avis: "Enfin un outil simple pour le passeport numérique.",
+  };
+  const a = validateAvis(base);
+  assert.equal(a.company, "Atelier Nord");
+  assert.equal(a.email, "hello@ateliernord.com");
+  assert.deepEqual(a.teste, ["passeport", "qr"]);
+  assert.deepEqual(a.infos_manquantes, ["filature"]);
+  assert.equal(a.note_remarque, "Le poids par défaut \n\n surprend");
+  assert.equal(a.blocages, null);
+  assert.equal(a.avis, "Enfin un outil simple pour le passeport numérique.");
+  // pas de prix sans intention de payer, pas de citation sans accord, pas d'informations manquantes sans formulaire
+  assert.equal(validateAvis({ ...base, payer: "non" }).prix_mensuel, null);
+  assert.equal(validateAvis({ ...base, citation: "non" }).avis, null);
+  assert.deepEqual(validateAvis({ ...base, temps_formulaire: "pas_rempli" }).infos_manquantes, []);
+  err(() => validateAvis({ ...base, company: "A" }), "marque");
+  err(() => validateAvis({ ...base, email: "pas-un-email" }), "email");
+  err(() => validateAvis({ ...base, teste: [] }), "reponse");
+  err(() => validateAvis({ ...base, teste: ["piratage"] }), "reponse");
+  err(() => validateAvis({ ...base, payer: undefined }), "reponse");
+  err(() => validateAvis({ ...base, citation: "peut-etre" }), "reponse");
+  assert.throws(() => validateAvis({ ...base, recommander: "" }), /question 9/);
+  assert.equal(alertText("avis", "Atelier Nord", "https://x.app").subject, "VeriTrace : Nouvel avis d'une marque testeuse (Atelier Nord)");
 });

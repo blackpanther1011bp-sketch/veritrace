@@ -1,6 +1,7 @@
 // Page Équipe : passeports et preuves sociales à vérifier (réservée à l'équipe VeriTrace, en français).
 // Le code de l'équipe (secret EQUIPE_CODE côté serveur) est demandé une fois ; il peut être gardé sur l'appareil.
 
+import type { TeamAvis } from "./avis";
 import { callOutils } from "./outils";
 
 const STORAGE_KEY = "vt_equipe_code";
@@ -88,6 +89,8 @@ export interface TeamList {
   passeports: TeamPassport[];
   preuves: TeamSocial[];
   decisions: TeamDecision[];
+  /** avis des marques testeuses (absent tant que la fonction n'est pas à jour) */
+  avis?: TeamAvis[];
 }
 
 export type SocialChoice = "oui" | "partiel" | "non_demontre";
