@@ -226,6 +226,23 @@ test("adresse du client : l'en-tête écrit par le client ne contourne pas le qu
   assert.equal(clientIp(h({})), "inconnue");
 });
 
+test("clé de quota : IPv4 entière, IPv6 regroupée par /64 (pas de remise à zéro en changeant d'adresse dans son /64)", async () => {
+  const { ipQuotaKey } = await import("./reseau.ts");
+  // IPv4 : l'adresse entière
+  assert.equal(ipQuotaKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(ipQuotaKey("::ffff:203.0.113.7"), "203.0.113.7");
+  // IPv6 : deux adresses du même /64 donnent la même clé
+  const a = ipQuotaKey("2a01:cb00:1234:5678:9abc:def0:1111:2222");
+  const b = ipQuotaKey("2a01:cb00:1234:5678:ffff:ffff:ffff:ffff");
+  assert.equal(a, b);
+  assert.equal(a, "2a01:cb00:1234:5678::/64");
+  // deux /64 différents donnent des clés différentes
+  assert.notEqual(ipQuotaKey("2a01:cb00:1234:5678::1"), ipQuotaKey("2a01:cb00:1234:5679::1"));
+  // forme abrégée « :: »
+  assert.equal(ipQuotaKey("2a01:cb00::1"), "2a01:cb00:0000:0000::/64");
+  assert.equal(ipQuotaKey("inconnue"), "inconnue");
+});
+
 test("adresse du client : les adresses internes de l'hébergeur sont ignorées (sinon quota commun à tous)", async () => {
   const { clientIp, ipSource, isInternalIp } = await import("./reseau.ts");
   const h = (o: Record<string, string>) => new Headers(o);

@@ -20,6 +20,25 @@ export function isInternalIp(ip: string): boolean {
 }
 
 /**
+ * Clé de quota tirée de l'adresse. En IPv4, l'adresse entière. En IPv6, le préfixe /64 seulement : un même
+ * abonné (box, forfait mobile) reçoit des milliards d'adresses dans son /64, qu'il peut changer à chaque appel ;
+ * en regroupant par /64 on l'empêche de remettre son quota à zéro sans rien dépenser. Un attaquant doit alors
+ * louer autant de /64 que d'abonnés différents, ce qui a un coût réel.
+ */
+export function ipQuotaKey(ip: string): string {
+  const v = ip.trim().toLowerCase().replace(/^::ffff:/, "");
+  if (v === "" || v === "inconnue") return "inconnue";
+  if (!v.includes(":")) return v; // IPv4 : adresse entière
+  // IPv6 : 64 premiers bits (4 groupes de 16), en développant l'abréviation « :: »
+  const [head, tail = ""] = v.split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = v.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  const prefix = Array.from({ length: 4 }, (_, i) => (groups[i] || "0").padStart(4, "0")).join(":");
+  return `${prefix}::/64`;
+}
+
+/**
  * Adresse de la connexion, telle que vue par l'infrastructure. La première valeur de X-Forwarded-For peut être
  * écrite par le client lui-même (quota contourné en la changeant à chaque appel) : on prend l'en-tête posé par
  * Cloudflare, sinon la valeur publique la plus à droite de X-Forwarded-For (ajoutée par le proxy de Supabase ;

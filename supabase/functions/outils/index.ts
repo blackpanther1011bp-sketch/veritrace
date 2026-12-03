@@ -36,7 +36,7 @@ import { isValidGtin, MANAGEMENT_KEY, managementKey, managementKeyHash, passport
 import { alertText, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { validateAvis } from "./avis.ts";
 import { validateAvisAtelier } from "./avis_atelier.ts";
-import { clientIp, ipSource } from "./reseau.ts";
+import { clientIp, ipQuotaKey, ipSource } from "./reseau.ts";
 import { reportError, reportWarning } from "./suivi.ts";
 
 // Adresses modifiables pour les tests locaux uniquement (faux serveurs)
@@ -47,11 +47,26 @@ const MAX_IMAGE_B64 = 4_000_000;
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 3, idle_timeout: 20 });
 
+// En-têtes CORS de base (sans l'origine : ajoutée par withCors seulement pour les origines autorisées).
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+// Sites autorisés à appeler la fonction depuis un navigateur : le site VeriTrace, ses préversions Vercel et le dev local.
+// Une app native (Flutter) n'envoie pas d'en-tête Origin : le CORS ne s'applique pas à elle, elle passe.
+const ORIGIN_OK = /^https:\/\/veritrace[a-z0-9-]*\.vercel\.app$/;
+const ORIGIN_DEV = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+function originAllowed(origin: string): boolean {
+  return ORIGIN_OK.test(origin) || ORIGIN_DEV.test(origin) || origin === Deno.env.get("SITE_URL");
+}
+/** Ajoute l'en-tête d'origine CORS à la réponse, seulement si l'origine est connue (sinon le navigateur bloque). */
+function withCors(req: Request, res: Response): Response {
+  const origin = req.headers.get("origin");
+  if (origin && originAllowed(origin)) res.headers.set("Access-Control-Allow-Origin", origin);
+  res.headers.append("Vary", "Origin");
+  return res;
+}
 
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
@@ -87,7 +102,7 @@ const pepper = () =>
 
 /** Empreinte de la connexion (HMAC secret), renouvelée chaque jour : aucune adresse IP n'est stockée. */
 async function clientBucket(req: Request, kind: string): Promise<string> {
-  const ip = clientIp(req.headers);
+  const ip = ipQuotaKey(clientIp(req.headers));
   const data = new TextEncoder().encode(`${ip}|${new Date().toISOString().slice(0, 10)}`);
   const hash = new Uint8Array(await crypto.subtle.sign("HMAC", await pepper(), data));
   return `${kind}:${[...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -644,7 +659,10 @@ async function quotaCheck(req: Request) {
   });
 }
 
-Deno.serve(async (req) => {
+// Enveloppe : ajoute l'en-tête CORS d'origine (seulement pour une origine autorisée) à chaque réponse.
+Deno.serve((req) => handle(req).then((res) => withCors(req, res)));
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method === "GET" && new URL(req.url).searchParams.get("action") === "etat") return await quotaCheck(req);
   if (req.method !== "POST") return reply(405, { ok: false, error: "methode", message: "Méthode non autorisée." });
@@ -672,10 +690,16 @@ Deno.serve(async (req) => {
         return await team(body, req);
       case "etat":
         return await quotaCheck(req);
-      case "diagnostic_sentry":
-        // Vérification du suivi des erreurs : une vraie erreur, 3 fois par jour au plus
+      case "diagnostic_sentry": {
+        // Vérification du suivi des erreurs : réservée à l'équipe (code EQUIPE_CODE). Pour le public, l'action
+        // n'existe pas (404), pour ne pas offrir un moyen de générer des incidents Sentry à volonté.
+        const expected = Deno.env.get("EQUIPE_CODE") ?? "";
+        if (expected.length < MIN_CODE_LENGTH || !(await sameCode(body.code, expected))) {
+          return reply(404, { ok: false, error: "action", message: "Action inconnue." });
+        }
         if (!(await takeQuota("diagnostic_sentry", 3))) return reply(429, { ok: false, error: "quota" });
         throw new Error("Test Sentry VeriTrace : vérification de l'installation (serveur)");
+      }
       default:
         return reply(400, { ok: false, error: "action", message: "Action inconnue." });
     }
@@ -690,4 +714,4 @@ Deno.serve(async (req) => {
     await reportError(e, "outils");
     return reply(500, { ok: false, error: "erreur", message: "Erreur inattendue : réessayez dans un instant." });
   }
-});
+}
