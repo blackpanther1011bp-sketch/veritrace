@@ -107,12 +107,12 @@ function Privacy() {
             <td>Tant que le service existe ; photo : 12 mois au plus</td>
           </tr>
           <tr>
-            <td>Passeports créés par un fabricant (entreprise, ville, produit, chaîne de fabrication)</td>
-            <td>Publier la page publique du passeport</td>
+            <td>Passeports créés par un fabricant ou un atelier (entreprise, ville, marque cliente, produit, chaîne de fabrication)</td>
+            <td>Publier la page du passeport : publique, ou visible seulement par son lien quand le passeport est privé</td>
             <td>Jusqu'à demande de suppression</td>
           </tr>
           <tr>
-            <td>Contact de l'entreprise qui crée un passeport (e-mail, numéro d'entreprise facultatif) et noms d'ateliers privés. Jamais publiés</td>
+            <td>Contact de l'entreprise qui crée un passeport (e-mail, numéro d'entreprise facultatif), noms d'ateliers privés et empreinte du lien de gestion d'un passeport privé (le lien lui-même n'est pas gardé). Jamais publiés</td>
             <td>Vérifier le passeport avant qu'il apparaisse au scan en magasin ; contacter l'entreprise à ce sujet</td>
             <td>Tant que le passeport existe ; supprimés avec lui</td>
           </tr>
@@ -122,8 +122,8 @@ function Privacy() {
             <td>Tant que la marque utilise VeriTrace, ou jusqu'à demande de suppression</td>
           </tr>
           <tr>
-            <td>Réponses d'une marque au questionnaire du pilote (marque, fonction, e-mail, avis). E-mail jamais publié ; avis cité seulement avec l'accord donné dans le questionnaire</td>
-            <td>Améliorer l'espace fabricants ; écrire à la marque au sujet du pilote</td>
+            <td>Réponses d'une marque ou d'un atelier au questionnaire du pilote (nom, fonction ou ville, e-mail, avis). E-mail jamais publié ; avis cité seulement avec l'accord donné dans le questionnaire</td>
+            <td>Améliorer l'espace fabricants ; écrire à la marque ou à l'atelier au sujet du pilote</td>
             <td>24 mois au plus, ou jusqu'à demande de suppression</td>
           </tr>
           <tr>
@@ -246,6 +246,10 @@ function Terms() {
           s'agissait d'un label ou d'une certification. Seul le coût environnemental, avec sa source, peut être repris.
         </li>
         <li>Il est interdit de créer un passeport au nom d'une entreprise que l'on ne représente pas. VeriTrace peut retirer tout passeport.</li>
+        <li>
+          Un atelier qui crée un passeport pour une marque cliente doit fabriquer ce vêtement pour elle, et ne rend le passeport public qu'avec son accord.
+          Un passeport privé ne s'ouvre que par son lien ; son lien de gestion, qui permet de le rendre public, est à garder par l'atelier.
+        </li>
         <li>
           Les preuves sociales doivent être des pages publiques qui concernent la marque elle-même. VeriTrace les vérifie avant de les publier et peut les
           refuser, ou retirer une note sociale, à tout moment.

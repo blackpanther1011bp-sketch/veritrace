@@ -4,9 +4,12 @@
 //    Ecobalyse. Le texte lu sur le téléphone est essayé d'abord (gratuit) ; l'IA de vision prend le relais.
 //    Avec un code-barres, le résultat est gardé en attente de vérification (publication automatique
 //    désactivée par défaut, réglage etiquette_publication_auto).
-//  - creer_passeport : formulaire d'un fabricant → coût environnemental officiel → passeport numérique public.
+//  - creer_passeport : formulaire d'un fabricant ou d'un atelier → coût environnemental officiel → passeport numérique
+//    public, ou privé (visible seulement par son lien, avec un lien de gestion pour le publier plus tard).
 //  - envoyer_preuves_sociales : liens vers les preuves sociales d'une marque, gardés en attente de vérification.
 //  - envoyer_avis : réponses d'une marque testeuse au questionnaire du pilote (privées, lues par l'équipe).
+//  - envoyer_avis_atelier : réponses d'un atelier testeur au questionnaire du pilote (privées, lues par l'équipe).
+//  - publier_passeport : un atelier rend public son passeport privé avec son lien de gestion.
 //  - equipe : page Équipe du site (passeports et preuves à vérifier), protégée par le code EQUIPE_CODE.
 //
 // Secrets : ECOBALYSE_TOKEN (déjà utilisé par ecobalyse-score) ; ANTHROPIC_API_KEY facultatif (sans elle, seule la
@@ -29,9 +32,10 @@ import {
   LabelError,
   readLabelText,
 } from "./label.ts";
-import { isValidGtin, passportId, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
+import { isValidGtin, MANAGEMENT_KEY, managementKey, managementKeyHash, passportId, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
 import { alertText, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { validateAvis } from "./avis.ts";
+import { validateAvisAtelier } from "./avis_atelier.ts";
 import { clientIp, ipSource } from "./reseau.ts";
 import { reportError, reportWarning } from "./suivi.ts";
 
@@ -344,6 +348,9 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
   }
   const version = await ecobalyseVersion();
   const id = passportId(crypto.getRandomValues(new Uint8Array(6)));
+  // passeport privé : lien de gestion donné une seule fois à l'atelier (la base n'en garde que l'empreinte)
+  const key = input.prive ? managementKey(crypto.getRandomValues(new Uint8Array(16))) : null;
+  const keyHash = key ? await managementKeyHash(key) : null;
   // passeport, ateliers et contact enregistrés ensemble (ateliers privés et contact : tables non lisibles par le public)
   const row = await sql.begin(async (tx) => {
     const [created] = await tx`
@@ -351,7 +358,7 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
       id, gtin, company, city, product_name, reference, category, eco_product, composition, mass_kg,
       country_spinning, country_fabric, country_dyeing, country_making, air_transport_ratio,
       eco_query, eco_cost, climate_kg, env_grade, carbon_grade, carbon_breakdown, stages, eco_web_url,
-      assumptions, confidence, methodology
+      assumptions, confidence, methodology, client_brand, prive
     ) values (
       ${id}, ${input.gtin}, ${input.company}, ${input.city}, ${input.product_name}, ${input.reference}, ${input.category},
       ${built.product}, ${input.composition}, ${input.mass_kg},
@@ -359,7 +366,8 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
       ${input.country_making.label}, ${input.air_transport_ratio},
       ${sql.json(built.query as postgres.JSONValue)}, ${score.ecoCost}, ${score.climateKg}, ${score.envGrade}, ${score.carbonGrade},
       ${sql.json(score.breakdown as unknown as postgres.JSONValue)}, ${sql.json(stages as unknown as postgres.JSONValue)}, ${score.webUrl},
-      ${sql.json(built.notes)}, ${built.confidence}, ${`Ecobalyse${version ? ` (API ${version})` : ""} · ${SCORING_VERSION}`}
+      ${sql.json(built.notes)}, ${built.confidence}, ${`Ecobalyse${version ? ` (API ${version})` : ""} · ${SCORING_VERSION}`},
+      ${input.client_brand}, ${input.prive}
     )
     returning *`;
     for (const w of input.workshops) {
@@ -369,14 +377,43 @@ async function createPassport(body: Record<string, unknown>, req: Request): Prom
     }
     // contact de la marque : table privée, lue seulement par l'équipe VeriTrace pour la vérification
     await tx`
-      insert into public.passport_contacts (passport_id, email, company_number)
-      values (${id}, ${input.contact_email}, ${input.company_number})`;
+      insert into public.passport_contacts (passport_id, email, company_number, cle_gestion_hash)
+      values (${id}, ${input.contact_email}, ${input.company_number}, ${keyHash})`;
     return created;
   });
-  await alertTeam("passeport", `${input.company} – ${input.product_name}`);
+  const who = input.client_brand ? `${input.company} pour ${input.client_brand}` : input.company;
+  await alertTeam("passeport", `${who} – ${input.product_name}${input.prive ? " (privé)" : ""}`);
   // la réponse ne renvoie que les ateliers publics, comme la page publique du passeport
   const publicWorkshops = input.workshops.filter((w) => w.is_public).map(({ stage, name }) => ({ stage, name }));
-  return reply(200, { ok: true, id, passport: { ...row, workshops: publicWorkshops } });
+  return reply(200, { ok: true, id, passport: { ...row, workshops: publicWorkshops }, ...(key ? { cle_gestion: key } : {}) });
+}
+
+/** Publication d'un passeport privé par l'atelier, avec son lien de gestion (20 essais faux par jour et par connexion). */
+async function publishPassport(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const id = typeof body.id === "string" && /^[0-9a-f]{12}$/.test(body.id) ? body.id : null;
+  const key = typeof body.cle === "string" && MANAGEMENT_KEY.test(body.cle) ? body.cle : null;
+  const bucket = await clientBucket(req, "gestion_echec");
+  if ((await failures(bucket)) >= 20) {
+    throw new LabelError("quota", "Trop d'essais aujourd'hui : réessayez demain ou écrivez à l'équipe VeriTrace.");
+  }
+  if (id && key) {
+    const rows = await sql`
+      update public.passports p set prive = false
+        from public.passport_contacts c
+       where c.passport_id = p.id and p.id = ${id} and p.prive and c.cle_gestion_hash = ${await managementKeyHash(key)}
+      returning p.id, p.verified, p.gtin`;
+    if (rows.length === 1) {
+      await alertTeam("passeport", `passeport ${id} rendu public par l'atelier`);
+      return reply(200, { ok: true, verified: rows[0].verified, gtin: rows[0].gtin });
+    }
+    const [r] = await sql`
+      select p.prive, c.cle_gestion_hash = ${await managementKeyHash(key)} as bonne_cle
+        from public.passports p left join public.passport_contacts c on c.passport_id = p.id
+       where p.id = ${id}`;
+    if (r && !r.prive && r.bonne_cle) return reply(200, { ok: true, deja_public: true });
+  }
+  await takeQuota(bucket, 20);
+  throw new LabelError("lien_gestion", "Lien de gestion invalide : vérifiez qu'il est complet, ou écrivez à l'équipe VeriTrace.");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -447,6 +484,27 @@ async function sendAvis(body: Record<string, unknown>, req: Request): Promise<Re
   return reply(200, { ok: true, id: Number(row.id) });
 }
 
+// Questionnaire des ateliers testeurs (pilote de l'espace fabricants)
+
+async function sendAvisAtelier(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const a = validateAvisAtelier(body);
+  if (!(await takeQuota(await clientBucket(req, "avis"), 3)) || !(await takeQuota("avis_ateliers", 100))) {
+    throw new LabelError("quota", "Nombre maximal d'envois atteint pour aujourd'hui : réessayez demain.");
+  }
+  const [row] = await sql`
+    insert into public.avis_ateliers (
+      atelier, ville, email, pays_clients, demandes, donnees_demandees, teste, correspond, manque, certifications,
+      certification_autre, modeles_an, payer, prix_mensuel, citation, avis
+    ) values (
+      ${a.atelier}, ${a.ville}, ${a.email}, ${a.pays_clients}::text[], ${a.demandes}, ${a.donnees_demandees}::text[], ${a.teste},
+      ${a.correspond}, ${a.manque}, ${a.certifications}::text[], ${a.certification_autre}, ${a.modeles_an}, ${a.payer},
+      ${a.prix_mensuel}, ${a.citation}, ${a.avis}
+    )
+    returning id`;
+  await alertTeam("avis", `atelier ${a.atelier}`);
+  return reply(200, { ok: true, id: Number(row.id) });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Page Équipe : passeports et preuves sociales à vérifier. Accès par le code EQUIPE_CODE (10 essais faux par jour
 // et par connexion, 50 au total) ; les décisions passent par les fonctions SQL de l'équipe (migrations 023, 024).
@@ -463,6 +521,7 @@ async function teamList(): Promise<Response> {
   const passeports = await sql`
     select q.id, q.cree_le, q.marque, q.produit, q.code_barres, q.contact, q.numero_entreprise, q.bloquants, q.a_controler, q.page,
            p.city as ville, p.category as categorie, p.composition, p.mass_kg, p.env_grade as note, p.country_making as confection,
+           p.client_brand as marque_cliente, p.prive,
            p.country_spinning as filature, p.country_fabric as tissage, p.country_dyeing as teinture,
            (select coalesce(jsonb_agg(jsonb_build_object('etape', w.stage, 'nom', w.name, 'public', w.is_public)), '[]'::jsonb)
               from public.passport_workshops w where w.passport_id = q.id) as ateliers,
@@ -497,7 +556,23 @@ async function teamList(): Promise<Response> {
       from public.avis_marques
      order by created_at desc
      limit 50`;
-  return reply(200, { ok: true, passeports, preuves, decisions, avis });
+  // avis des ateliers testeurs : les 50 derniers
+  const avis_ateliers = await sql`
+    select id::int as id, created_at as recu_le, atelier, ville, email as contact, pays_clients, demandes, donnees_demandees,
+           teste, correspond, manque, certifications, certification_autre, modeles_an, payer, prix_mensuel, citation, avis
+      from public.avis_ateliers
+     order by created_at desc
+     limit 50`;
+  // passeports privés (vérifiés ou non) : l'équipe peut les rendre publics à la demande de l'atelier
+  const prives = await sql`
+    select p.id, p.created_at as cree_le, p.company as atelier, p.client_brand as marque_cliente, p.product_name as produit,
+           p.verified as verifie, c.email as contact
+      from public.passports p
+      left join public.passport_contacts c on c.passport_id = p.id
+     where p.prive
+     order by p.created_at desc
+     limit 50`;
+  return reply(200, { ok: true, passeports, preuves, decisions, avis, avis_ateliers, prives });
 }
 
 async function team(body: Record<string, unknown>, req: Request): Promise<Response> {
@@ -526,6 +601,10 @@ async function team(body: Record<string, unknown>, req: Request): Promise<Respon
       }
       case "refuser": {
         const [r] = await sql`select public.refuser_passeport(${id}::text, ${motif(body.motif)}::text) as m`;
+        return reply(200, { ok: true, message: r.m });
+      }
+      case "publier": {
+        const [r] = await sql`select public.publier_passeport(${id}::text) as m`;
         return reply(200, { ok: true, message: r.m });
       }
       case "justificatifs": {
@@ -585,6 +664,10 @@ Deno.serve(async (req) => {
         return await sendSocialProofs(body, req);
       case "envoyer_avis":
         return await sendAvis(body, req);
+      case "envoyer_avis_atelier":
+        return await sendAvisAtelier(body, req);
+      case "publier_passeport":
+        return await publishPassport(body, req);
       case "equipe":
         return await team(body, req);
       case "etat":

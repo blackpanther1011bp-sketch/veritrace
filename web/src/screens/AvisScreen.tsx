@@ -28,7 +28,7 @@ type OneKey = "references_saison" | "affichage" | "note_juste" | "temps_formulai
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Une question à choix : boutons radio (une réponse) ou cases à cocher (plusieurs). */
-function Choices(props: {
+export function Choices(props: {
   id: string;
   legend: ReactNode;
   options: Options;
@@ -60,7 +60,7 @@ function Choices(props: {
   );
 }
 
-function Free(props: { id: string; label: string; value: string; onChange: (v: string) => void; max: number; rows?: number; main?: boolean }) {
+export function Free(props: { id: string; label: string; value: string; onChange: (v: string) => void; max: number; rows?: number; main?: boolean }) {
   const { id, label, value, onChange, max, rows = 2, main = false } = props;
   return (
     <div className="stack-6">

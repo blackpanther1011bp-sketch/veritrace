@@ -2,6 +2,7 @@
 // Le code de l'équipe (secret EQUIPE_CODE côté serveur) est demandé une fois ; il peut être gardé sur l'appareil.
 
 import type { TeamAvis } from "./avis";
+import type { TeamAvisAtelier } from "./avisAtelier";
 import { callOutils } from "./outils";
 
 const STORAGE_KEY = "vt_equipe_code";
@@ -56,6 +57,21 @@ export interface TeamPassport {
   marque_reliee: string | null;
   note_sociale: string | null;
   marque_coherente: boolean;
+  /** passeport d'atelier : la marque cliente (marque = l'atelier) */
+  marque_cliente?: string | null;
+  /** passeport privé : visible seulement par son lien */
+  prive?: boolean;
+}
+
+/** Passeport privé : l'équipe peut le rendre public à la demande de l'atelier (lien de gestion perdu). */
+export interface TeamPrivate {
+  id: string;
+  cree_le: string;
+  atelier: string;
+  marque_cliente: string | null;
+  produit: string;
+  verifie: boolean;
+  contact: string | null;
 }
 
 export interface TeamSocial {
@@ -91,6 +107,9 @@ export interface TeamList {
   decisions: TeamDecision[];
   /** avis des marques testeuses (absent tant que la fonction n'est pas à jour) */
   avis?: TeamAvis[];
+  /** avis des ateliers testeurs et passeports privés (absents tant que la fonction n'est pas à jour) */
+  avis_ateliers?: TeamAvisAtelier[];
+  prives?: TeamPrivate[];
 }
 
 export type SocialChoice = "oui" | "partiel" | "non_demontre";
@@ -100,6 +119,7 @@ type Op =
   | { op: "verifier"; id: string; motif: string; forcer: boolean }
   | { op: "refuser"; id: string; motif: string }
   | { op: "justificatifs"; id: string }
+  | { op: "publier"; id: string }
   | { op: "valider_social"; id: number; usines?: SocialChoice; controle?: SocialChoice; entreprise?: SocialChoice; motif: string }
   | { op: "refuser_social"; id: number; motif: string };
 

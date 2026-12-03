@@ -802,3 +802,12 @@ textarea.avis-text { min-height: 72px; }
   .team-card .sources-links { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .team-card .sources-links .btn { width: auto; flex: 1 1 auto; }
 }
+
+/* Formulaire fabricant : qui remplit le passeport (marque ou atelier) */
+fieldset.role-choice { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.role-choice legend { padding: 0; margin-bottom: 4px; }
+
+/* Page de gestion d'un passeport privé */
+.manage-link { word-break: break-all; font-size: var(--text-sm); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.manage-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.manage-status { align-self: flex-start; }

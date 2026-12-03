@@ -60,8 +60,10 @@ export type Route =
   | { name: "makers" }
   | { name: "socialProofs" }
   | { name: "makerFeedback" }
+  | { name: "workshopFeedback" }
   | { name: "team" }
   | { name: "passport"; id: string }
+  | { name: "manage"; id: string; key: string }
   | { name: "legal"; page: "confidentialite" | "mentions-legales" | "conditions" };
 
 /** Code d'un vêtement : code-barres (8 à 14 chiffres) ou étiquette lue sans code-barres (L + 12 caractères). */
@@ -82,9 +84,14 @@ export function parseRoute(fullPath: string): Route {
   if (parts[0] === "etiquette-direct") return { name: "labelLive", ean: /^\d{8,14}$/.test(ean) ? ean : null };
   if (parts[0] === "etiquette") return { name: "label", ean: /^\d{8,14}$/.test(ean) ? ean : null };
   if (parts[0] === "fabricants" && parts[1] === "social") return { name: "socialProofs" };
+  if (parts[0] === "fabricants" && parts[1] === "avis-atelier") return { name: "workshopFeedback" };
   if (parts[0] === "fabricants" && parts[1] === "avis") return { name: "makerFeedback" };
   if (parts[0] === "fabricants") return { name: "makers" };
   if (parts[0] === "equipe") return { name: "team" };
+  // page de gestion d'un passeport privé : /passeport/<id>/gestion/<lien de gestion>
+  if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean) && parts[2] === "gestion" && /^[0-9a-f]{32}$/.test(parts[3] ?? "")) {
+    return { name: "manage", id: ean, key: parts[3] };
+  }
   if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean)) return { name: "passport", id: ean };
   if (parts[0] === "ar") return { name: "ar" };
   if (parts[0] === "confidentialite" || parts[0] === "mentions-legales" || parts[0] === "conditions") return { name: "legal", page: parts[0] };

@@ -3,6 +3,7 @@ import { parseScannedCode } from "./lib/outils";
 import { t, type Key } from "./lib/i18n";
 import { parseRoute, useRoute } from "./lib/router";
 import { AlternativesScreen } from "./screens/AlternativesScreen";
+import { AvisAtelierScreen } from "./screens/AvisAtelierScreen";
 import { AvisScreen } from "./screens/AvisScreen";
 import { ContributeScreen } from "./screens/ContributeScreen";
 import { DetailsScreen } from "./screens/DetailsScreen";
@@ -10,6 +11,7 @@ import { FabricantsScreen } from "./screens/FabricantsScreen";
 import { LegalScreen } from "./screens/LegalScreen";
 import { LabelScreen } from "./screens/LabelScreen";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { ManageScreen } from "./screens/ManageScreen";
 import { PassportScreen } from "./screens/PassportScreen";
 import { ProductScreen } from "./screens/ProductScreen";
 import { ScanScreen } from "./screens/ScanScreen";
@@ -45,8 +47,10 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   makers: "title.makers",
   socialProofs: "title.socialProofs",
   makerFeedback: "title.makerFeedback",
+  workshopFeedback: "title.workshopFeedback",
   team: "title.team",
   passport: "title.passport",
+  manage: "title.manage",
   legal: "title.legal",
 };
 
@@ -88,6 +92,8 @@ export default function App() {
       return <SocialProofsScreen />;
     case "makerFeedback":
       return <AvisScreen />;
+    case "workshopFeedback":
+      return <AvisAtelierScreen />;
     case "team":
       return (
         <Suspense fallback={<div className="screen" />}>
@@ -96,6 +102,8 @@ export default function App() {
       );
     case "passport":
       return <PassportScreen key={route.id} id={route.id} />;
+    case "manage":
+      return <ManageScreen key={route.id} id={route.id} manageKey={route.key} />;
     case "legal":
       return <LegalScreen key={route.page} page={route.page} />;
     case "ar":

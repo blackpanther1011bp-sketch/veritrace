@@ -132,7 +132,8 @@ export function PassportScreen({ id }: { id: string }) {
         <div className="col">
         <section className="card passport-head">
           <div className="stack-4">
-            <span className="overline-brand">{p.company}</span>
+            {/* passeport d'atelier : la marque du vêtement en tête, l'atelier dans « Fabricant » */}
+            <span className="overline-brand">{p.client_brand ?? p.company}</span>
             <span className="product-name">{p.product_name}</span>
             <span className="muted-sm">
               {[p.reference && t("common.ref", { ref: p.reference }), p.gtin && t("common.ean", { code: formatEan(p.gtin) }), p.category].filter(Boolean).join(" · ")}
@@ -142,6 +143,16 @@ export function PassportScreen({ id }: { id: string }) {
             {p.verified ? t("passport.verified") : t("passport.unverified")}
           </span>
         </section>
+
+        {p.prive && (
+          <aside className="note passport-private">
+            <IconInfo size={20} />
+            <div>
+              <p className="note-title">{t("passport.private")}</p>
+              <p>{t("passport.privateText")}</p>
+            </div>
+          </aside>
+        )}
 
         <section className="verdict passport-score">
           <GradeBadge grade={p.env_grade} size={64} round />
@@ -166,6 +177,14 @@ export function PassportScreen({ id }: { id: string }) {
             {/* pas de pays : le formulaire ne le demande pas (la base mettait « Maroc » par défaut pour tous) */}
             <span className="info-value">{[p.company, p.city].filter(Boolean).join(", ")}</span>
           </div>
+          {p.client_brand && (
+            <div className="info-row">
+              <span className="muted">{t("passport.madeFor")}</span>
+              <span className="info-value" dir="auto">
+                {p.client_brand}
+              </span>
+            </div>
+          )}
           <div className="info-row">
             <span className="muted">{t("common.transport")}</span>
             <span className="info-value">

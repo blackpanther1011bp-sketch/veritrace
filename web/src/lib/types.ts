@@ -103,6 +103,10 @@ export interface Passport {
   methodology: string;
   verified: boolean;
   created_at: string;
+  /** marque cliente quand un atelier a rempli le passeport pour elle (company est alors l'atelier) */
+  client_brand?: string | null;
+  /** passeport privé : visible seulement par son lien, jamais au scan, jusqu'à sa publication */
+  prive?: boolean;
   /** ateliers que le fabricant a choisi de rendre publics (les autres restent privés, vus seulement par VeriTrace) */
   workshops?: PublicWorkshop[];
 }

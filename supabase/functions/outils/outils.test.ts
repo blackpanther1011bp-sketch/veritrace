@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseComposition } from "./core.ts";
 import { countryFromName, fixOcr, fromAiReading, LabelError, readLabelText } from "./label.ts";
-import { isValidGtin, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
+import { isValidGtin, MANAGEMENT_KEY, managementKey, managementKeyHash, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
 import { alertText, httpsUrl, MIN_CODE_LENGTH, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { validateAvis } from "./avis.ts";
+import { validateAvisAtelier } from "./avis_atelier.ts";
 
 const err = (fn: () => unknown, code: string) =>
   assert.throws(fn, (e: unknown) => e instanceof LabelError && e.code === code);
@@ -335,4 +336,74 @@ test("questionnaire des marques testeuses : réponses contrôlées", () => {
   err(() => validateAvis({ ...base, citation: "peut-etre" }), "reponse");
   assert.throws(() => validateAvis({ ...base, recommander: "" }), /question 9/);
   assert.equal(alertText("avis", "Atelier Nord", "https://x.app").subject, "VeriTrace : Nouvel avis d'une marque testeuse (Atelier Nord)");
+});
+
+test("passeport d'atelier : marque cliente obligatoire, passeport privé sur demande", () => {
+  const marque = validatePassport(form);
+  assert.equal(marque.client_brand, null);
+  assert.equal(marque.prive, false);
+  // une marque cliente envoyée sans « atelier » est ignorée (passeport de la marque)
+  assert.equal(validatePassport({ ...form, client_brand: "Maison Lumière" }).client_brand, null);
+  const atelier = validatePassport({ ...form, filled_by: "atelier", client_brand: "  Maison   Lumière ", prive: true });
+  assert.equal(atelier.client_brand, "Maison Lumière");
+  assert.equal(atelier.prive, true);
+  err(() => validatePassport({ ...form, filled_by: "atelier", client_brand: "" }), "marque_cliente");
+  err(() => validatePassport({ ...form, filled_by: "atelier", client_brand: "M" }), "marque_cliente");
+  // seul true rend le passeport privé
+  assert.equal(validatePassport({ ...form, prive: "true" }).prive, false);
+});
+
+test("lien de gestion : 32 caractères, seule l'empreinte SHA-256 est gardée", async () => {
+  const key = managementKey(new Uint8Array(16).fill(171));
+  assert.equal(key, "ab".repeat(16));
+  assert.ok(MANAGEMENT_KEY.test(key));
+  assert.ok(!MANAGEMENT_KEY.test(key.slice(1)));
+  const h = await managementKeyHash("abc");
+  assert.equal(h, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.notEqual(await managementKeyHash(key), key);
+});
+
+test("questionnaire des ateliers : réponses contrôlées", () => {
+  const base = {
+    atelier: "  Atelier   Casa Confection ",
+    ville: "Casablanca",
+    email: "Contact@AtelierCasa.ma",
+    pays_clients: ["espagne", "france", "espagne"],
+    demandes: "parfois",
+    donnees_demandees: ["composition", "aucune", "origine"],
+    teste: "passeport_cree",
+    correspond: "partiel",
+    manque: "Les audits BSCI",
+    certifications: ["bsci", "autre"],
+    certification_autre: "Sedex",
+    modeles_an: "200_1000",
+    payer: "peut_etre",
+    prix_mensuel: "200_500",
+    citation: "oui_anonyme",
+    avis: "Utile pour nos clients espagnols.",
+  };
+  const a = validateAvisAtelier(base);
+  assert.equal(a.atelier, "Atelier Casa Confection");
+  assert.equal(a.email, "contact@ateliercasa.ma");
+  assert.deepEqual(a.pays_clients, ["espagne", "france"]);
+  assert.deepEqual(a.donnees_demandees, ["composition", "origine"]);
+  assert.equal(a.certification_autre, "Sedex");
+  assert.equal(a.prix_mensuel, "200_500");
+  assert.equal(a.avis, "Utile pour nos clients espagnols.");
+  // réponses sans objet effacées
+  const b = validateAvisAtelier({ ...base, demandes: "jamais", teste: "pas_encore", correspond: "oui", certifications: ["bsci"], payer: "non", citation: "non" });
+  assert.deepEqual(b.donnees_demandees, []);
+  assert.equal(b.correspond, null);
+  assert.equal(b.certification_autre, null);
+  assert.equal(b.prix_mensuel, null);
+  assert.equal(b.avis, null);
+  // questions obligatoires
+  err(() => validateAvisAtelier({ ...base, atelier: "" }), "atelier");
+  err(() => validateAvisAtelier({ ...base, email: "x@y" }), "email");
+  assert.throws(() => validateAvisAtelier({ ...base, pays_clients: [] }), /question 1/);
+  assert.throws(() => validateAvisAtelier({ ...base, demandes: "" }), /question 2/);
+  assert.throws(() => validateAvisAtelier({ ...base, correspond: undefined }), /question 5/);
+  assert.throws(() => validateAvisAtelier({ ...base, modeles_an: undefined }), /question 7/);
+  assert.throws(() => validateAvisAtelier({ ...base, payer: "peut-être" }), /non reconnue/);
+  assert.throws(() => validateAvisAtelier({ ...base, pays_clients: ["maroc"] }), /non reconnue/);
 });

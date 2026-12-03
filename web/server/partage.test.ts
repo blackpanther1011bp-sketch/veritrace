@@ -141,12 +141,18 @@ test("fonction Vercel api/passeport.js : HTML du déploiement + passeport lu dan
   const realFetch = globalThis.fetch;
   process.env.VERCEL_URL = "veritrace-abc123.vercel.app";
   process.env.VERCEL_PROJECT_PRODUCTION_URL = "veritrace-wine.vercel.app";
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
     // le domaine public répond en premier ; l'adresse du déploiement ne sert qu'en secours
     if (url === "https://veritrace-wine.vercel.app/index.html") return new Response(TEMPLATE, { status: 200 });
-    if (url.includes("/rest/v1/passports")) return new Response(JSON.stringify(url.includes("id=eq.a1b2c3d4e5f6") ? [PASSPORT] : []), { status: 200 });
+    // passeport par son lien (public ou privé) : la marque cliente d'un passeport d'atelier est en tête de l'aperçu
+    if (url.endsWith("/rest/v1/rpc/passeport_par_lien")) {
+      const { p_id } = JSON.parse(String(init?.body ?? "{}"));
+      if (p_id === "a1b2c3d4e5f6") return new Response(JSON.stringify(PASSPORT), { status: 200 });
+      if (p_id === "b1b2c3d4e5f6") return new Response(JSON.stringify({ ...PASSPORT, id: p_id, company: "Atelier Casa", client_brand: "Maison Lumière", prive: true }), { status: 200 });
+      return new Response("null", { status: 200 });
+    }
     return new Response("inattendu", { status: 500 });
   }) as typeof fetch;
   try {
@@ -158,9 +164,14 @@ test("fonction Vercel api/passeport.js : HTML du déploiement + passeport lu dan
     assert.match(html, /src="\/assets\/index-AbC123\.js"/);
     const missing = await GET(new Request("https://veritrace-wine.vercel.app/api/passeport?id=ffffffffffff"));
     assert.equal(missing.status, 404);
+    const atelier = await GET(new Request("https://veritrace-wine.vercel.app/api/passeport?id=b1b2c3d4e5f6"));
+    assert.equal(atelier.status, 200);
+    assert.match(await atelier.text(), /Maison Lumière/);
+    assert.equal(atelier.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.equal(ok.headers.get("X-Robots-Tag"), null);
     // le HTML du déploiement n'est récupéré qu'une fois (gardé en mémoire)
     assert.equal(calls.filter((u) => u.endsWith("/index.html")).length, 1);
-    assert.ok(calls.some((u) => u.startsWith("https://vqegfoncyrqivtrbvorg.supabase.co/rest/v1/passports?select=")));
+    assert.ok(calls.some((u) => u === "https://vqegfoncyrqivtrbvorg.supabase.co/rest/v1/rpc/passeport_par_lien"));
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.VERCEL_URL;

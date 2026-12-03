@@ -28,6 +28,8 @@ const EMPTY: PassportForm = {
   business: "",
   contact_email: "",
   company_number: "",
+  filled_by: "marque",
+  client_brand: "",
 };
 
 /** Un atelier facultatif par étape, privé par défaut. */
@@ -42,6 +44,12 @@ export function FabricantsScreen() {
   const [form, setForm] = useState<PassportForm>(EMPTY);
   const [workshops, setWorkshops] = useState<WorkshopEntry[]>(NO_WORKSHOPS);
   const setWorkshop = (i: number, change: Partial<WorkshopEntry>) => setWorkshops((ws) => ws.map((w, j) => (j === i ? { ...w, ...change } : w)));
+  // passeport privé : coché d'office pour un atelier (il le montre d'abord à sa marque cliente)
+  const [prive, setPrive] = useState(false);
+  const setFilledBy = (v: PassportForm["filled_by"]) => {
+    setForm((f) => ({ ...f, filled_by: v }));
+    setPrive(v === "atelier");
+  };
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +61,7 @@ export function FabricantsScreen() {
   const refs = Number(form.references.replace(/\s/g, ""));
   const missing = {
     company: form.company.trim().length < 2,
+    client_brand: form.filled_by === "atelier" && form.client_brand.trim().length < 2,
     email: !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.contact_email.trim()),
     product_name: form.product_name.trim().length < 2,
     category: !form.category,
@@ -71,9 +80,10 @@ export function FabricantsScreen() {
     if (!valid) return;
     setSending(true);
     try {
-      const p = await createPassport(form, workshops);
+      const { passport: p, key } = await createPassport(form, workshops, prive);
       track("passport_created", p.gtin ? { ean: p.gtin, grade: p.env_grade } : { grade: p.env_grade });
-      navigate(`/passeport/${p.id}`);
+      // passeport privé : page de gestion (lien du passeport à envoyer, lien de gestion à garder)
+      navigate(key ? `/passeport/${p.id}/gestion/${key}` : `/passeport/${p.id}`);
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : t("common.unexpected"));
       setSending(false);
@@ -115,12 +125,47 @@ export function FabricantsScreen() {
           <button type="button" className="btn btn-outline" onClick={() => navigate("/fabricants/avis")}>
             {t("maker.feedbackLink")}
           </button>
+          <button type="button" className="btn btn-outline" onClick={() => navigate("/fabricants/avis-atelier")}>
+            {t("maker.feedbackWorkshopLink")}
+          </button>
         </section>
         </div>
         <div className="col">
 
         <form id="maker" className="card form" onSubmit={submit} noValidate>
           <p className="form-section">{t("maker.company")}</p>
+          <fieldset className="stack-6 role-choice">
+            <legend className="field-label">{t("maker.filledBy")}</legend>
+            {(["marque", "atelier"] as const).map((v) => (
+              <label key={v} className="check-row">
+                <input type="radio" name="filled_by" value={v} checked={form.filled_by === v} onChange={() => setFilledBy(v)} />
+                {t(v === "marque" ? "maker.filledByBrand" : "maker.filledByWorkshop")}
+              </label>
+            ))}
+          </fieldset>
+          {form.filled_by === "atelier" && (
+            <div className="stack-6">
+              <label htmlFor="f-client-brand" className="field-label">
+                {t("maker.clientBrand")}
+              </label>
+              <input
+                id="f-client-brand"
+                className="input"
+                maxLength={120}
+                autoComplete="off"
+                dir="auto"
+                placeholder={t("maker.clientBrandPlaceholder")}
+                value={form.client_brand}
+                onChange={set("client_brand")}
+                aria-invalid={touched && missing.client_brand}
+                aria-describedby="f-client-brand-help"
+              />
+              {err(missing.client_brand, t("maker.clientBrandMissing"))}
+              <p id="f-client-brand-help" className="muted-sm">
+                {t("maker.clientBrandHelp")}
+              </p>
+            </div>
+          )}
           <div className="stack-6">
             <label htmlFor="f-company" className="field-label">
               {t("maker.companyName")}
@@ -300,6 +345,15 @@ export function FabricantsScreen() {
               <option value="large-business-without-services">{t("maker.businessLarge")}</option>
             </select>
           </div>
+
+          <p className="form-section">{t("maker.visibility")}</p>
+          <label className="check-row">
+            <input type="checkbox" checked={prive} onChange={(e) => setPrive(e.target.checked)} aria-describedby="f-private-help" />
+            {t("maker.private")}
+          </label>
+          <p id="f-private-help" className="muted-sm">
+            {t("maker.privateHelp")}
+          </p>
 
           {error && (
             <p className="field-error" role="alert">

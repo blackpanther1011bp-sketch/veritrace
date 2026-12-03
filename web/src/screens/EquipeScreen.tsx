@@ -21,6 +21,19 @@ import {
   type TeamAvis,
 } from "../lib/avis";
 import {
+  CERTIFICATIONS,
+  CITATION_ATELIER,
+  CORRESPOND,
+  DEMANDES,
+  DONNEES,
+  MODELES_AN,
+  PAYER_ATELIER,
+  PAYS_CLIENTS,
+  PRIX_DH,
+  TESTE_ATELIER,
+  type TeamAvisAtelier,
+} from "../lib/avisAtelier";
+import {
   gradeFor,
   rememberCode,
   savedCode,
@@ -34,6 +47,7 @@ import {
   type TeamList,
   type TeamPassport,
   type TeamSocial,
+  type TeamPrivate,
 } from "../lib/equipe";
 import type { Grade } from "../lib/types";
 
@@ -154,10 +168,11 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
     <article className="card team-card">
       <div className="split">
         <div className="stack-4">
-          <span className="overline-brand">{p.marque}</span>
+          <span className="overline-brand">{p.marque_cliente ? `${p.marque_cliente} (atelier ${p.marque})` : p.marque}</span>
           <span className="strong">{p.produit}</span>
           <span className="muted-sm">
-            Reçu le {date(p.cree_le)} ·{" "}
+            Reçu le {date(p.cree_le)}
+            {p.prive ? " · privé" : ""} ·{" "}
             <a href={p.page} target="_blank" rel="noopener noreferrer">
               voir la page publique
             </a>
@@ -167,6 +182,8 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
       </div>
 
       <dl className="team-facts">
+        {p.marque_cliente && <Row label="Marque cliente">{`${p.marque_cliente} : passeport rempli par l'atelier ${p.marque}`}</Row>}
+        {p.prive && <Row label="Visibilité">privé : visible seulement par son lien, jamais au scan même vérifié</Row>}
         <Row label="Contact">{p.contact ? <a href={`mailto:${p.contact}`}>{p.contact}</a> : "aucun"}</Row>
         <Row label="N° d'entreprise">{p.numero_entreprise ?? "non indiqué"}</Row>
         <Row label="Code-barres">{p.code_barres ?? "aucun"}</Row>
@@ -379,6 +396,82 @@ function AvisCard({ a }: { a: TeamAvis }) {
   );
 }
 
+/** Passeport privé : bouton pour le rendre public quand l'atelier le demande (lien de gestion perdu). */
+function PrivateCard({ p, code, run }: { p: TeamPrivate; code: string; run: Run }) {
+  const [busy, setBusy] = useState(false);
+  async function publish() {
+    setBusy(true);
+    await run(() => teamAction(code, { op: "publier", id: p.id }));
+    setBusy(false);
+  }
+  return (
+    <article className="card team-card">
+      <div className="stack-4">
+        <span className="overline-brand">{p.marque_cliente ? `${p.marque_cliente} (atelier ${p.atelier})` : p.atelier}</span>
+        <span className="strong">{p.produit}</span>
+        <span className="muted-sm">
+          Créé le {date(p.cree_le)} · {p.verifie ? "vérifié" : "pas encore vérifié"} ·{" "}
+          <a href={`#/passeport/${p.id}`} target="_blank" rel="noopener noreferrer">
+            voir la page
+          </a>
+        </span>
+      </div>
+      <dl className="team-facts">
+        <Row label="Contact">{p.contact ? <a href={`mailto:${p.contact}`}>{p.contact}</a> : "aucun"}</Row>
+      </dl>
+      <p className="muted-sm">À rendre public seulement si la demande vient de ce contact (l'atelier a perdu son lien de gestion).</p>
+      <button type="button" className="btn btn-outline" disabled={busy} onClick={publish}>
+        Rendre public
+      </button>
+    </article>
+  );
+}
+
+/** « Les audits sociaux (amfori BSCI…) » → « les audits sociaux (amfori BSCI…) » : seule l'initiale change. */
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** Réponses d'un atelier testeur au questionnaire du pilote (lecture seule). */
+function AvisAtelierCard({ a }: { a: TeamAvisAtelier }) {
+  const list = (opts: Parameters<typeof label>[0], values: string[]) => values.map((v) => label(opts, v)).join(", ");
+  const extra = (text: string | null) => text && <span className="team-quote">« {text} »</span>;
+  return (
+    <article className="card team-card">
+      <div className="stack-4">
+        <span className="overline-brand">{a.atelier}</span>
+        <span className="muted-sm">
+          Reçu le {date(a.recu_le)}
+          {a.ville ? `, ${a.ville}` : ""}
+        </span>
+      </div>
+      <dl className="team-facts">
+        <Row label="Contact">
+          <a href={`mailto:${a.contact}`}>{a.contact}</a>
+        </Row>
+        <Row label="Pays des clients">{list(PAYS_CLIENTS, a.pays_clients)}</Row>
+        <Row label="Données demandées">
+          {label(DEMANDES, a.demandes)}
+          {a.donnees_demandees.length > 0 && ` : ${a.donnees_demandees.map((v) => lowerFirst(label(DONNEES, v))).join(", ")}`}
+        </Row>
+        <Row label="A testé">{label(TESTE_ATELIER, a.teste)}</Row>
+        <Row label="Passeport adapté aux clients">
+          {a.correspond ? label(CORRESPOND, a.correspond) : "sans objet"} {extra(a.manque)}
+        </Row>
+        <Row label="Audits et certifications">
+          {[list(CERTIFICATIONS, a.certifications.filter((c) => c !== "autre")), a.certification_autre].filter(Boolean).join(", ") || "non renseigné"}
+        </Row>
+        <Row label="Modèles par an">{label(MODELES_AN, a.modeles_an)}</Row>
+        <Row label="Prêt à payer">
+          {label(PAYER_ATELIER, a.payer)}
+          {a.prix_mensuel && (a.prix_mensuel === "ne_sait_pas" ? ", prix pas encore fixé" : `, ${lowerFirst(label(PRIX_DH, a.prix_mensuel))} par mois`)}
+        </Row>
+        <Row label="Citation">
+          {label(CITATION_ATELIER, a.citation)} {extra(a.avis)}
+        </Row>
+      </dl>
+    </article>
+  );
+}
+
 /** « Prêtes à payer : 2 oui, 1 peut-être, 0 non » */
 function payerResume(avis: TeamAvis[]): string {
   const n = (v: string) => avis.filter((a) => a.payer === v).length;
@@ -516,6 +609,15 @@ export default function EquipeScreen() {
               ) : (
                 data.passeports.map((p) => <PassportCard key={p.id} p={p} code={code} run={run} />)
               )}
+
+              <h2 className="team-h2">
+                Passeports privés <span className="team-h2-count">{data.prives?.length ?? 0}</span>
+              </h2>
+              {!data.prives || data.prives.length === 0 ? (
+                <p className="muted-sm">Aucun passeport privé. Les ateliers les rendent publics eux-mêmes avec leur lien de gestion.</p>
+              ) : (
+                data.prives.map((p) => <PrivateCard key={p.id} p={p} code={code} run={run} />)
+              )}
             </div>
             <div className="col">
               <h2 className="team-h2">
@@ -542,6 +644,22 @@ export default function EquipeScreen() {
                   <p className="muted-sm">{payerResume(data.avis)}</p>
                   {data.avis.map((a) => (
                     <AvisCard key={a.id} a={a} />
+                  ))}
+                </>
+              )}
+
+              <h2 className="team-h2">
+                Avis des ateliers testeurs <span className="team-h2-count">{data.avis_ateliers?.length ?? 0}</span>
+              </h2>
+              {!data.avis_ateliers || data.avis_ateliers.length === 0 ? (
+                <p className="muted-sm">
+                  Aucun avis d'atelier pour l'instant. Le questionnaire : <a href="#/fabricants/avis-atelier">espace fabricants, page Avis des ateliers</a>
+                </p>
+              ) : (
+                <>
+                  <p className="muted-sm">{`Prêts à payer : ${(["oui", "peut_etre", "non"] as const).map((v) => `${data.avis_ateliers!.filter((a) => a.payer === v).length} ${v === "peut_etre" ? "peut-être" : v}`).join(", ")}`}</p>
+                  {data.avis_ateliers.map((a) => (
+                    <AvisAtelierCard key={a.id} a={a} />
                   ))}
                 </>
               )}

@@ -135,5 +135,8 @@ export async function renderPassportPage({ id, origin, fetchPassport, loadTempla
   // base injoignable : 200 sans cache, l'app réessaiera elle-même.
   const status = failed ? 200 : passport ? 200 : 404;
   const cache = failed ? "no-store" : passport ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=0, s-maxage=60";
-  return { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache }, body };
+  const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache };
+  // passeport privé : visible par son lien, jamais dans les moteurs de recherche
+  if (passport?.prive) headers["X-Robots-Tag"] = "noindex, nofollow";
+  return { status, headers, body };
 }

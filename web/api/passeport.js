@@ -35,12 +35,26 @@ async function loadTemplate(origins) {
   return null;
 }
 
+/**
+ * Passeport par son lien (public ou privé : passeport_par_lien, migration 026). Si la fonction n'existe pas encore
+ * dans la base, lecture directe de la table (passeports publics seulement).
+ */
 async function fetchPassport(id) {
-  const fields = "id,product_name,company,city,eco_cost,env_grade";
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/passports?select=${fields}&id=eq.${id}`, {
-    headers: { apikey: SUPABASE_KEY, Accept: "application/json" },
+  const headers = { apikey: SUPABASE_KEY, Accept: "application/json" };
+  const rpc = await fetch(`${SUPABASE_URL}/rest/v1/rpc/passeport_par_lien`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_id: id }),
     signal: AbortSignal.timeout(4000),
   });
+  if (rpc.ok) {
+    const p = await rpc.json();
+    if (!p) return null;
+    const { id: pid, product_name, company, client_brand, city, eco_cost, env_grade, prive } = p;
+    return { id: pid, product_name, company: client_brand ?? company, city, eco_cost, env_grade, prive: prive === true };
+  }
+  const fields = "id,product_name,company,city,eco_cost,env_grade";
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/passports?select=${fields}&id=eq.${id}`, { headers, signal: AbortSignal.timeout(4000) });
   if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
   const rows = await res.json();
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;

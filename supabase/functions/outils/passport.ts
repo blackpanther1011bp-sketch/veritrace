@@ -44,6 +44,10 @@ export interface PassportInput {
   /** Contact privé de la marque, pour la vérification (jamais publié) */
   contact_email: string;
   company_number: string | null;
+  /** Marque cliente quand un atelier remplit le passeport pour elle (company est alors l'atelier) */
+  client_brand: string | null;
+  /** Passeport privé : visible seulement par son lien, jamais au scan, jusqu'à sa publication */
+  prive: boolean;
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -162,6 +166,12 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
   if (company_number && !/^[\p{L}\p{N}][\p{L}\p{N} .\-\/]{1,39}$/u.test(company_number)) {
     throw new LabelError("numero_entreprise", "Numéro d'entreprise invalide : chiffres et lettres seulement (ex. SIREN ou ICE).");
   }
+  // Passeport rempli par un atelier pour une marque cliente
+  const byWorkshop = body.filled_by === "atelier";
+  const client_brand = byWorkshop ? text(body.client_brand, 120) : null;
+  if (byWorkshop && (!client_brand || client_brand.length < 2)) {
+    throw new LabelError("marque_cliente", "Indiquez la marque cliente pour laquelle votre atelier fabrique ce vêtement.");
+  }
   const businessRaw = text(body.business, 40);
   const business = businessRaw ? BUSINESS_TYPES.find((b) => b === businessRaw) ?? null : null;
   if (businessRaw && !business) throw new LabelError("type_entreprise", "Type d'entreprise inconnu : choisissez-en un dans la liste.");
@@ -186,6 +196,8 @@ export function validatePassport(body: Record<string, unknown>): PassportInput {
     workshops: validateWorkshops(body.workshops),
     contact_email,
     company_number,
+    client_brand,
+    prive: body.prive === true,
   };
 }
 
@@ -251,3 +263,16 @@ export function passportId(random: Uint8Array): string {
   return [...random.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+
+/** Lien de gestion d'un passeport privé : 32 caractères hexadécimaux, donnés une seule fois à l'atelier. */
+export function managementKey(random: Uint8Array): string {
+  return [...random.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const MANAGEMENT_KEY = /^[0-9a-f]{32}$/;
+
+/** Empreinte SHA-256 (hexadécimal) du lien de gestion : seule cette empreinte est enregistrée. */
+export async function managementKeyHash(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

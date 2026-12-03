@@ -94,6 +94,9 @@ export interface PassportForm {
   /** contact privé de la marque, pour la vérification par VeriTrace (jamais publié) */
   contact_email: string;
   company_number: string;
+  /** qui remplit : la marque, ou un atelier qui fabrique pour une marque cliente */
+  filled_by: "marque" | "atelier";
+  client_brand: string;
 }
 
 /** Atelier saisi dans le formulaire fabricant : privé tant que « public » n'est pas coché. */
@@ -103,10 +106,26 @@ export interface WorkshopEntry {
   public: boolean;
 }
 
-export async function createPassport(form: PassportForm, workshops: WorkshopEntry[] = []): Promise<Passport> {
+/** Passeport créé ; un passeport privé vient avec son lien de gestion (donné une seule fois). */
+export async function createPassport(
+  form: PassportForm,
+  workshops: WorkshopEntry[] = [],
+  prive = false,
+): Promise<{ passport: Passport; key: string | null }> {
   const filled = workshops.filter((w) => w.name.trim().length > 0).map((w) => ({ ...w, name: w.name.trim() }));
-  const r = await callOutils<{ passport: Passport }>({ action: "creer_passeport", ...form, workshops: filled });
-  return r.passport;
+  const r = await callOutils<{ passport: Passport; cle_gestion?: string }>({ action: "creer_passeport", ...form, workshops: filled, prive });
+  return { passport: r.passport, key: r.cle_gestion ?? null };
+}
+
+/** L'atelier rend public son passeport privé avec son lien de gestion. */
+export async function publishPassport(id: string, key: string): Promise<{ alreadyPublic: boolean; verified: boolean }> {
+  const r = await callOutils<{ deja_public?: boolean; verified?: boolean }>({ action: "publier_passeport", id, cle: key });
+  return { alreadyPublic: r.deja_public === true, verified: r.verified === true };
+}
+
+/** Adresse de la page de gestion d'un passeport privé (à garder par l'atelier, jamais dans le QR code). */
+export function passportManageLink(id: string, key: string, origin = window.location.origin): string {
+  return `${origin}/#/passeport/${id}/gestion/${key}`;
 }
 
 /** Ateliers publics d'un passeport (la règle d'accès de la base ne renvoie jamais les ateliers privés). */
@@ -143,13 +162,16 @@ export async function sendSocialProofs(form: SocialProofsForm): Promise<void> {
   await callOutils<{ id: number }>({ action: "envoyer_preuves_sociales", ...form });
 }
 
+/**
+ * Passeport par son lien : public ou privé (l'identifiant de 12 caractères fait office de clé), avec ses ateliers
+ * publics. Si la fonction n'existe pas encore dans la base, lecture directe (passeports publics seulement).
+ */
 export async function fetchPassport(id: string): Promise<Passport | null> {
-  const [{ data, error }, workshops] = await Promise.all([
-    supabase.from("passports").select("*").eq("id", id).maybeSingle(),
-    fetchPublicWorkshops(id),
-  ]);
-  if (error) throw error;
-  return data ? { ...(data as Passport), workshops } : null;
+  const { data, error } = await supabase.rpc("passeport_par_lien", { p_id: id });
+  if (!error) return (data as Passport | null) ?? null;
+  const [direct, workshops] = await Promise.all([supabase.from("passports").select("*").eq("id", id).maybeSingle(), fetchPublicWorkshops(id)]);
+  if (direct.error) throw direct.error;
+  return direct.data ? { ...(direct.data as Passport), workshops } : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -217,6 +239,8 @@ export function passportJson(p: Passport, link: string) {
       mass_kg: p.mass_kg,
     },
     manufacturer: { name: p.company, city: p.city },
+    // marque qui met le vêtement sur le marché, quand un atelier a rempli le passeport pour elle
+    ...(p.client_brand ? { brand: { name: p.client_brand } } : {}),
     supply_chain: {
       spinning: p.country_spinning,
       weaving_knitting: p.country_fabric,
