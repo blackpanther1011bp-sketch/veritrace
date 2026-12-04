@@ -1,0 +1,496 @@
+{
+ "batch": "202612040602",
+ "generated_at": "2026-12-04T06:02:06+00:00",
+ "source": "https://www.data.gouv.fr/datasets/affichage-environnemental-des-vetements",
+ "rows_in_source": 1068805,
+ "rows": 1062917,
+ "skipped": 5887,
+ "stages": [
+  "Cycle de vie - Accessoires",
+  "Cycle de vie - Matières premières",
+  "Cycle de vie - Filature",
+  "Cycle de vie - Tissage & Tricotage",
+  "Cycle de vie - Ennoblissement",
+  "Cycle de vie - Confection",
+  "Cycle de vie - Transport",
+  "Cycle de vie - Utilisation",
+  "Cycle de vie - Fin de vie"
+ ],
+ "brands": [
+  ".OBJECT",
+  "1083",
+  "ADIDAS FRANCE",
+  "AIRNESS",
+  "AMI PARIS",
+  "AN'GE PARIS",
+  "ARENA S.P.A",
+  "ARMEDANGELS",
+  "AS Colour B.V",
+  "ATELIER DE PRODUCTION ET DE CREATION",
+  "AZALA",
+  "American Vintage",
+  "Another Tomorrow",
+  "Atelier Tuffery",
+  "Au Printemps Paris",
+  "Avery Tailors",
+  "BA&SH",
+  "BAIE DES CAPS",
+  "BALENCIAGA",
+  "BELHARRA",
+  "BERLUTI SA",
+  "BEXLEY",
+  "BILLABONG",
+  "BIRKENSTOCK FRANCE",
+  "BLACK DIAMOND EQUIPMENT EUROPE GMBH",
+  "BONNETERIE CEVENOLE",
+  "BONOBO",
+  "BOTTEGA VENETA FRANCE",
+  "BREAL",
+  "BROUSSAUD TEXTILES",
+  "BUNSHA",
+  "BZB",
+  "Babybugz",
+  "Basic Treasure",
+  "Bobo Choses",
+  "CACHE-CACHE",
+  "CALIDA FRANCE",
+  "CAROLL",
+  "CELINE",
+  "CELIO FRANCE",
+  "CHRISTIAN DIOR COUTURE",
+  "CINQ-HUITIEMES",
+  "CLAUDIE PIERLOT",
+  "CMC",
+  "COCACOLA",
+  "COURREGES",
+  "CYRILLUS",
+  "Coyote Denim",
+  "DC SHOES",
+  "DDP",
+  "DES PETITS HAUTS",
+  "DIM",
+  "DPAM",
+  "DUTEXDOR",
+  "Desigual",
+  "E 2M",
+  "ELEMENT",
+  "ELLE EST OU LA MER",
+  "EPHIGEA",
+  "ERGOS",
+  "ETABLISSEMENTS MARCEL",
+  "FAGUO",
+  "FENDI FRANCE",
+  "FURSAC",
+  "Faherty Apparel, LLC",
+  "Fruit of the Loom International Ltd.",
+  "Fusion ApS",
+  "G-HEAT GROUP",
+  "GEMO",
+  "GEORGIA ROSE",
+  "GILDAN ACTIVEWEAR",
+  "GIVENCHY",
+  "Gayaskin",
+  "Gerard Darel",
+  "H. LEMAHIEU",
+  "HELLY HANSEN - WORK WEAR",
+  "HELLY HANSEN AS",
+  "HILMA",
+  "HULTAFORS GROUP FRANCE",
+  "HVEG Brands Group",
+  "INEXTENSO",
+  "INTERSPORT FRANCE",
+  "INTS FRANCE",
+  "IRO",
+  "Icepeak",
+  "JEAN PATOU",
+  "JENNYFER",
+  "JW Anderson Limited",
+  "Jules",
+  "KARL LAGERFELD",
+  "KENZO",
+  "KIABI",
+  "L'IMPERTINENTE",
+  "LA COUCHE DURABLE",
+  "LA HALLE",
+  "LA PETITE ETOILE",
+  "LA REDOUTE",
+  "LAFRANCAISE",
+  "LAGOPED",
+  "LE BEAU JEAN",
+  "LE BON MARCHE  MAISON ARISTIDE BOUCICAUT",
+  "LE BOURGET",
+  "LE SLIP FRANCAIS",
+  "LE T-SHIRT PROPRE",
+  "LOEWE FRANCE",
+  "Levi",
+  "Loom",
+  "Luhta",
+  "MADE BY",
+  "MAGELAN",
+  "MAISON BALZAC",
+  "MAJE",
+  "MARIE FELD",
+  "MILLET MOUNTAIN GROUP SAS",
+  "MISE AU GREEN",
+  "MONOPRIX HOLDING",
+  "MORGAN",
+  "MR MARVIS Global Holding B.V.",
+  "MSFR",
+  "MUSTO",
+  "Maline Bodywear",
+  "Marvin&Co",
+  "NOBODY'S CHILD LIMITED",
+  "NOPUBLIK",
+  "Napapijri",
+  "Nénés",
+  "ODLO FRANCE",
+  "ON AG",
+  "ORAIJE",
+  "Original Buff, SA",
+  "PASSENGER",
+  "PAUL SMITH EUROPE",
+  "PETIT-BATEAU",
+  "PHALAENOPSIS",
+  "PICTURE ORGANIC CLOTHING",
+  "PIMKIE",
+  "PLAYTEX",
+  "PROMOD",
+  "Pablo",
+  "PangoLin",
+  "Pavenrod",
+  "Pink",
+  "Primark",
+  "Prix Mini",
+  "QUIKSILVER",
+  "RICALEWIS",
+  "RIOULT & HUREAUX",
+  "ROUGEGORGE LINGERIE",
+  "ROUVRE",
+  "ROXY",
+  "RVCA",
+  "Rifo Srl",
+  "Rukka",
+  "S&S Wholesale APS",
+  "SANDRO ANDY",
+  "SAPIOLOGIE",
+  "SARENZA WEAR",
+  "SIX ET SEPT",
+  "SKFK",
+  "SKIS ROSSIGNOL - CLUB ROSSIGNOL",
+  "SMOON",
+  "SOC D'IMPORTATION LECLERC",
+  "SOL MILLENNIUM FRANCE",
+  "SPORTMINEDOR",
+  "STELLA & SUZIE",
+  "SUNCOO",
+  "SUPERDRY FRANCE",
+  "Saison 1865",
+  "Sessùn",
+  "Soeur",
+  "Sézane",
+  "TAPE A L'OEIL",
+  "TBS",
+  "TECNIFIBRE",
+  "TEDDYSMITH",
+  "TERRE DE MARINS",
+  "TEX",
+  "TRB INTERNATIONAL SA",
+  "TWINDAY",
+  "TWINSET FRANCE",
+  "Ternua",
+  "The North Face",
+  "U Collection",
+  "U Essentiel",
+  "U Oxygn",
+  "U Tout Petits",
+  "UNIQLO EUROPE LTD",
+  "V2D CREATION",
+  "VEJA FAIR TRADE S.A.R.L.",
+  "VIVIENNE WESTWOOD FRANCE",
+  "Vanessa Bruno",
+  "Victoria's Secret",
+  "Volcom",
+  "W.O.P World of Pop",
+  "WELL",
+  "WISE",
+  "WONDAY",
+  "WOP",
+  "Y-A-S",
+  "YVES SAINT LAURENT",
+  "ZARA FRANCE",
+  "ZV FRANCE",
+  "[ND]",
+  "iXS ag",
+  "jacadi",
+  "l'Atelier Visconti",
+  "new balance",
+  "okaidi"
+ ],
+ "categories": [
+  {
+   "label": "Boxer / Slip (tricoté)",
+   "eco_product": "slip"
+  },
+  {
+   "label": "Caleçon (tissé)",
+   "eco_product": "calecon"
+  },
+  {
+   "label": "Chaussettes",
+   "eco_product": "chaussettes"
+  },
+  {
+   "label": "Chemise",
+   "eco_product": "chemise"
+  },
+  {
+   "label": "Jean",
+   "eco_product": "jean"
+  },
+  {
+   "label": "Jupe / Robe",
+   "eco_product": "jupe"
+  },
+  {
+   "label": "Lot de produits",
+   "eco_product": null
+  },
+  {
+   "label": "Maillot de bain",
+   "eco_product": "maillot-de-bain"
+  },
+  {
+   "label": "Manteau / Veste",
+   "eco_product": "manteau"
+  },
+  {
+   "label": "Pantalon / Short",
+   "eco_product": "pantalon"
+  },
+  {
+   "label": "Pull",
+   "eco_product": "pull"
+  },
+  {
+   "label": "T-shirt / Polo",
+   "eco_product": "tshirt"
+  }
+ ],
+ "chunks": [
+  {
+   "file": "bloc-000.json",
+   "rows": 25000,
+   "sha256": "4518ab182ea3e891342bc6365cb6a3b5f1601d11d1ecf29ea2cfc949e7fb7d26"
+  },
+  {
+   "file": "bloc-001.json",
+   "rows": 25000,
+   "sha256": "fe46215066eb67e7353b36f34358253a6c0412b928ff82ffacfcbaf369353171"
+  },
+  {
+   "file": "bloc-002.json",
+   "rows": 25000,
+   "sha256": "38d5a0b82a8287ca23ab0d9d191457dd6facff4756aec02f476a9ea87a23587c"
+  },
+  {
+   "file": "bloc-003.json",
+   "rows": 25000,
+   "sha256": "821522401acd4f1a9710adea519a43a6975c325ec1310c3befdaea39b0692f43"
+  },
+  {
+   "file": "bloc-004.json",
+   "rows": 25000,
+   "sha256": "51c683f9bb47ac77cbbcc601770bb0870224ed490f36d6d6770b3ce8fc1f02f5"
+  },
+  {
+   "file": "bloc-005.json",
+   "rows": 25000,
+   "sha256": "c6fde7a3f2189699de8e8e722db45902ecef0fde1a3a1ad2e2365cbd64fc73db"
+  },
+  {
+   "file": "bloc-006.json",
+   "rows": 25000,
+   "sha256": "4535dc33a73358d0d79e3e70ce528b4a10dc3d5979e7a499e03668762266e09d"
+  },
+  {
+   "file": "bloc-007.json",
+   "rows": 25000,
+   "sha256": "c605e9c7a6b208b3728f496af88e05e91e282ddc5a3e76d7646d13edd26e12cf"
+  },
+  {
+   "file": "bloc-008.json",
+   "rows": 25000,
+   "sha256": "c24032505b103ddd8262ccb808e3427a0be8c3cf5a95dedab61db1b7eaad4656"
+  },
+  {
+   "file": "bloc-009.json",
+   "rows": 25000,
+   "sha256": "a40e0e8dd40763b2f27e5084a5b65d3c377f46a6fccb591dfe893d173496c071"
+  },
+  {
+   "file": "bloc-010.json",
+   "rows": 25000,
+   "sha256": "6fbc6e8218fdaf72f12648db8128a1dc8523a08aee6f2b1f9aa57154db30e9e1"
+  },
+  {
+   "file": "bloc-011.json",
+   "rows": 25000,
+   "sha256": "32d9749c172fe5a150e7b3b914fdbd20272ec4262f90bff5b835acdf8b7ce4ce"
+  },
+  {
+   "file": "bloc-012.json",
+   "rows": 25000,
+   "sha256": "1f632b0cbc5aee7bd9e98c3e14164533e2206cd623965dd9222282606090504d"
+  },
+  {
+   "file": "bloc-013.json",
+   "rows": 25000,
+   "sha256": "4c09aed49a933dae5219a2a9e5f8472ac2261dc02facb6b3cde0d48f9d0d895e"
+  },
+  {
+   "file": "bloc-014.json",
+   "rows": 25000,
+   "sha256": "ec7c678d4928cf6e497e52d6dfa86f21e195cede4b35774311387e0e2463ffe0"
+  },
+  {
+   "file": "bloc-015.json",
+   "rows": 25000,
+   "sha256": "7b991c63ddbaafd1cc099a0e032c55160658a0cb3d45e3e033d1f2b9edb298e3"
+  },
+  {
+   "file": "bloc-016.json",
+   "rows": 25000,
+   "sha256": "e3fc586926ec6a94f629140ccab97eebbcef4812272cafc8b9e3286d537b8f9b"
+  },
+  {
+   "file": "bloc-017.json",
+   "rows": 25000,
+   "sha256": "c06692991c31cc2ab44bbe78985c7737c51f7fe8769d9a0192ffa45590f369f8"
+  },
+  {
+   "file": "bloc-018.json",
+   "rows": 25000,
+   "sha256": "222554e3ac9c86f0ce21115135bbbb44b2d336e327b521ae11aecf8a504909a8"
+  },
+  {
+   "file": "bloc-019.json",
+   "rows": 25000,
+   "sha256": "70658745fb07591336ccd23865b96c9f025ac590a86257008424b6de3d9402fd"
+  },
+  {
+   "file": "bloc-020.json",
+   "rows": 25000,
+   "sha256": "afdbfa92828b9160b2556e99f80d7a17a3a456b8439c974b0ffa3261700b5d55"
+  },
+  {
+   "file": "bloc-021.json",
+   "rows": 25000,
+   "sha256": "3f92ee159364f83c0d1c64eabaa3e7c66ca3e68e6e9c086116c89ba5aa8a2583"
+  },
+  {
+   "file": "bloc-022.json",
+   "rows": 25000,
+   "sha256": "a5af75e2a314c198aef40d37f395fcc066a63cc46fa4fb71d05f56aa12ddcc90"
+  },
+  {
+   "file": "bloc-023.json",
+   "rows": 25000,
+   "sha256": "c6d972aac8457d31308d6ed823eb2d0da45ac6f79da7455b6e3658e1b4629e34"
+  },
+  {
+   "file": "bloc-024.json",
+   "rows": 25000,
+   "sha256": "7ab8bec7a93cc848873f90938f98fb972fa68b16d505ac5953e2b74e314cfef5"
+  },
+  {
+   "file": "bloc-025.json",
+   "rows": 25000,
+   "sha256": "2e1c9a0318717efdd1b7149cc6c18e911a6e2f9fa4cdd773253484deee37e11e"
+  },
+  {
+   "file": "bloc-026.json",
+   "rows": 25000,
+   "sha256": "eaa2fbab02a6f4622ebf9895d1cebc8ec3d47dea02e432226de33549bc59d05c"
+  },
+  {
+   "file": "bloc-027.json",
+   "rows": 25000,
+   "sha256": "6981f3d7300d8f7baf4ea4f6827c7ef1dd4ebb36b6d564e845cedeaf61f4daee"
+  },
+  {
+   "file": "bloc-028.json",
+   "rows": 25000,
+   "sha256": "27e02db6ea05f5188f880e02b35bc76dd5e4d2a2a6709c78f6549b83ee2cc415"
+  },
+  {
+   "file": "bloc-029.json",
+   "rows": 25000,
+   "sha256": "ea5b1ed4565d02d79e73066f8491c300ae421ef299d591872f34cf3b492c8ea2"
+  },
+  {
+   "file": "bloc-030.json",
+   "rows": 25000,
+   "sha256": "c8e383342f85fb0031d68b776ac466ef2c098d847ac5a3ebe7ff726d9ac1ac63"
+  },
+  {
+   "file": "bloc-031.json",
+   "rows": 25000,
+   "sha256": "b8443a99bee329379890b71f3debedb3c4765b84e80d47ba4e1b2c3fe5c8d741"
+  },
+  {
+   "file": "bloc-032.json",
+   "rows": 25000,
+   "sha256": "6b246c1bca70ed7b3d128c714891f9b3e7844efa04a5a0680e56b7994e1cb53b"
+  },
+  {
+   "file": "bloc-033.json",
+   "rows": 25000,
+   "sha256": "6fb96c2f986a2cbd255a909504b44ff6763b12efb0781f28befc9a75763b811c"
+  },
+  {
+   "file": "bloc-034.json",
+   "rows": 25000,
+   "sha256": "3c6971473f8fe02105ece13bcab4ad1f66dbcd36bd7faeb973a0a69cb50f2543"
+  },
+  {
+   "file": "bloc-035.json",
+   "rows": 25000,
+   "sha256": "3d5d39961724129015723ef464ef5a515f25261c58ea422f92fe5b46a4b29a60"
+  },
+  {
+   "file": "bloc-036.json",
+   "rows": 25000,
+   "sha256": "9efb88b407c5836dbf1d4eab1eb93f28e416d79acb9d3b159eb5a6de774c84d6"
+  },
+  {
+   "file": "bloc-037.json",
+   "rows": 25000,
+   "sha256": "e82e49782b8778404ac215d86b4abe2aa89ade6c1507594d448aa305f984642d"
+  },
+  {
+   "file": "bloc-038.json",
+   "rows": 25000,
+   "sha256": "5308835cebd3693e8d526adf3d43a736113e59c50c0f8d4378ecd4271db247a3"
+  },
+  {
+   "file": "bloc-039.json",
+   "rows": 25000,
+   "sha256": "99108f3b76a1c3d1354669ed169603768d71e551adcaf5a4272c96c403e99355"
+  },
+  {
+   "file": "bloc-040.json",
+   "rows": 25000,
+   "sha256": "692f4ec7ed2ce0e65be8f0d82e7e0accce10d4265c8e444fc017760b911e7d67"
+  },
+  {
+   "file": "bloc-041.json",
+   "rows": 25000,
+   "sha256": "dbbc6caf20aae38870bc0a6615653ba76662d45c639b210df49c4db607397f1a"
+  },
+  {
+   "file": "bloc-042.json",
+   "rows": 12917,
+   "sha256": "d631c86c99418ec7459093b57bcdbe66285944652235c35887cc3879edd8897e"
+  }
+ ]
+}

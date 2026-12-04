@@ -1,0 +1,265 @@
+# Registre affichage environnemental
+
+Lot 202612040602 ; lignes source : 1068805 ; codes-barres retenus : 1062917 ; écartés : 5887 ; blocs : 43
+
+## Colonnes
+
+- `Marque`
+- `Catégorie`
+- `GTIN`
+- `Référence interne`
+- `Score`
+- `Score standardisé`
+- `Durabilité`
+- `Impact - Acidification`
+- `Impact - Changement climatique`
+- `Impact - Écotoxicité de l'eau douce, corrigée`
+- `Impact - Utilisation de ressources fossiles`
+- `Impact - Eutrophisation eaux douces`
+- `Impact - Radiations ionisantes`
+- `Impact - Utilisation des sols`
+- `Impact - Utilisation de ressources minérales et métalliques`
+- `Impact - Appauvrissement de la couche d'ozone`
+- `Impact - Formation d'ozone photochimique`
+- `Impact - Particules`
+- `Impact - Eutrophisation marine`
+- `Impact - Eutrophisation terrestre`
+- `Impact - Utilisation de ressources en eau`
+- `Impact - Complément microfibres`
+- `Impact - Complément export hors-Europe`
+- `Cycle de vie - Accessoires`
+- `Cycle de vie - Matières premières`
+- `Cycle de vie - Filature`
+- `Cycle de vie - Tissage & Tricotage`
+- `Cycle de vie - Ennoblissement`
+- `Cycle de vie - Confection`
+- `Cycle de vie - Transport`
+- `Cycle de vie - Utilisation`
+- `Cycle de vie - Fin de vie`
+- `Date de création`
+
+## Catégories
+
+- T-shirt / Polo → tshirt : 234090
+- Pantalon / Short → pantalon : 188741
+- Pull → pull : 170528
+- Jean → jean : 125269
+- Chemise → chemise : 93270
+- Manteau / Veste → manteau : 92724
+- Jupe / Robe → jupe : 71400
+- Boxer / Slip (tricoté) → slip : 30038
+- Maillot de bain → maillot-de-bain : 25974
+- Chaussettes → chaussettes : 16528
+- Lot de produits → None : 11303
+- Caleçon (tissé) → calecon : 3052
+
+## Marques
+
+- Levi : 115791
+- ARMEDANGELS : 56696
+- KIABI : 55781
+- PAUL SMITH EUROPE : 44564
+- TAPE A L'OEIL : 40384
+- LA HALLE : 34655
+- HELLY HANSEN AS : 32191
+- GEMO : 29125
+- okaidi : 24950
+- CMC : 22991
+- BONOBO : 21994
+- Jules : 18956
+- LA REDOUTE : 18838
+- HULTAFORS GROUP FRANCE : 18324
+- CYRILLUS : 17522
+- CACHE-CACHE : 17088
+- HELLY HANSEN - WORK WEAR : 16375
+- QUIKSILVER : 14620
+- American Vintage : 12997
+- BILLABONG : 12797
+- ARENA S.P.A : 12717
+- MILLET MOUNTAIN GROUP SAS : 12510
+- PICTURE ORGANIC CLOTHING : 12390
+- KARL LAGERFELD : 12176
+- EPHIGEA : 11830
+- MR MARVIS Global Holding B.V. : 10756
+- NOBODY'S CHILD LIMITED : 10568
+- ROXY : 10462
+- S&S Wholesale APS : 10355
+- TEX : 10194
+- SUPERDRY FRANCE : 10151
+- BZB : 9691
+- jacadi : 9512
+- MORGAN : 9366
+- BREAL : 9350
+- SANDRO ANDY : 9088
+- CINQ-HUITIEMES : 8685
+- TWINSET FRANCE : 8422
+- PIMKIE : 7981
+- ZV FRANCE : 7898
+- ATELIER DE PRODUCTION ET DE CREATION : 7347
+- PROMOD : 6909
+- MSFR : 6906
+- SIX ET SEPT : 6635
+- DES PETITS HAUTS : 6495
+- SKIS ROSSIGNOL - CLUB ROSSIGNOL : 6364
+- AMI PARIS : 6285
+- CAROLL : 5824
+- DIM : 4981
+- Bobo Choses : 4901
+- CALIDA FRANCE : 4883
+- BEXLEY : 4864
+- INTERSPORT FRANCE : 4685
+- ELEMENT : 4575
+- ON AG : 4432
+- Faherty Apparel, LLC : 4337
+- PASSENGER : 4239
+- Soeur : 4100
+- GILDAN ACTIVEWEAR : 4080
+- AS Colour B.V : 3891
+- MUSTO : 3887
+- ODLO FRANCE : 3804
+- U Collection : 3758
+- CELIO FRANCE : 3575
+- Gerard Darel : 3557
+- CLAUDIE PIERLOT : 3540
+- Desigual : 3416
+- RVCA : 3412
+- BA&SH : 3410
+- TRB INTERNATIONAL SA : 3401
+- 1083 : 3153
+- Sessùn : 3137
+- TBS : 3111
+- DC SHOES : 3093
+- Fusion ApS : 2768
+- L'IMPERTINENTE : 2719
+- U Essentiel : 2674
+- MAJE : 2673
+- SOC D'IMPORTATION LECLERC : 2594
+- BONNETERIE CEVENOLE : 2510
+- Another Tomorrow : 2441
+- CELINE : 2436
+- FENDI FRANCE : 2319
+- WELL : 2300
+- SKFK : 2237
+- Rifo Srl : 2204
+- VIVIENNE WESTWOOD FRANCE : 2154
+- Loom : 2117
+- COURREGES : 2039
+- MADE BY : 1902
+- FURSAC : 1815
+- HVEG Brands Group : 1795
+- Pablo : 1626
+- MAISON BALZAC : 1625
+- LE BON MARCHE  MAISON ARISTIDE BOUCICAUT : 1589
+- LAGOPED : 1557
+- H. LEMAHIEU : 1454
+- JENNYFER : 1333
+- CHRISTIAN DIOR COUTURE : 1317
+- FAGUO : 1268
+- LE BOURGET : 1235
+- ROUGEGORGE LINGERIE : 1097
+- The North Face : 1073
+- Atelier Tuffery : 1061
+- IRO : 984
+- ROUVRE : 890
+- BOTTEGA VENETA FRANCE : 828
+- Prix Mini : 794
+- KENZO : 788
+- Volcom : 770
+- MONOPRIX HOLDING : 755
+- TECNIFIBRE : 727
+- STELLA & SUZIE : 669
+- PLAYTEX : 608
+- GIVENCHY : 603
+- LE SLIP FRANCAIS : 505
+- LAFRANCAISE : 488
+- MISE AU GREEN : 462
+- Maline Bodywear : 461
+- SMOON : 426
+- GEORGIA ROSE : 412
+- BAIE DES CAPS : 386
+- Saison 1865 : 375
+- iXS ag : 368
+- LE BEAU JEAN : 337
+- Marvin&Co : 323
+- TERRE DE MARINS : 319
+- ERGOS : 281
+- Au Printemps Paris : 276
+- V2D CREATION : 270
+- PETIT-BATEAU : 265
+- Basic Treasure : 256
+- Original Buff, SA : 244
+- JW Anderson Limited : 238
+- Napapijri : 235
+- ETABLISSEMENTS MARCEL : 234
+- BUNSHA : 228
+- SOL MILLENNIUM FRANCE : 224
+- E 2M : 204
+- JEAN PATOU : 193
+- Fruit of the Loom International Ltd. : 181
+- Primark : 175
+- LOEWE FRANCE : 163
+- WISE : 149
+- INEXTENSO : 145
+- U Tout Petits : 143
+- BLACK DIAMOND EQUIPMENT EUROPE GMBH : 134
+- Icepeak : 133
+- TWINDAY : 122
+- W.O.P World of Pop : 119
+- SPORTMINEDOR : 104
+- DUTEXDOR : 102
+- Babybugz : 97
+- Ternua : 96
+- Gayaskin : 93
+- NOPUBLIK : 80
+- RIOULT & HUREAUX : 76
+- Pink : 73
+- BIRKENSTOCK FRANCE : 73
+- PangoLin : 49
+- VEJA FAIR TRADE S.A.R.L. : 48
+- AIRNESS : 42
+- U Oxygn : 41
+- COCACOLA : 40
+- G-HEAT GROUP : 38
+- WONDAY : 33
+- ELLE EST OU LA MER : 31
+- YVES SAINT LAURENT : 31
+- BALENCIAGA : 31
+- DDP : 30
+- RICALEWIS : 19
+- WOP : 14
+- INTS FRANCE : 13
+- Victoria's Secret : 12
+- Pavenrod : 12
+- Coyote Denim : 10
+- HILMA : 8
+- l'Atelier Visconti : 7
+- SARENZA WEAR : 7
+- Rukka : 6
+- TEDDYSMITH : 6
+- MAGELAN : 4
+- Luhta : 3
+- PHALAENOPSIS : 3
+- BELHARRA : 3
+- BROUSSAUD TEXTILES : 3
+- AZALA : 3
+- LA COUCHE DURABLE : 3
+- BERLUTI SA : 2
+- new balance : 2
+- ORAIJE : 2
+- SAPIOLOGIE : 1
+- UNIQLO EUROPE LTD : 1
+- AN'GE PARIS : 1
+- DPAM : 1
+- Vanessa Bruno : 1
+- SUNCOO : 1
+- Sézane : 1
+- LA PETITE ETOILE : 1
+- LE T-SHIRT PROPRE : 1
+- Nénés : 1
+- ADIDAS FRANCE : 1
+- [ND] : 1
+- ZARA FRANCE : 1
+- Avery Tailors : 1
+- .OBJECT : 1
+- Y-A-S : 1
+- MARIE FELD : 1
