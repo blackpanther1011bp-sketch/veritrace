@@ -10,7 +10,8 @@
 //  - envoyer_avis : réponses d'une marque testeuse au questionnaire du pilote (privées, lues par l'équipe).
 //  - envoyer_avis_atelier : réponses d'un atelier testeur au questionnaire du pilote (privées, lues par l'équipe).
 //  - publier_passeport : un atelier rend public son passeport privé avec son lien de gestion.
-//  - equipe : page Équipe du site (passeports et preuves à vérifier), protégée par le code EQUIPE_CODE.
+//  - equipe : page Équipe du site (passeports et preuves à vérifier, tableau des études anonymes), protégée par le
+//    code EQUIPE_CODE.
 //
 // Secrets : ECOBALYSE_TOKEN (déjà utilisé par ecobalyse-score) ; ANTHROPIC_API_KEY facultatif (sans elle, seule la
 // lecture de texte faite sur l'appareil est utilisée : gratuite, c'est le fonctionnement par défaut).
@@ -33,7 +34,7 @@ import {
   readLabelText,
 } from "./label.ts";
 import { isValidGtin, MANAGEMENT_KEY, managementKey, managementKeyHash, passportId, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
-import { alertText, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
+import { alertText, etudesParams, MIN_CODE_LENGTH, motif, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { validateAvis } from "./avis.ts";
 import { validateAvisAtelier } from "./avis_atelier.ts";
 import { clientIp, ipQuotaKey, ipSource } from "./reseau.ts";
@@ -610,6 +611,12 @@ async function team(body: Record<string, unknown>, req: Request): Promise<Respon
     switch (body.op) {
       case "liste":
         return await teamList();
+      case "etudes": {
+        // tableau des études anonymes (migration 029) : agrégats seulement, aucun identifiant de visite
+        const p = etudesParams(body);
+        const [r] = await sql`select public.etudes_tableau(${p.jours}::int, ${p.demo}::boolean) as t`;
+        return reply(200, { ok: true, etudes: r.t });
+      }
       case "verifier": {
         const [r] = await sql`select public.verifier_passeport(${id}::text, ${motif(body.motif)}::text, ${body.forcer === true}::boolean) as m`;
         return reply(200, { ok: true, message: r.m });

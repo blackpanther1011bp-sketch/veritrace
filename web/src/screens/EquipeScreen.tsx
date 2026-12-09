@@ -1,7 +1,8 @@
 // Page Équipe (#/equipe) : passeports et preuves sociales à vérifier, avis des marques testeuses. Réservée à l'équipe VeriTrace, en français
 // seulement ; chargée à part pour ne pas alourdir le site. Les décisions passent par la fonction « outils ».
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { TeamLogin, TeamTabs } from "../components/Equipe";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
 import { ServiceError } from "../lib/outils";
@@ -478,37 +479,6 @@ function payerResume(avis: TeamAvis[]): string {
   return `Prêtes à payer : ${n("oui")} oui, ${n("peut_etre")} peut-être, ${n("non")} non`;
 }
 
-function Login({ onCode, error }: { onCode: (code: string, remember: boolean) => void; error: string | null }) {
-  const [code, setCode] = useState("");
-  const [remember, setRemember] = useState(true);
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (code.trim()) onCode(code.trim(), remember);
-  }
-  return (
-    <form className="card form team-login" onSubmit={submit}>
-      <p className="strong">Espace réservé à l'équipe VeriTrace</p>
-      <div className="stack-6">
-        <label htmlFor="team-code" className="field-label">
-          Code de l'équipe
-        </label>
-        <input id="team-code" className="input" type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />
-      </div>
-      <label className="check-row">
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Rester connecté sur cet appareil
-      </label>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" className="btn btn-primary">
-        Entrer
-      </button>
-    </form>
-  );
-}
-
 export default function EquipeScreen() {
   const [code, setCode] = useState<string | null>(savedCode);
   const [data, setData] = useState<TeamList | null>(null);
@@ -569,11 +539,12 @@ export default function EquipeScreen() {
           loading ? (
             <p className="muted">Chargement…</p>
           ) : (
-            <Login onCode={(c, remember) => void load(c, remember)} error={error} />
+            <TeamLogin onCode={(c, remember) => void load(c, remember)} error={error} />
           )
         ) : (
           <>
             <div className="team-top">
+              <TeamTabs current="verifier" />
               <div className="team-summary">
                 <p className="team-count">
                   {count(data.passeports.length, "passeport", "passeports")} et {count(data.preuves.length, "dépôt de preuves", "dépôts de preuves")} à vérifier

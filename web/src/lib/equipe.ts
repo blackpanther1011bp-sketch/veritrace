@@ -3,6 +3,7 @@
 
 import type { TeamAvis } from "./avis";
 import type { TeamAvisAtelier } from "./avisAtelier";
+import type { Etudes, Periode } from "./etudesCalc";
 import { callOutils } from "./outils";
 
 const STORAGE_KEY = "vt_equipe_code";
@@ -125,6 +126,12 @@ type Op =
 
 export function teamList(code: string): Promise<TeamList & { ok: true }> {
   return callOutils({ action: "equipe", code, op: "liste" });
+}
+
+/** Tableau des études anonymes (agrégats seulement) pour une période ; démo exclue sauf demande. */
+export async function teamEtudes(code: string, jours: Periode, demo: boolean): Promise<Etudes> {
+  const r = await callOutils<{ etudes: Etudes }>({ action: "equipe", code, op: "etudes", jours, demo });
+  return r.etudes;
 }
 
 /** Décision ou e-mail de demande : renvoie le message de la base (« Passeport … vérifié : … »). */

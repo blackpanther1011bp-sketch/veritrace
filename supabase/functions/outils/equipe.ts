@@ -111,6 +111,15 @@ export function motif(v: unknown): string | null {
   return text(v, 500);
 }
 
+/** Périodes proposées par le tableau des études (jours) ; 0 = tout l'historique disponible. */
+export const PERIODES_ETUDES = [0, 7, 30, 90] as const;
+
+/** Paramètres du tableau des études : période connue (sinon tout l'historique), démo exclue sauf demande explicite. */
+export function etudesParams(body: Record<string, unknown>): { jours: number; demo: boolean } {
+  const jours = (PERIODES_ETUDES as readonly number[]).includes(body.jours as number) ? (body.jours as number) : 0;
+  return { jours, demo: body.demo === true };
+}
+
 /** Alerte envoyée à l'équipe à chaque passeport, dépôt de preuves ou avis (sans données privées de la marque). */
 export function alertText(kind: "passeport" | "social" | "avis", name: string, origin: string): { subject: string; text: string } {
   const what = kind === "passeport" ? "Nouveau passeport à vérifier" : kind === "social" ? "Nouvelles preuves sociales à vérifier" : "Nouvel avis d'une marque testeuse";

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parseComposition } from "./core.ts";
 import { countryFromName, fixOcr, fromAiReading, LabelError, readLabelText } from "./label.ts";
 import { isValidGtin, MANAGEMENT_KEY, managementKey, managementKeyHash, passportQuery, stagesFromLifeCycle, validatePassport } from "./passport.ts";
-import { alertText, httpsUrl, MIN_CODE_LENGTH, sameCode, socialChoice, validateSocial } from "./equipe.ts";
+import { alertText, etudesParams, httpsUrl, MIN_CODE_LENGTH, sameCode, socialChoice, validateSocial } from "./equipe.ts";
 import { validateAvis } from "./avis.ts";
 import { validateAvisAtelier } from "./avis_atelier.ts";
 
@@ -423,4 +423,17 @@ test("questionnaire des ateliers : réponses contrôlées", () => {
   assert.throws(() => validateAvisAtelier({ ...base, modeles_an: undefined }), /question 7/);
   assert.throws(() => validateAvisAtelier({ ...base, payer: "peut-être" }), /non reconnue/);
   assert.throws(() => validateAvisAtelier({ ...base, pays_clients: ["maroc"] }), /non reconnue/);
+});
+
+test("tableau des études : période connue, démo exclue par défaut", () => {
+  assert.deepEqual(etudesParams({}), { jours: 0, demo: false });
+  assert.deepEqual(etudesParams({ jours: 30, demo: true }), { jours: 30, demo: true });
+  assert.deepEqual(etudesParams({ jours: 7 }), { jours: 7, demo: false });
+  // période inconnue ou mal formée : tout l'historique
+  assert.deepEqual(etudesParams({ jours: 9999 }), { jours: 0, demo: false });
+  assert.deepEqual(etudesParams({ jours: "30" }), { jours: 0, demo: false });
+  assert.deepEqual(etudesParams({ jours: -7 }), { jours: 0, demo: false });
+  // seule la valeur true inclut la démo
+  assert.deepEqual(etudesParams({ jours: 90, demo: "true" }), { jours: 90, demo: false });
+  assert.deepEqual(etudesParams({ demo: 1 }), { jours: 0, demo: false });
 });

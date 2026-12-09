@@ -70,6 +70,10 @@ activée).
 - Clés serveur et secrets jamais embarqués dans les apps ; seule la clé publique est embarquée.
 - Connexions chiffrées (HTTPS) ; en-têtes de sécurité sur le site (CSP, interdiction d'intégration dans une autre page).
 - Suppression automatique des événements (13 mois), des messages (12 mois) et des compteurs de quotas (30 jours).
+  Au-delà de 13 mois, seuls des comptages quotidiens anonymes sont gardés (nombre d'événements et de visites par
+  jour et par type, sans identifiant de session ni code-barres : migration 029), pour suivre les tendances.
+- Tableau des études (page Équipe) : seuls des chiffres agrégés sortent de la base, jamais une ligne brute ni un
+  identifiant de visite ; réservé à l'équipe (code EQUIPE_CODE).
 - Accès d'administration : compte Supabase du responsable.
 
 ## 7. Droits des personnes
@@ -82,3 +86,10 @@ personne indique ce qui permet de retrouver ses données (code-barres, date, cod
 1. Compléter l'adresse postale du responsable.
 2. Suppression automatique des photos après 12 mois : fonction `menage-photos`, chaque nuit (migration 016).
 3. Joindre la page Confidentialité du site en annexe.
+
+## 9. Avant de commercialiser des études
+
+Le dossier déclare aujourd'hui « pas de vente de données ». Des études statistiques anonymes (chiffres agrégés,
+aucune donnée sur une personne) ne sont pas des données personnelles, mais leur vente est une nouvelle finalité :
+avant la première vente, mettre à jour la finalité 4 et la page Confidentialité, et faire confirmer par la CNDP
+(et, pour les utilisateurs de l'Union européenne, vérifier le RGPD).

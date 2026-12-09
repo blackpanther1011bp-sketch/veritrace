@@ -25,6 +25,8 @@ const ArScanScreen = lazy(() => import("./screens/ArScanScreen"));
 const LabelLiveScreen = lazy(() => import("./screens/LabelLiveScreen"));
 // Page de l'équipe VeriTrace (vérification des passeports et des preuves sociales), chargée à part
 const EquipeScreen = lazy(() => import("./screens/EquipeScreen"));
+// Tableau des études anonymes de l'équipe (graphiques), chargé à part
+const EtudesScreen = lazy(() => import("./screens/EtudesScreen"));
 
 // QR code imprimé sur une étiquette (GS1 Digital Link : https://…/01/<GTIN>?passeport=…), ouvert avec
 // l'appareil photo du téléphone : on redirige vers la page du passeport ou la fiche du vêtement.
@@ -49,6 +51,8 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   makerFeedback: "title.makerFeedback",
   workshopFeedback: "title.workshopFeedback",
   team: "title.team",
+  // page réservée à l'équipe, en français seulement : même titre que la page Équipe
+  studies: "title.team",
   passport: "title.passport",
   manage: "title.manage",
   legal: "title.legal",
@@ -98,6 +102,12 @@ export default function App() {
       return (
         <Suspense fallback={<div className="screen" />}>
           <EquipeScreen />
+        </Suspense>
+      );
+    case "studies":
+      return (
+        <Suspense fallback={<div className="screen" />}>
+          <EtudesScreen />
         </Suspense>
       );
     case "passport":
