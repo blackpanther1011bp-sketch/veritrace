@@ -10,6 +10,7 @@ import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "../lib/grades";
 // « t » désigne ici l'article suivi par la caméra : la traduction s'appelle tr
 import { t as tr } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
+import { lectureStable } from "../lib/lectureStable";
 import { parseScannedCode } from "../lib/outils";
 import { goBack, navigate } from "../lib/router";
 import { addToHistory } from "../lib/storage";
@@ -162,6 +163,8 @@ export default function ArScanScreen() {
       setStatus("running");
       const startedAt = Date.now();
       let storeCodeHits = 0;
+      // un code n'est compté qu'une fois lu sur plusieurs images : les lectures brouillées isolées sont ignorées
+      const stable = lectureStable();
       setTorchState({ available: torchAvailable(stream), on: false });
 
       const tick = async () => {
@@ -189,6 +192,7 @@ export default function ArScanScreen() {
               const ean = scanned.gtin;
               let t = trackedRef.current.get(ean);
               if (!t) {
+                if (!stable.vu(ean, now)) continue;
                 t = { ean, lookup: "loading", product: null, points: [], lastSeen: now };
                 trackedRef.current.set(ean, t);
                 navigator.vibrate?.(40);
