@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
-import { PRODUIT_SOCIAL_NON_EVALUE, PRODUIT_SOCIAL_SOURCE, simulerSupabase } from "./supabase";
+import { EAN, PRODUIT_SOCIAL_NON_EVALUE, PRODUIT_SOCIAL_SOURCE, simulerSupabase } from "./supabase";
 
 // Note sociale sourcée (docs/methode-note-sociale.md) : chaque critère avec sa source, ou « non évaluée ».
 
@@ -49,5 +49,16 @@ test.describe("Note sociale sourcée", () => {
     await expect(page.getByText("Note sociale non évaluée : aucune source publique vérifiable pour cette marque.", { exact: false })).toBeVisible();
     await expect(page.getByRole("list", { name: "Critères de la note sociale et leurs sources" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Une preuve manque ? Écrivez-nous." })).toHaveAttribute("href", "#/confidentialite?contact=1");
+  });
+
+  test("exemple fictif : les trois preuves et le même barème, sans source", async ({ page }) => {
+    await simulerSupabase(page);
+    await page.goto(`/#/p/${EAN}/details?onglet=social`);
+    await expect(page.getByText("Liste des usines publiée")).toBeVisible();
+    await expect(page.getByText("Contrôle indépendant des usines (Fair Wear, Fair Labor Association)")).toBeVisible();
+    await expect(page.getByText("Certification sociale de l'entreprise (B Corp)")).toBeVisible();
+    await expect(page.getByText("Salaire vital")).toHaveCount(0);
+    await expect(page.getByText("(total : 1 sur 5)", { exact: false })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Critères de la note sociale et leurs sources" })).toHaveCount(0);
   });
 });

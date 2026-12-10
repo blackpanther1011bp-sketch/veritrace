@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/lib/social.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatPeriod, isSourced, socialScore } from "./social.ts";
+import { formatPeriod, isSourced, samplePoints, socialScore } from "./social.ts";
 import type { CheckStatus, SocialCheck } from "./types.ts";
 
 const check = (status: CheckStatus, sourced = true): SocialCheck => ({
@@ -34,4 +34,10 @@ test("dates des sources en français", () => {
   assert.equal(formatPeriod("2019"), "2019");
   assert.equal(formatPeriod(null), null);
   assert.equal(formatPeriod("n'importe quoi"), null);
+});
+
+test("données d'exemple : même barème sur les trois preuves, sans source", () => {
+  assert.equal(samplePoints([check("partiel", false), check("non_demontre", false), check("non_demontre", false)]), 1);
+  assert.equal(samplePoints([check("oui", false), check("oui", false), check("oui", false)]), 5);
+  assert.equal(samplePoints([check("oui", false), check("oui", false), check("oui", false), check("oui", false)]), null);
 });

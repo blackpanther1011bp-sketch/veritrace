@@ -208,6 +208,8 @@ export const fr = {
     "Note sociale non évaluée : aucune source publique vérifiable pour cette marque. La note globale reflète donc uniquement l'environnement.",
   "details.socialDemo":
     "Données d'exemple, fictives et sans source : elles ne suivent pas la méthode de la note sociale sourcée.",
+  "details.socialDemoScore":
+    "Données d'exemple, fictives et sans source : elles suivent la méthode de la note sociale, avec les trois preuves et le même barème (total : {points} sur {max}).",
   "details.socialScore":
     "Note sociale VeriTrace : {score} d'après les preuves publiques ci-dessus. Elle mesure ce que la marque rend public et vérifiable (usines, contrôles, certification), pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.",
   "details.socialPoints": "{points} points sur {max}",

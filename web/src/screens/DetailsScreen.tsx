@@ -6,7 +6,7 @@ import { GradeMethodCard, SourcesCard } from "../components/Sources";
 import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT, STATUS_LABEL, STATUS_STYLE } from "../lib/grades";
 import { t } from "../lib/i18n";
 import { navigate } from "../lib/router";
-import { isSourced, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
+import { isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 import { useProduct } from "./ProductScreen";
@@ -18,7 +18,10 @@ function socialNote(product: Product): string {
     if (isSourced(checks)) return t("details.socialIncomplete");
     return t("details.socialNone");
   }
-  if (!isSourced(checks)) return t("details.socialDemo");
+  if (!isSourced(checks)) {
+    const points = samplePoints(checks);
+    return points === null ? t("details.socialDemo") : t("details.socialDemoScore", { points, max: SOCIAL_MAX_POINTS });
+  }
   const score = socialScore(checks);
   return t("details.socialScore", {
     score: score ? t("details.socialPoints", { points: score.points, max: SOCIAL_MAX_POINTS }) : t("details.socialScale"),

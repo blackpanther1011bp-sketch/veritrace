@@ -18,6 +18,13 @@ export function isSourced(checks: SocialCheck[]): boolean {
   return checks.length > 0 && checks.every((c) => typeof c.source_url === "string" && c.source_url.startsWith("https://"));
 }
 
+/** Points des trois preuves sans exiger de source : données d'exemple (fictives) qui suivent le même barème.
+ *  null s'il n'y a pas exactement trois critères (anciennes données d'exemple). */
+export function samplePoints(checks: SocialCheck[]): number | null {
+  if (checks.length !== 3) return null;
+  return checks.reduce((sum, c, i) => sum + socialPoints(c, i), 0);
+}
+
 /** Total et note d'après le barème ; null si les trois critères n'ont pas tous été vérifiés. */
 export function socialScore(checks: SocialCheck[]): { points: number; grade: Grade } | null {
   if (checks.length !== 3 || !isSourced(checks)) return null;

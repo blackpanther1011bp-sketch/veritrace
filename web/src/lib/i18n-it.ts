@@ -208,6 +208,8 @@ export const it: Dict = {
   "details.socialIncomplete": "Valutazione incompleta: non tutti i criteri sono ancora stati verificati, quindi il voto sociale non viene assegnato. Il voto complessivo riflette solo l'ambiente.",
   "details.socialNone": "Voto sociale non valutato: nessuna fonte pubblica verificabile per questa marca. Il voto complessivo riflette quindi solo l'ambiente.",
   "details.socialDemo": "Dati di esempio, fittizi e senza fonte: non seguono il metodo del voto sociale con fonti.",
+  "details.socialDemoScore":
+    "Dati di esempio, fittizi e senza fonte: seguono il metodo del voto sociale, con le tre prove e la stessa scala (totale: {points} su {max}).",
   "details.socialScore": "Voto sociale VeriTrace: {score} in base alle prove pubbliche qui sopra. Misura ciò che la marca rende pubblico e verificabile (fabbriche, controlli, certificazione), non le condizioni di lavoro in ogni fabbrica. «Non dimostrato»: VeriTrace non ha trovato alcuna prova.",
   "details.socialPoints": "{points} punti su {max}",
   "details.socialScale": "scala",

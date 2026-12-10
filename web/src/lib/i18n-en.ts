@@ -208,6 +208,8 @@ export const en: Dict = {
   "details.socialIncomplete": "Assessment incomplete: not all criteria have been checked yet, so no social rating is given. The overall rating reflects the environment only.",
   "details.socialNone": "Social rating not assessed: no verifiable public source for this brand. The overall rating therefore reflects the environment only.",
   "details.socialDemo": "Sample data, fictional and unsourced: it does not follow the sourced social rating method.",
+  "details.socialDemoScore":
+    "Sample data, fictional and unsourced: it follows the social rating method, with the same three pieces of evidence and the same scale (total: {points} out of {max}).",
   "details.socialScore": "VeriTrace social rating: {score} based on the public evidence above. It measures what the brand makes public and verifiable (factories, audits, certification), not working conditions in each factory. “Not demonstrated”: no evidence found by VeriTrace.",
   "details.socialPoints": "{points} points out of {max}",
   "details.socialScale": "scale",

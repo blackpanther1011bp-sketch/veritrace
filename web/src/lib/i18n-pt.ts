@@ -208,6 +208,8 @@ export const pt: Dict = {
   "details.socialIncomplete": "Avaliação incompleta: nem todos os critérios foram ainda verificados, por isso não é atribuída nota social. A nota global reflete apenas o ambiente.",
   "details.socialNone": "Nota social não avaliada: nenhuma fonte pública verificável para esta marca. A nota global reflete, por isso, apenas o ambiente.",
   "details.socialDemo": "Dados de exemplo, fictícios e sem fonte: não seguem o método da nota social com fontes.",
+  "details.socialDemoScore":
+    "Dados de exemplo, fictícios e sem fonte: seguem o método da nota social, com as três provas e a mesma escala (total: {points} em {max}).",
   "details.socialScore": "Nota social VeriTrace: {score} segundo as provas públicas acima. Mede o que a marca torna público e verificável (fábricas, controlos, certificação), não as condições de trabalho em cada fábrica. «Não demonstrado»: a VeriTrace não encontrou nenhuma prova.",
   "details.socialPoints": "{points} pontos em {max}",
   "details.socialScale": "escala",

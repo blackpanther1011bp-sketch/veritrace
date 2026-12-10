@@ -27,12 +27,11 @@ values (
   'Nom de la marque',
   'fast_fashion',            -- fast_fashion, responsable ou seconde_main
   'Maroc',
-  '[{"label":"Audit social indépendant","status":"non_communique"},
-    {"label":"Salaire vital garanti","status":"non_communique"},
-    {"label":"Liste des usines publiée","status":"non_communique"},
-    {"label":"Politique contre le travail forcé","status":"non_communique"}]'::jsonb,
+  '[{"label":"Liste des usines publiée","status":"partiel"},
+    {"label":"Contrôle indépendant des usines (Fair Wear, Fair Labor Association)","status":"oui"},
+    {"label":"Certification sociale de l''entreprise (B Corp)","status":"non_demontre"}]'::jsonb,
   false,
-  'C',                       -- note sociale de la marque, reprise pour ses vêtements
+  'C',                       -- note sociale de la marque (barème des trois preuves : 1 + 2 + 0 = 3 points)
   'large-business-without-services',  -- ou small-business, large-business-with-services (facultatif)
   null                                 -- nombre de références au catalogue (facultatif)
 );

@@ -208,6 +208,8 @@ export const de: Dict = {
   "details.socialIncomplete": "Bewertung unvollständig: Noch sind nicht alle Kriterien geprüft, daher wird keine Sozialnote vergeben. Die Gesamtnote spiegelt nur die Umwelt wider.",
   "details.socialNone": "Sozialnote nicht bewertet: keine überprüfbare öffentliche Quelle für diese Marke. Die Gesamtnote spiegelt daher nur die Umwelt wider.",
   "details.socialDemo": "Beispieldaten, fiktiv und ohne Quelle: Sie folgen nicht der Methode der belegten Sozialnote.",
+  "details.socialDemoScore":
+    "Beispieldaten, fiktiv und ohne Quelle: Sie folgen der Methode der Sozialnote, mit den drei Belegen und derselben Skala (Summe: {points} von {max}).",
   "details.socialScore": "VeriTrace-Sozialnote: {score} auf Grundlage der öffentlichen Belege oben. Sie misst, was die Marke öffentlich und überprüfbar macht (Fabriken, Kontrollen, Zertifizierung), nicht die Arbeitsbedingungen in jeder Fabrik. „Nicht belegt“: VeriTrace hat keinen Beleg gefunden.",
   "details.socialPoints": "{points} von {max} Punkten",
   "details.socialScale": "Skala",

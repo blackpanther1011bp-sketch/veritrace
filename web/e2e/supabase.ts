@@ -11,8 +11,9 @@ const BRAND = {
   kind: "fast_fashion",
   country: "Espagne",
   social_checks: [
-    { label: "Liste des usines publiée", status: "non" },
-    { label: "Salaire vital", status: "non_communique" },
+    { label: "Liste des usines publiée", status: "partiel" },
+    { label: "Contrôle indépendant des usines (Fair Wear, Fair Labor Association)", status: "non_demontre" },
+    { label: "Certification sociale de l'entreprise (B Corp)", status: "non_demontre" },
   ],
 };
 
