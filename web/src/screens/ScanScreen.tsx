@@ -5,6 +5,7 @@ import { IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../compon
 import { TagIllustration } from "../components/TagIllustration";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
 import { getLang, LANGS, setLang, t, type Lang } from "../lib/i18n";
+import { savedCode } from "../lib/equipe";
 import { navigate } from "../lib/router";
 import { getHistory, resetDemo, timeAgo, type HistoryEntry } from "../lib/storage";
 import { track } from "../lib/track";
@@ -211,10 +212,13 @@ export function ScanScreen() {
           </span>
           <IconChevron size={20} className="row-chevron" />
         </button>
-        {/* Accès à l'espace équipe (vérifications et études) : la page demande le code de l'équipe */}
-        <button type="button" className="btn btn-text btn-small team-link" onClick={() => navigate("/equipe")}>
-          {t("scan.teamLink")}
-        </button>
+        {/* Accès à l'espace équipe (vérifications et études), visible seulement sur un appareil où le code de l'équipe
+            est gardé (« Rester connecté sur cet appareil ») : les visiteurs ne le voient pas. */}
+        {savedCode() && (
+          <button type="button" className="btn btn-text btn-small team-link" onClick={() => navigate("/equipe")}>
+            {t("scan.teamLink")}
+          </button>
+        )}
         <LegalLinks />
       </section>
       </main>
