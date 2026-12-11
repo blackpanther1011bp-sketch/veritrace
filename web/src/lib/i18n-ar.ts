@@ -180,6 +180,7 @@ export const ar: Dict = {
   "scan.resetDemo": "إعادة ضبط العرض التوضيحي",
   "scan.makerTitle": "هل أنت مُصنِّع؟",
   "scan.makerSub": "أنشئ الجواز الرقمي لملابسك، جاهزًا لأوروبا",
+  "scan.teamLink": "مساحة الفريق",
 
   // Fiche produit
   "product.header": "نتيجة المسح",

@@ -143,6 +143,15 @@ const LISTE = {
 };
 
 test.describe("Page Équipe", () => {
+  test("bouton « Espace équipe » de l'accueil : ouvre la page Équipe et son code", async ({ page }) => {
+    await simulerSupabase(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Espace équipe" }).click();
+    await expect(page).toHaveURL(/#\/equipe$/);
+    await expect(page).toHaveTitle("Équipe · VeriTrace");
+    await expect(page.getByText("Espace réservé à l'équipe VeriTrace")).toBeVisible();
+  });
+
   test("code, liste, demande de justificatifs et décisions", async ({ page }) => {
     await simulerSupabase(page);
     const recus = await simulerOutils(page, (b) => {

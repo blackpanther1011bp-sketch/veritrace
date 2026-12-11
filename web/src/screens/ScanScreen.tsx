@@ -211,6 +211,10 @@ export function ScanScreen() {
           </span>
           <IconChevron size={20} className="row-chevron" />
         </button>
+        {/* Accès à l'espace équipe (vérifications et études) : la page demande le code de l'équipe */}
+        <button type="button" className="btn btn-text btn-small team-link" onClick={() => navigate("/equipe")}>
+          {t("scan.teamLink")}
+        </button>
         <LegalLinks />
       </section>
       </main>

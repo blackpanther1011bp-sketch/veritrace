@@ -169,6 +169,7 @@ export const fr = {
   "scan.resetDemo": "Réinitialiser la démo",
   "scan.makerTitle": "Vous êtes fabricant ?",
   "scan.makerSub": "Créez le passeport numérique de vos vêtements, prêt pour l'Europe",
+  "scan.teamLink": "Espace équipe",
 
   // Fiche produit
   "product.header": "Résultat du scan",

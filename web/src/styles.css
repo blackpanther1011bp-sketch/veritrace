@@ -547,6 +547,7 @@ select.input { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg
 
 /* ---------- Espace fabricants et passeport ---------- */
 .maker-link { margin-top: 4px; border: 1.5px dashed #b7c2ba; background: transparent; }
+.team-link { align-self: center; }
 .maker-intro { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
 .maker-title { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; }
 .form-section { margin: 4px 0 -6px; font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-2); }

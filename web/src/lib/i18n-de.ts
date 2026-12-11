@@ -174,6 +174,7 @@ export const de: Dict = {
   "scan.resetDemo": "Demo zurücksetzen",
   "scan.makerTitle": "Bist du Hersteller?",
   "scan.makerSub": "Erstelle den digitalen Produktpass deiner Kleidung, bereit für Europa",
+  "scan.teamLink": "Teambereich",
 
   // Produktseite
   "product.header": "Scan-Ergebnis",
