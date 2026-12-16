@@ -75,8 +75,14 @@ Aucune de ces marques n'est alignée sur le Transparency Pledge, d'où aucun « 
 figure parmi les signataires de l'Accord international (liste du 9 décembre 2026). Les liens exacts sont dans la
 migration 031 et s'affichent dans l'application. Les 146 autres marques du registre restent « non évaluées ».
 
-Points à revoir : les fiches marques de Fashion Checker n'ont pas pu être lues automatiquement (page dynamique) ; le
-fichier des usines de Gildan n'a pas pu être ouvert ; l'adhésion actuelle de Picture à Fair Wear n'est pas confirmée.
+Recoupement Fashion Checker (16 déc. 2026, relu dans un navigateur) : sur les 110 marques suivies, seule Gildan y
+figure (salaire vital payé : E, engagement public : oui, plan d'action : non, couverture syndicale publiée : oui,
+2 accords contraignants sur 4). Cela confirme ses notes « partiel » (salaire vital, syndicats) et « oui » (accord).
+ARMEDANGELS, Odlo, Nobody's Child, Picture et VEJA ne sont pas suivies par Fashion Checker : leurs notes reposent sur
+les autres sources citées.
+
+Points à revoir : le fichier des usines de Gildan n'a pas pu être ouvert ; l'adhésion actuelle de Picture à Fair Wear
+n'est pas confirmée.
 
 ## Marques fabricantes (passeports numériques)
 

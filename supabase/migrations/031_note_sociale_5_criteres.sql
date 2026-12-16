@@ -205,7 +205,7 @@ select b.id, v.criterion, v.status, v.detail, v.source_url, v.source_title, v.so
      'https://gildancorp.com/en/responsibility/respect-for-people/human-rights/supply-chain-and-contractor-standards/',
      'Gildan – Supply chain and contractor standards', '2026'),
     ('GILDAN ACTIVEWEAR', 'salaire_vital', 'partiel',
-     'Définition alignée sur la Global Living Wage Coalition et la FLA ; seule comparaison chiffrée publiée : Bangladesh vs GLWC (données 2016) ; actions prévues en 2026, sans salaires publiés.',
+     'Définition alignée sur la Global Living Wage Coalition et la FLA ; seule comparaison chiffrée publiée : Bangladesh vs GLWC (données 2016) ; actions prévues en 2026, sans salaires publiés. Fashion Checker (2026) : engagement public oui, plan d''action non, salaire vital payé non démontré.',
      'https://gildancorp.com/media/uploads/sustainability_reports/bgildan_sustainability_report_13may2026_4sq5ruM.pdf',
      'Gildan – Sustainability Report 2025 (publié mai 2026)', '2026-05'),
     ('GILDAN ACTIVEWEAR', 'syndicats', 'partiel',
