@@ -51,7 +51,7 @@ double? samplePoints(List<SocialCheck> checks) {
 }
 
 /// « 2,5 », « 4 » : nombre de points avec la virgule décimale.
-String formatPoints(double points) =>
+String formatSocialPoints(double points) =>
     points == points.roundToDouble() ? points.toInt().toString() : points.toString().replaceAll('.', ',');
 
 const _months = [

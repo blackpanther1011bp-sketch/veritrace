@@ -46,8 +46,8 @@ void main() {
   });
 
   test('points avec la virgule décimale', () {
-    expect(formatPoints(2.5), '2,5');
-    expect(formatPoints(4), '4');
+    expect(formatSocialPoints(2.5), '2,5');
+    expect(formatSocialPoints(4), '4');
   });
 
   test('lecture JSON des critères sourcés', () {

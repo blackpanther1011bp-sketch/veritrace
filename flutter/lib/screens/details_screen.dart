@@ -129,14 +129,14 @@ class _DetailsScreenState extends State<DetailsScreen> {
       if (sample != null) {
         return tr(
             "Données d'exemple, fictives et sans source : elles suivent la méthode de la note sociale, avec les cinq critères et le même barème (total : {points} sur {max}).",
-            {'points': formatPoints(sample), 'max': socialMaxPoints});
+            {'points': formatSocialPoints(sample), 'max': socialMaxPoints});
       }
       return tr("Données d'exemple, fictives et sans source : elles ne suivent pas la méthode de la note sociale sourcée.");
     }
     final score = socialScore(checks);
     final total = score == null
         ? tr('barème')
-        : tr('{points} sur {max}', {'points': formatPoints(score.points), 'max': socialMaxPoints});
+        : tr('{points} sur {max}', {'points': formatSocialPoints(score.points), 'max': socialMaxPoints});
     return tr(
         "Note sociale VeriTrace : {total} d'après les preuves publiques ci-dessus. Cinq critères comptent (usines, sous-traitance, salaire vital, syndicats, accord avec des syndicats) : 1 point si c'est démontré, 0,5 en partie. Elle mesure ce que la marque rend public et vérifiable, pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.",
         {'total': total});
@@ -166,7 +166,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   List<Widget> _pointsLine(SocialCheck c) {
     if (c.criterion == null) return const [];
     final text = isScored(c)
-        ? tr('{points} point sur 1', {'points': formatPoints(socialPoints(c))})
+        ? tr('{points} point sur 1', {'points': formatSocialPoints(socialPoints(c))})
         : tr('Pour information : ne compte pas dans la note');
     return [
       Padding(
