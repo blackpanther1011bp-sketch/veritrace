@@ -11,9 +11,13 @@ const BRAND = {
   kind: "fast_fashion",
   country: "Espagne",
   social_checks: [
-    { label: "Liste des usines publiée", status: "partiel" },
-    { label: "Contrôle indépendant des usines (Fair Wear, Fair Labor Association)", status: "non_demontre" },
-    { label: "Certification sociale de l'entreprise (B Corp)", status: "non_demontre" },
+    { criterion: "usines", label: "Liste publique des usines", status: "partiel" },
+    { criterion: "sous_traitance", label: "Sous-traitance déclarée", status: "partiel" },
+    { criterion: "salaire_vital", label: "Salaire vital", status: "non_demontre" },
+    { criterion: "syndicats", label: "Syndicats indépendants dans les usines", status: "non_demontre" },
+    { criterion: "accord", label: "Accord contraignant signé avec des syndicats", status: "non_demontre" },
+    { criterion: "controle", label: "Contrôle par un organisme volontaire (Fair Wear, Fair Labor Association)", status: "non_demontre" },
+    { criterion: "entreprise", label: "Certification B Corp", status: "non_demontre" },
   ],
 };
 
@@ -112,15 +116,15 @@ export async function ecritureDans(page: Page, ecritures: Ecriture[], table: str
   throw new Error(`Aucune écriture dans « ${table} » (reçues : ${ecritures.map((e) => e.table).join(", ") || "aucune"})`);
 }
 
-/** Vêtement du registre dont la marque a une note sociale sourcée (méthode v1 : 4 points sur 5 → B). */
+/** Vêtement du registre dont la marque a une note sociale sourcée (méthode v2, 16 décembre 2026 : 2,5 sur 5 → C). */
 export const PRODUIT_SOCIAL_SOURCE = {
   ...PRODUIT,
   ean: "4255623498406",
   name: "Chaussettes",
   env_grade: "C",
   carbon_grade: "C",
-  social_grade: "B",
-  global_grade: "B",
+  social_grade: "C",
+  global_grade: "C",
   brand: {
     id: "registre-4",
     name: "ARMEDANGELS",
@@ -128,32 +132,89 @@ export const PRODUIT_SOCIAL_SOURCE = {
     country: "",
     social_checks: [
       {
-        label: "Liste des usines publiée",
-        status: "oui",
-        detail: "Fournisseurs couvrant 100 % des achats publiés sur le site de Fair Wear.",
-        source_url: "https://api.fairwear.org/wp-content/uploads/2022/10/BPC-Social-Fashion-Company-GmbH-ARMEDANGELS-2022.pdf",
-        source_title: "Fair Wear – Brand Performance Check ARMEDANGELS 2022",
-        source_period: "2022-08",
-        checked_at: "2026-11-05",
+        "criterion": "usines",
+        "label": "Liste publique des usines",
+        "status": "partiel",
+        "counts": true,
+        "points": 0.5,
+        "detail": "Le rapport d'impact 2025 nomme les fabricants de rang 1 et leurs sous-traitants par pays, sans adresse, maison mère ni effectifs ; Fair Wear indique 97 % des sites publiés sur son portail de transparence.",
+        "source_url": "https://impactreport25.armedangels.com/?p=12",
+        "source_title": "ARMEDANGELS Impact Report 2025 – Traceability & Transparency",
+        "source_period": "2025",
+        "checked_at": "2026-12-16"
       },
       {
-        label: "Contrôle indépendant des usines (Fair Wear, Fair Labor Association)",
-        status: "oui",
-        detail: "Membre de Fair Wear ; dernière évaluation publiée en 2026.",
-        source_url: "https://www.fairwear.org/brands/armedangels/",
-        source_title: "Fair Wear – fiche de la marque ARMEDANGELS",
-        source_period: "2026-09",
-        checked_at: "2026-11-05",
+        "criterion": "sous_traitance",
+        "label": "Sous-traitance déclarée",
+        "status": "oui",
+        "counts": true,
+        "points": 1,
+        "detail": "Fair Wear confirme une politique contre la sous-traitance non autorisée (indicateur 1.5) ; le rapport d'impact 2025 liste nommément les sous-traitants, dont des sites de lavage, teinture et broderie.",
+        "source_url": "https://api.fairwear.org/wp-content/uploads/2025/12/ARMEDANGELS-Performance-Check-2024.pdf",
+        "source_title": "Fair Wear – Brand Performance Check ARMEDANGELS 2024 (publié avril 2025)",
+        "source_period": "2025-04",
+        "checked_at": "2026-12-16"
       },
       {
-        label: "Certification sociale de l'entreprise (B Corp)",
-        status: "non_demontre",
-        detail: "Aucune certification B Corp trouvée dans l'annuaire de B Lab.",
-        source_url: "https://www.bcorporation.net/en-us/find-a-b-corp/",
-        source_title: "B Lab – annuaire des B Corp",
-        source_period: null,
-        checked_at: "2026-11-05",
+        "criterion": "salaire_vital",
+        "label": "Salaire vital",
+        "status": "partiel",
+        "counts": true,
+        "points": 0.5,
+        "detail": "Engagement public et projet pilote salaire vital ; comparaison usine par usine aux repères (WageIndicator, Türk-İş) sans montants de salaires publiés ; actions datées T1 2026.",
+        "source_url": "https://impactreport25.armedangels.com/social-impact/",
+        "source_title": "ARMEDANGELS Impact Report 2025 – Social Impact",
+        "source_period": "2025",
+        "checked_at": "2026-12-16"
       },
+      {
+        "criterion": "syndicats",
+        "label": "Syndicats indépendants dans les usines",
+        "status": "partiel",
+        "counts": true,
+        "points": 0.5,
+        "detail": "Politique de diligence raisonnable publique et cartographie des risques liberté syndicale (Fair Wear) ; plainte possible via la ligne Fair Wear (2 plaintes en 2025). Aucune part d'usines couvertes par syndicat/CCT publiée.",
+        "source_url": "https://impactreport25.armedangels.com/social-impact/",
+        "source_title": "ARMEDANGELS Impact Report 2025 – Social Impact",
+        "source_period": "2025",
+        "checked_at": "2026-12-16"
+      },
+      {
+        "criterion": "accord",
+        "label": "Accord contraignant signé avec des syndicats",
+        "status": "non_demontre",
+        "counts": true,
+        "points": 0,
+        "detail": "ARMEDANGELS n'apparaît pas dans la liste complète des signataires de l'International Accord (liste au 9 décembre 2026).",
+        "source_url": "https://docs.google.com/spreadsheets/d/1TXqPmhwfFuhupTm2DqKfF_TsAq14FztTMPIxTwVTgx4/edit",
+        "source_title": "International Accord – liste complète des signataires (Google Sheet liée depuis internationalaccord.org/signatories)",
+        "source_period": "2026-12-09",
+        "checked_at": "2026-12-16"
+      },
+      {
+        "criterion": "controle",
+        "label": "Contrôle par un organisme volontaire (Fair Wear, Fair Labor Association)",
+        "status": "oui",
+        "counts": false,
+        "points": 0,
+        "detail": "Membre de Fair Wear ; dernière évaluation publiée en 2026.",
+        "source_url": "https://www.fairwear.org/brands/armedangels/",
+        "source_title": "Fair Wear – fiche de la marque ARMEDANGELS",
+        "source_period": "2026-09",
+        "checked_at": "2026-11-05"
+      },
+      {
+        "criterion": "entreprise",
+        "label": "Certification B Corp",
+        "status": "non_demontre",
+        "counts": false,
+        "points": 0,
+        "detail": "Aucune certification B Corp trouvée dans l'annuaire de B Lab.",
+        "source_url": "https://www.bcorporation.net/en-us/find-a-b-corp/",
+        "source_title": "B Lab – annuaire des B Corp",
+        "source_period": null,
+        "checked_at": "2026-11-05"
+      }
     ],
   },
 };

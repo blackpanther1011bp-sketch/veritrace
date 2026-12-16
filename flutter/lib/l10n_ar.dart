@@ -460,10 +460,16 @@ const arStrings = <String, String>{
       'بيانات مثال، وهمية وبدون مصدر: لا تتبع منهجية التقييم الاجتماعي المستند إلى المصادر.',
   'barème':
       'سُلَّم التنقيط',
-  '{points} points sur {max}':
+  '{points} sur {max}':
       '{points} من {max}',
-  "Note sociale VeriTrace : {total} d'après les preuves publiques ci-dessus. Elle mesure ce que la marque rend public et vérifiable (usines, contrôles, certification), pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.":
-      'تقييم VeriTrace الاجتماعي: {total} بناءً على الأدلة العمومية أعلاه. يقيس ما تجعله العلامة التجارية عموميًا وقابلًا للتحقق (المصانع، المراقبة، الشهادات)، وليس ظروف العمل في كل مصنع. « غير مُثبَت »: لم تجد VeriTrace أي دليل.',
+  "Note sociale VeriTrace : {total} d'après les preuves publiques ci-dessus. Cinq critères comptent (usines, sous-traitance, salaire vital, syndicats, accord avec des syndicats) : 1 point si c'est démontré, 0,5 en partie. Elle mesure ce que la marque rend public et vérifiable, pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.":
+      'تقييم VeriTrace الاجتماعي: {total} بناءً على الأدلة العمومية أعلاه. تُحتسب خمسة معايير (المصانع، المناولة، الأجر المعيشي، النقابات، الاتفاق مع النقابات): نقطة واحدة إذا ثبت المعيار، و0,5 إذا ثبت جزئيًا. يقيس ما تجعله العلامة التجارية عموميًا وقابلًا للتحقق، وليس ظروف العمل في كل مصنع. « غير مُثبَت »: لم تجد VeriTrace أي دليل.',
+  "Données d'exemple, fictives et sans source : elles suivent la méthode de la note sociale, avec les cinq critères et le même barème (total : {points} sur {max}).":
+      'بيانات مثال، وهمية وبدون مصدر: تتبع منهجية التقييم الاجتماعي بالمعايير الخمسة ونفس السلّم (المجموع: {points} من {max}).',
+  '{points} point sur 1':
+      '{points} من نقطة واحدة',
+  'Pour information : ne compte pas dans la note':
+      'للعلم فقط: لا يُحتسب في التقييم',
   'vérifié le {date}':
       'تم التحقق في {date}',
   'Source :':
@@ -568,8 +574,10 @@ const arStrings = <String, String>{
       'تقييم غير مكتمل: بدون تقييم',
   'Non évaluée : aucune source publique vérifiable':
       'غير مُقيَّم: لا يوجد مصدر عمومي يمكن التحقق منه',
-  '{points} points sur {max} · sources publiques':
-      'النقاط: {points} من {max} · مصادر عمومية',
+  'Total : {points} sur {max} · sources publiques':
+      'المجموع: {points} من {max} · مصادر عمومية',
+  'Total : {points} sur {max} · exemple fictif':
+      'المجموع: {points} من {max} · مثال وهمي',
   '{label} : {status}':
       '{label}: {status}',
   '{label} : partielle':

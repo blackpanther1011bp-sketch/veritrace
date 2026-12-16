@@ -293,8 +293,15 @@ test("preuves sociales : liens https, site complété, au moins une preuve", () 
   assert.equal(ok.usines_note, "Liste à jour");
   assert.equal(ok.controle_url, null);
   assert.equal(ok.controle_note, null);
+  assert.equal(ok.salaire_vital_url, null);
   const base = { company: "Atelier Nord", email: "a@ateliernord.com", website: "https://ateliernord.com" };
   err(() => validateSocial(base), "preuve");
+  // note sociale v2 : un des cinq critères notés suffit ; une preuve « pour information » seule ne suffit pas
+  const v2 = validateSocial({ ...base, accord_url: "https://internationalaccord.org/signatories", syndicats_url: "https://a.fr/syndicats", syndicats_note: "Rapport 2026" });
+  assert.equal(v2.accord_url, "https://internationalaccord.org/signatories");
+  assert.equal(v2.syndicats_note, "Rapport 2026");
+  err(() => validateSocial({ ...base, controle_url: "https://www.fairwear.org/brands/x", entreprise_url: "https://www.bcorporation.net/x" }), "preuve");
+  err(() => validateSocial({ ...base, salaire_vital_url: "http://a.fr/salaires" }), "lien");
   err(() => validateSocial({ ...base, usines_url: "http://ateliernord.com/usines" }), "lien");
   err(() => validateSocial({ ...base, usines_url: "javascript:alert(1)" }), "lien");
   err(() => validateSocial({ ...base, website: "ftp://x", usines_url: "https://a.fr" }), "site");

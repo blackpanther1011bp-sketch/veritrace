@@ -466,9 +466,13 @@ async function sendSocialProofs(body: Record<string, unknown>, req: Request): Pr
   }
   const [row] = await sql`
     insert into public.social_submissions (
-      company, email, company_number, website, usines_url, usines_note, controle_url, controle_note, entreprise_url, entreprise_note
+      company, email, company_number, website, usines_url, usines_note, sous_traitance_url, sous_traitance_note,
+      salaire_vital_url, salaire_vital_note, syndicats_url, syndicats_note, accord_url, accord_note,
+      controle_url, controle_note, entreprise_url, entreprise_note
     ) values (
       ${input.company}, ${input.email}, ${input.company_number}, ${input.website}, ${input.usines_url}, ${input.usines_note},
+      ${input.sous_traitance_url}, ${input.sous_traitance_note}, ${input.salaire_vital_url}, ${input.salaire_vital_note},
+      ${input.syndicats_url}, ${input.syndicats_note}, ${input.accord_url}, ${input.accord_note},
       ${input.controle_url}, ${input.controle_note}, ${input.entreprise_url}, ${input.entreprise_note}
     )
     returning id`;
@@ -550,7 +554,9 @@ async function teamList(): Promise<Response> {
       left join public.maker_brands m on m.id = public.marque_du_contact(q.contact, q.numero_entreprise)`;
   const preuves = await sql`
     select q.id::int as id, q.recu_le, q.marque, q.contact, q.numero_entreprise, q.site, q.a_controler,
-           q.usines_url, s.usines_note, q.controle_url, s.controle_note, q.entreprise_url, s.entreprise_note,
+           q.usines_url, s.usines_note, s.sous_traitance_url, s.sous_traitance_note, s.salaire_vital_url, s.salaire_vital_note,
+           s.syndicats_url, s.syndicats_note, s.accord_url, s.accord_note,
+           q.controle_url, s.controle_note, q.entreprise_url, s.entreprise_note,
            (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.controles_preuves_sociales(q.id) x) as controles
       from public.preuves_sociales_a_verifier q
       join public.social_submissions s on s.id = q.id`;
@@ -634,8 +640,12 @@ async function team(body: Record<string, unknown>, req: Request): Promise<Respon
         return reply(200, { ok: true, message: r.m });
       }
       case "valider_social": {
-        const [r] = await sql`select public.valider_preuves_sociales(${socialId}::bigint, ${socialChoice(body.usines)}::text, ${socialChoice(body.controle)}::text,
-          ${socialChoice(body.entreprise)}::text, ${motif(body.motif)}::text) as m`;
+        const [r] = await sql`select public.valider_preuves_sociales(
+          p_id => ${socialId}::bigint, p_usines => ${socialChoice(body.usines)}::text,
+          p_sous_traitance => ${socialChoice(body.sous_traitance)}::text, p_salaire_vital => ${socialChoice(body.salaire_vital)}::text,
+          p_syndicats => ${socialChoice(body.syndicats)}::text, p_accord => ${socialChoice(body.accord)}::text,
+          p_controle => ${socialChoice(body.controle)}::text, p_entreprise => ${socialChoice(body.entreprise)}::text,
+          p_motif => ${motif(body.motif)}::text) as m`;
         return reply(200, { ok: true, message: r.m });
       }
       case "refuser_social": {

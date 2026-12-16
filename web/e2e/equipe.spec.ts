@@ -47,11 +47,16 @@ test.describe("Preuves sociales d'une marque", () => {
     await page.getByLabel("Nom de la marque").fill("Atelier Nord");
     await page.getByLabel("Site de la marque").fill("www.ateliernord.com");
     await page.getByLabel("E-mail de contact").fill("hello@ateliernord.com");
-    await page.getByRole("textbox", { name: "Contrôle indépendant des usines", exact: true }).fill("http://fairwear.org/x");
+    // une preuve « pour information » seule ne suffit pas : il faut un des cinq critères notés
+    await page.getByRole("textbox", { name: "Contrôle par un organisme volontaire", exact: true }).fill("https://www.fairwear.org/brands/atelier-nord");
+    await page.getByRole("button", { name: "Envoyer mes preuves" }).click();
+    await expect(page.getByText("Donnez au moins un lien vers une preuve publique.")).toBeVisible();
+    expect(recus).toHaveLength(0);
+    await page.getByRole("textbox", { name: "Accord contraignant signé avec des syndicats", exact: true }).fill("http://internationalaccord.org/x");
     await page.getByRole("button", { name: "Envoyer mes preuves" }).click();
     await expect(page.getByText("Adresse incomplète")).toBeVisible();
-    await page.getByRole("textbox", { name: "Contrôle indépendant des usines", exact: true }).fill("https://www.fairwear.org/brands/atelier-nord");
-    await page.getByRole("textbox", { name: "Contrôle indépendant des usines · Précision pour l'équipe (facultatif)" }).fill("Membre depuis 2024");
+    await page.getByRole("textbox", { name: "Accord contraignant signé avec des syndicats", exact: true }).fill("https://internationalaccord.org/signatories");
+    await page.getByRole("textbox", { name: "Accord contraignant signé avec des syndicats · Précision pour l'équipe (facultatif)" }).fill("Signataire depuis 2024");
     expect(await violationsAxe(page)).toEqual([]);
     await page.getByRole("button", { name: "Envoyer mes preuves" }).click();
 
@@ -62,9 +67,11 @@ test.describe("Preuves sociales d'une marque", () => {
       company: "Atelier Nord",
       website: "www.ateliernord.com",
       email: "hello@ateliernord.com",
+      accord_url: "https://internationalaccord.org/signatories",
+      accord_note: "Signataire depuis 2024",
       controle_url: "https://www.fairwear.org/brands/atelier-nord",
-      controle_note: "Membre depuis 2024",
       usines_url: "",
+      salaire_vital_url: "",
     });
   });
 });
@@ -78,11 +85,15 @@ const PASSEPORT = {
   eco_web_url: null, assumptions: [], confidence: "haute", methodology: "Ecobalyse", verified: true, created_at: "2026-12-02T08:00:00Z",
 };
 const SOCIAL = {
-  grade: "D",
+  grade: "E",
+  points: 1,
   checks: [
-    { label: "Liste des usines publiée", status: "non_demontre", detail: "Aucune liste des usines publiée n'a été démontrée.", source_url: "https://ateliernord.com/", source_title: "Site de la marque", source_period: null, checked_at: "2026-12-02" },
-    { label: "Contrôle indépendant des usines (Fair Wear, Fair Labor Association)", status: "oui", detail: "Contrôle des usines par un organisme indépendant (lien envoyé par la marque, vérifié par VeriTrace).", source_url: "https://www.fairwear.org/brands/atelier-nord", source_title: "fairwear.org – page indiquée par la marque", source_period: null, checked_at: "2026-12-02" },
-    { label: "Certification sociale de l'entreprise (B Corp)", status: "non_demontre", detail: "Aucune certification sociale de l'entreprise (B Corp) n'a été démontrée.", source_url: "https://www.bcorporation.net/en-us/find-a-b-corp/", source_title: "B Lab – annuaire des B Corp", source_period: null, checked_at: "2026-12-02" },
+    { criterion: "usines", label: "Liste publique des usines", status: "non_demontre", counts: true, points: 0, detail: "Liste publique des usines : aucune preuve publique démontrée.", source_url: "https://ateliernord.com/", source_title: "Site de la marque", source_period: null, checked_at: "2026-12-16" },
+    { criterion: "sous_traitance", label: "Sous-traitance déclarée", status: "non_demontre", counts: true, points: 0, detail: "Sous-traitance déclarée : aucune preuve publique démontrée.", source_url: "https://ateliernord.com/", source_title: "Site de la marque", source_period: null, checked_at: "2026-12-16" },
+    { criterion: "salaire_vital", label: "Salaire vital", status: "non_demontre", counts: true, points: 0, detail: "Salaire vital : aucune preuve publique démontrée.", source_url: "https://fashionchecker.org/", source_title: "Fashion Checker (Clean Clothes Campaign)", source_period: null, checked_at: "2026-12-16" },
+    { criterion: "syndicats", label: "Syndicats indépendants dans les usines", status: "non_demontre", counts: true, points: 0, detail: "Syndicats indépendants dans les usines : aucune preuve publique démontrée.", source_url: "https://ateliernord.com/", source_title: "Site de la marque", source_period: null, checked_at: "2026-12-16" },
+    { criterion: "accord", label: "Accord contraignant signé avec des syndicats", status: "oui", counts: true, points: 1, detail: "Accord contraignant signé avec des syndicats : démontré (lien envoyé par la marque, vérifié par VeriTrace).", source_url: "https://internationalaccord.org/signatories", source_title: "internationalaccord.org – page indiquée par la marque", source_period: null, checked_at: "2026-12-16" },
+    { criterion: "controle", label: "Contrôle par un organisme volontaire (Fair Wear, Fair Labor Association)", status: "oui", counts: false, points: 0, detail: "Contrôle par un organisme volontaire : démontré (lien envoyé par la marque, vérifié par VeriTrace). Pour information, ne compte pas dans la note.", source_url: "https://www.fairwear.org/brands/atelier-nord", source_title: "fairwear.org – page indiquée par la marque", source_period: null, checked_at: "2026-12-16" },
   ],
 };
 
@@ -98,10 +109,14 @@ test.describe("Note sociale sur la page du passeport", () => {
     await simulerPasseport(page, PASSEPORT, SOCIAL);
     await page.goto(`/#/passeport/${ID}`);
     const bloc = page.getByRole("region", { name: "Note sociale de la marque" });
-    await expect(bloc).toContainText("2 points sur 5");
+    await expect(bloc).toContainText("Total : 1 sur 5 · sources publiques");
     const liste = page.getByRole("list", { name: "Critères de la note sociale et leurs sources" });
-    await expect(liste.getByRole("listitem")).toHaveCount(3);
-    await expect(liste.getByRole("link", { name: "fairwear.org – page indiquée par la marque" })).toHaveAttribute("href", "https://www.fairwear.org/brands/atelier-nord");
+    await expect(liste.getByRole("listitem")).toHaveCount(5);
+    await expect(liste.getByRole("link", { name: "internationalaccord.org – page indiquée par la marque" })).toHaveAttribute("href", "https://internationalaccord.org/signatories");
+    // contrôle volontaire : affiché à part, pour information, sans point
+    const info = page.getByRole("region", { name: /Affiché pour information, hors calcul/ });
+    await expect(info).toContainText("Pour information : ne compte pas dans la note");
+    await expect(info.getByRole("link", { name: "fairwear.org – page indiquée par la marque" })).toHaveAttribute("href", "https://www.fairwear.org/brands/atelier-nord");
     await expect(page.getByRole("link", { name: "Vous êtes cette marque ? Envoyez vos preuves sociales" })).toHaveCount(0);
   });
 
@@ -135,7 +150,9 @@ const LISTE = {
   preuves: [
     {
       id: 3, recu_le: "2026-12-02T10:00:00Z", marque: "Bleu Coton", contact: "bonjour@bleucoton.fr", numero_entreprise: null, site: "https://bleucoton.fr/", a_controler: 1,
-      usines_url: "https://bleucoton.fr/usines", usines_note: null, controle_url: null, controle_note: null, entreprise_url: null, entreprise_note: null,
+      usines_url: "https://bleucoton.fr/usines", usines_note: null, sous_traitance_url: null, sous_traitance_note: null,
+      salaire_vital_url: null, salaire_vital_note: null, syndicats_url: null, syndicats_note: null, accord_url: null, accord_note: null,
+      controle_url: null, controle_note: null, entreprise_url: null, entreprise_note: null,
       controles: [{ niveau: "info", controle: "Liste des usines", detail: "lien vers bleucoton.fr : à ouvrir" }],
     },
   ],
@@ -195,8 +212,8 @@ test.describe("Page Équipe", () => {
     const valider = page.getByRole("button", { name: "Valider", exact: true });
     await expect(valider).toBeDisabled();
     await expect(page.getByText("Choisissez une décision pour chaque lien avant de valider.")).toBeVisible();
-    await page.getByRole("combobox", { name: "Décision : Liste des usines publiée" }).selectOption("partiel");
-    await page.getByRole("button", { name: "Valider (note sociale E)" }).click();
+    await page.getByRole("combobox", { name: "Décision : Liste publique des usines" }).selectOption("partiel");
+    await page.getByRole("button", { name: "Valider (note sociale E, 0,5 sur 5)" }).click();
     await expect(page.getByText("Preuves de Bleu Coton validées")).toBeVisible();
     expect(recus.find((r) => r.op === "valider_social")).toMatchObject({ id: 3, usines: "partiel" });
 

@@ -4,12 +4,12 @@ import { Header } from "../components/Header";
 import { IconInfo } from "../components/Icons";
 import { SocialChecksList } from "../components/SocialChecks";
 import { formatEan } from "../lib/barcode";
-import { t } from "../lib/i18n";
+import { dateLocale, t } from "../lib/i18n";
 import { fetchPassport, fetchPassportSocial, passportJson, passportLink, passportShareLink } from "../lib/outils";
 import { CONFIDENCE_LABEL, CONFIDENCE_STYLE, formatDate, formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { track } from "../lib/track";
-import { SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
+import { formatPoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import type { Grade, Passport, SocialCheck } from "../lib/types";
 import { ErrorState, LoadingState } from "./States";
 
@@ -222,7 +222,7 @@ export function PassportScreen({ id }: { id: string }) {
               <GradeBadge grade={social?.grade ?? null} size={48} round />
               <p className="strong">
                 {social?.grade && socialScore(social.checks)
-                  ? t("product.socialPoints", { points: socialScore(social.checks)!.points, max: SOCIAL_MAX_POINTS })
+                  ? t("product.socialPoints", { points: formatPoints(socialScore(social.checks)!.points, dateLocale()), max: SOCIAL_MAX_POINTS })
                   : t("passport.socialNotRated")}
               </p>
             </div>

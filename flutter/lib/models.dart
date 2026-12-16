@@ -23,6 +23,9 @@ class BreakdownItem {
 class SocialCheck {
   final String label;
   final String status; // oui | partiel | non | non_communique | non_demontre
+  // Note sociale v2 : usines | sous_traitance | salaire_vital | syndicats | accord (notés), controle | entreprise
+  // (affichés pour information, 0 point) ; absent des très anciennes données
+  final String? criterion;
   // Note sociale sourcée (marques du registre évaluées par VeriTrace) ; absents des données de démonstration
   final String? detail;
   final String? sourceUrl;
@@ -33,6 +36,7 @@ class SocialCheck {
   SocialCheck({
     required this.label,
     required this.status,
+    this.criterion,
     this.detail,
     this.sourceUrl,
     this.sourceTitle,
@@ -45,6 +49,7 @@ class SocialCheck {
   factory SocialCheck.fromJson(Map<String, dynamic> j) => SocialCheck(
         label: j['label'] as String,
         status: j['status'] as String,
+        criterion: j['criterion'] as String?,
         detail: j['detail'] as String?,
         sourceUrl: j['source_url'] as String?,
         sourceTitle: j['source_title'] as String?,

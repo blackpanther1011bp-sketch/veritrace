@@ -91,7 +91,11 @@ class _ProductScreenState extends State<ProductScreen> with WidgetsBindingObserv
     }
     final score = socialScore(checks);
     if (score != null) {
-      return tr('{points} points sur {max} · sources publiques', {'points': score.points, 'max': socialMaxPoints});
+      return tr('Total : {points} sur {max} · sources publiques', {'points': formatPoints(score.points), 'max': socialMaxPoints});
+    }
+    final sample = samplePoints(checks);
+    if (sample != null) {
+      return tr('Total : {points} sur {max} · exemple fictif', {'points': formatPoints(sample), 'max': socialMaxPoints});
     }
     for (final c in checks) {
       if (c.status == 'non' || c.status == 'non_communique' || c.status == 'non_demontre') {

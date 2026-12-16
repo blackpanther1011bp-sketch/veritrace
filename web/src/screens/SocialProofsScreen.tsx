@@ -12,17 +12,37 @@ const EMPTY: SocialProofsForm = {
   website: "",
   usines_url: "",
   usines_note: "",
+  sous_traitance_url: "",
+  sous_traitance_note: "",
+  salaire_vital_url: "",
+  salaire_vital_note: "",
+  syndicats_url: "",
+  syndicats_note: "",
+  accord_url: "",
+  accord_note: "",
   controle_url: "",
   controle_note: "",
   entreprise_url: "",
   entreprise_note: "",
 };
 
-const CRITERIA: { id: "usines" | "controle" | "entreprise"; label: Key; help: Key }[] = [
+type ProofId = "usines" | "sous_traitance" | "salaire_vital" | "syndicats" | "accord" | "controle" | "entreprise";
+type Proof = { id: ProofId; label: Key; help: Key };
+
+/** Les cinq critères de la note sociale (méthode v2). */
+const CRITERIA: Proof[] = [
   { id: "usines", label: "social.usines", help: "social.usinesHelp" },
+  { id: "sous_traitance", label: "social.sous_traitance", help: "social.sous_traitanceHelp" },
+  { id: "salaire_vital", label: "social.salaire_vital", help: "social.salaire_vitalHelp" },
+  { id: "syndicats", label: "social.syndicats", help: "social.syndicatsHelp" },
+  { id: "accord", label: "social.accord", help: "social.accordHelp" },
+];
+/** Affichés pour information, sans point : contrôles par des organismes volontaires et B Corp. */
+const INFO: Proof[] = [
   { id: "controle", label: "social.controle", help: "social.controleHelp" },
   { id: "entreprise", label: "social.entreprise", help: "social.entrepriseHelp" },
 ];
+const ALL = [...CRITERIA, ...INFO];
 
 /** Adresse complète en https (« www.marque.com » est complété) ; null si elle n'en est pas une. */
 export function toHttps(value: string): string | null {
@@ -37,7 +57,7 @@ export function toHttps(value: string): string | null {
 }
 
 /**
- * Preuves sociales d'une marque (liste des usines, contrôle indépendant, certification) : envoyées à l'équipe
+ * Preuves sociales d'une marque (cinq critères, plus deux preuves pour information) : envoyées à l'équipe
  * VeriTrace, qui les vérifie avant qu'elles comptent dans la note sociale affichée sur les passeports de la marque.
  */
 export function SocialProofsScreen() {
@@ -48,13 +68,13 @@ export function SocialProofsScreen() {
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof SocialProofsForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const badUrl = (k: "website" | "usines_url" | "controle_url" | "entreprise_url") => form[k].trim() !== "" && toHttps(form[k]) === null;
+  const badUrl = (k: "website" | `${ProofId}_url`) => form[k].trim() !== "" && toHttps(form[k]) === null;
   const missing = {
     company: form.company.trim().length < 2,
     email: !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()),
     website: toHttps(form.website) === null,
     proof: !CRITERIA.some((c) => toHttps(form[`${c.id}_url`]) !== null),
-    url: badUrl("usines_url") || badUrl("controle_url") || badUrl("entreprise_url"),
+    url: ALL.some((c) => badUrl(`${c.id}_url`)),
   };
   const valid = !Object.values(missing).some(Boolean);
 
@@ -96,6 +116,35 @@ export function SocialProofsScreen() {
   }
 
   const err = (cond: boolean, text: string) => touched && cond && <p className="field-error">{text}</p>;
+  const proofField = (c: Proof) => {
+    const urlKey = `${c.id}_url` as const;
+    const noteKey = `${c.id}_note` as const;
+    return (
+      <fieldset key={c.id} className="stack-6 social-proof">
+        <legend className="field-label">{t(c.label)}</legend>
+        <p className="muted-sm" id={`s-${c.id}-help`}>
+          {t(c.help)}
+        </p>
+        <input
+          id={`s-${c.id}`}
+          className="input"
+          type="url"
+          inputMode="url"
+          maxLength={500}
+          placeholder="https://…"
+          aria-label={t(c.label)}
+          aria-describedby={`s-${c.id}-help`}
+          aria-invalid={touched && badUrl(urlKey)}
+          value={form[urlKey]}
+          onChange={set(urlKey)}
+        />
+        {err(badUrl(urlKey), t("social.badUrl"))}
+        {form[urlKey].trim() !== "" && (
+          <input className="input" maxLength={300} placeholder={t("social.note")} aria-label={`${t(c.label)} · ${t("social.note")}`} value={form[noteKey]} onChange={set(noteKey)} />
+        )}
+      </fieldset>
+    );
+  };
   return (
     <div className="screen screen-wide">
       {header}
@@ -149,36 +198,10 @@ export function SocialProofsScreen() {
             </p>
 
             <p className="form-section">{t("social.proofs")}</p>
-            {CRITERIA.map((c) => {
-              const urlKey = `${c.id}_url` as const;
-              const noteKey = `${c.id}_note` as const;
-              return (
-                <fieldset key={c.id} className="stack-6 social-proof">
-                  <legend className="field-label">{t(c.label)}</legend>
-                  <p className="muted-sm" id={`s-${c.id}-help`}>
-                    {t(c.help)}
-                  </p>
-                  <input
-                    id={`s-${c.id}`}
-                    className="input"
-                    type="url"
-                    inputMode="url"
-                    maxLength={500}
-                    placeholder="https://…"
-                    aria-label={t(c.label)}
-                    aria-describedby={`s-${c.id}-help`}
-                    aria-invalid={touched && badUrl(urlKey)}
-                    value={form[urlKey]}
-                    onChange={set(urlKey)}
-                  />
-                  {err(badUrl(urlKey), t("social.badUrl"))}
-                  {form[urlKey].trim() !== "" && (
-                    <input className="input" maxLength={300} placeholder={t("social.note")} aria-label={`${t(c.label)} · ${t("social.note")}`} value={form[noteKey]} onChange={set(noteKey)} />
-                  )}
-                </fieldset>
-              );
-            })}
+            {CRITERIA.map(proofField)}
             {err(missing.proof, t("social.proofMissing"))}
+            <p className="form-section">{t("social.infoTitle")}</p>
+            {INFO.map(proofField)}
 
             <aside className="note">
               <IconInfo size={20} />

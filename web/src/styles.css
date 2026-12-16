@@ -965,3 +965,4 @@ fieldset.role-choice legend { padding: 0; margin-bottom: 4px; }
   .et-fiab-liste .et-fiab { justify-self: start; }
 }
 .et-suite { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--muted-2); }
+.social-info-title { margin: 6px 4px 0; }

@@ -12,9 +12,21 @@ export interface BreakdownItem {
   share: number;
 }
 
+/** Note sociale v2 (5 critères notés) ; controle et entreprise : affichés pour information, 0 point. */
+export type SocialCriterion =
+  | "usines"
+  | "sous_traitance"
+  | "salaire_vital"
+  | "syndicats"
+  | "accord"
+  | "controle"
+  | "entreprise";
+
 export interface SocialCheck {
   label: string;
   status: CheckStatus;
+  /** critère de la méthode (absent des très anciennes données) */
+  criterion?: SocialCriterion;
   // Note sociale sourcée (marques du registre évaluées par VeriTrace) ; absents des données de démonstration
   detail?: string;
   source_url?: string;

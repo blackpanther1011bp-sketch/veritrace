@@ -3,10 +3,10 @@ import { Header } from "../components/Header";
 import { IconArrow, IconInfo } from "../components/Icons";
 import { SocialChecksList } from "../components/SocialChecks";
 import { GradeMethodCard, SourcesCard } from "../components/Sources";
-import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT, STATUS_LABEL, STATUS_STYLE } from "../lib/grades";
-import { t } from "../lib/i18n";
+import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT } from "../lib/grades";
+import { dateLocale, t } from "../lib/i18n";
 import { navigate } from "../lib/router";
-import { isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
+import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 import { useProduct } from "./ProductScreen";
@@ -20,11 +20,15 @@ function socialNote(product: Product): string {
   }
   if (!isSourced(checks)) {
     const points = samplePoints(checks);
-    return points === null ? t("details.socialDemo") : t("details.socialDemoScore", { points, max: SOCIAL_MAX_POINTS });
+    return points === null
+      ? t("details.socialDemo")
+      : t("details.socialDemoScore", { points: formatPoints(points, dateLocale()), max: SOCIAL_MAX_POINTS });
   }
   const score = socialScore(checks);
   return t("details.socialScore", {
-    score: score ? t("details.socialPoints", { points: score.points, max: SOCIAL_MAX_POINTS }) : t("details.socialScale"),
+    score: score
+      ? t("details.socialPoints", { points: formatPoints(score.points, dateLocale()), max: SOCIAL_MAX_POINTS })
+      : t("details.socialScale"),
   });
 }
 
@@ -103,22 +107,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
         ) : (
           <>
             <p className="lead">{t("details.socialLead", { brand: product.brand.name })}</p>
-            {isSourced(product.brand.social_checks) ? (
-              <SocialChecksList checks={product.brand.social_checks} />
-            ) : (
-              product.brand.social_checks.length > 0 && (
-                <section className="card info-list">
-                  {product.brand.social_checks.map((check) => (
-                    <div key={check.label} className="info-row">
-                      <span className="info-label">{check.label}</span>
-                      <span className="status-pill" style={STATUS_STYLE[check.status]}>
-                        {STATUS_LABEL[check.status]}
-                      </span>
-                    </div>
-                  ))}
-                </section>
-              )
-            )}
+            {product.brand.social_checks.length > 0 && <SocialChecksList checks={product.brand.social_checks} />}
             <aside className="note">
               <IconInfo size={20} />
               <p>
