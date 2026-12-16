@@ -85,6 +85,14 @@ export interface TeamSocial {
   a_controler: number;
   usines_url: string | null;
   usines_note: string | null;
+  sous_traitance_url: string | null;
+  sous_traitance_note: string | null;
+  salaire_vital_url: string | null;
+  salaire_vital_note: string | null;
+  syndicats_url: string | null;
+  syndicats_note: string | null;
+  accord_url: string | null;
+  accord_note: string | null;
   controle_url: string | null;
   controle_note: string | null;
   entreprise_url: string | null;
@@ -114,6 +122,9 @@ export interface TeamList {
 }
 
 export type SocialChoice = "oui" | "partiel" | "non_demontre";
+/** Critères d'un dépôt : les cinq notés (méthode v2), puis contrôle et entreprise, pour information (0 point). */
+export type SocialProofId = "usines" | "sous_traitance" | "salaire_vital" | "syndicats" | "accord" | "controle" | "entreprise";
+export type SocialChoices = Partial<Record<SocialProofId, SocialChoice>>;
 
 type Op =
   | { op: "liste" }
@@ -121,7 +132,7 @@ type Op =
   | { op: "refuser"; id: string; motif: string }
   | { op: "justificatifs"; id: string }
   | { op: "publier"; id: string }
-  | { op: "valider_social"; id: number; usines?: SocialChoice; controle?: SocialChoice; entreprise?: SocialChoice; motif: string }
+  | ({ op: "valider_social"; id: number; motif: string } & SocialChoices)
   | { op: "refuser_social"; id: number; motif: string };
 
 export function teamList(code: string): Promise<TeamList & { ok: true }> {
@@ -140,11 +151,16 @@ export async function teamAction(code: string, action: Exclude<Op, { op: "liste"
   return r.message;
 }
 
-/** Note sociale qu'obtiendrait la marque avec ces choix (même barème que la base). */
-export function gradeFor(choices: Partial<Record<"usines" | "controle" | "entreprise", SocialChoice>>): string {
-  const pts = (c: SocialChoice | undefined, heavy: boolean) => (c === "oui" ? (heavy ? 2 : 1) : c === "partiel" && heavy ? 1 : 0);
-  const total = pts(choices.usines, true) + pts(choices.controle, true) + pts(choices.entreprise, false);
-  return total >= 5 ? "A" : total === 4 ? "B" : total === 3 ? "C" : total === 2 ? "D" : "E";
+/** Note sociale qu'obtiendrait la marque avec ces choix (même barème que la base : oui 1, partiel 0,5 sauf pour
+ *  l'accord ; contrôle et entreprise ne comptent pas). */
+export function socialTotal(choices: SocialChoices): number {
+  const pts = (c: SocialChoice | undefined, partial: boolean) => (c === "oui" ? 1 : c === "partiel" && partial ? 0.5 : 0);
+  return pts(choices.usines, true) + pts(choices.sous_traitance, true) + pts(choices.salaire_vital, true) + pts(choices.syndicats, true) + pts(choices.accord, false);
+}
+
+export function gradeFor(choices: SocialChoices): string {
+  const total = socialTotal(choices);
+  return total >= 4.5 ? "A" : total >= 3.5 ? "B" : total >= 2.5 ? "C" : total >= 1.5 ? "D" : "E";
 }
 
 /** « Objet : … » en première ligne du texte de demande de justificatifs → sujet et corps d'un e-mail. */

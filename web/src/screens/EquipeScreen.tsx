@@ -44,6 +44,8 @@ import {
   type Control,
   type Level,
   type SocialChoice,
+  type SocialChoices,
+  socialTotal,
   type TeamDecision,
   type TeamList,
   type TeamPassport,
@@ -250,14 +252,19 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
   );
 }
 
+// Note sociale v2 : cinq critères notés, puis deux preuves affichées pour information (0 point)
 const CRITERIA = [
-  { id: "usines", label: "Liste des usines publiée", partial: true },
-  { id: "controle", label: "Contrôle indépendant des usines", partial: true },
-  { id: "entreprise", label: "Certification sociale (B Corp)", partial: false },
+  { id: "usines", label: "Liste publique des usines", partial: true, info: false },
+  { id: "sous_traitance", label: "Sous-traitance déclarée", partial: true, info: false },
+  { id: "salaire_vital", label: "Salaire vital", partial: true, info: false },
+  { id: "syndicats", label: "Syndicats indépendants dans les usines", partial: true, info: false },
+  { id: "accord", label: "Accord contraignant signé avec des syndicats", partial: false, info: false },
+  { id: "controle", label: "Contrôle par un organisme volontaire (pour information, 0 point)", partial: true, info: true },
+  { id: "entreprise", label: "Certification B Corp (pour information, 0 point)", partial: false, info: true },
 ] as const;
 
 function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run }) {
-  const [choices, setChoices] = useState<Partial<Record<"usines" | "controle" | "entreprise", SocialChoice>>>({});
+  const [choices, setChoices] = useState<SocialChoices>({});
   const [motif, setMotif] = useState("");
   const missingChoice = CRITERIA.some((c) => s[`${c.id}_url`] && !choices[c.id]);
 
@@ -303,7 +310,7 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
                   </select>
                 </>
               ) : (
-                <span className="muted-sm">Aucun lien : non démontré</span>
+                <span className="muted-sm">{c.info ? "Aucun lien : rien n'est affiché" : "Aucun lien : non démontré"}</span>
               )}
             </li>
           );
@@ -321,7 +328,7 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
       {missingChoice && <p className="muted-sm">Choisissez une décision pour chaque lien avant de valider.</p>}
       <div className="sources-links">
         <button type="button" className="btn btn-primary" disabled={missingChoice} onClick={() => run(() => teamAction(code, { op: "valider_social", id: s.id, ...choices, motif }))}>
-          {missingChoice ? "Valider" : `Valider (note sociale ${gradeFor(choices)})`}
+          {missingChoice ? "Valider" : `Valider (note sociale ${gradeFor(choices)}, ${String(socialTotal(choices)).replace(".", ",")} sur 5)`}
         </button>
         <button type="button" className="btn btn-outline" onClick={() => run(() => teamAction(code, { op: "refuser_social", id: s.id, motif }))}>
           Refuser

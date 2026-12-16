@@ -151,6 +151,15 @@ export interface SocialProofsForm {
   website: string;
   usines_url: string;
   usines_note: string;
+  sous_traitance_url: string;
+  sous_traitance_note: string;
+  salaire_vital_url: string;
+  salaire_vital_note: string;
+  syndicats_url: string;
+  syndicats_note: string;
+  accord_url: string;
+  accord_note: string;
+  /** pour information (0 point) */
   controle_url: string;
   controle_note: string;
   entreprise_url: string;

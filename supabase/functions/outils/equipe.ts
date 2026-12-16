@@ -25,7 +25,9 @@ export function httpsUrl(v: unknown, max = 500): string | null {
   return href.length <= max ? href : null;
 }
 
-export const SOCIAL_CRITERIA = ["usines", "controle", "entreprise"] as const;
+/** Note sociale v2 : cinq critères notés ; controle et entreprise sont affichés pour information (0 point). */
+export const SCORED_CRITERIA = ["usines", "sous_traitance", "salaire_vital", "syndicats", "accord"] as const;
+export const SOCIAL_CRITERIA = [...SCORED_CRITERIA, "controle", "entreprise"] as const;
 export type SocialCriterion = (typeof SOCIAL_CRITERIA)[number];
 
 export interface SocialInput {
@@ -35,6 +37,14 @@ export interface SocialInput {
   website: string;
   usines_url: string | null;
   usines_note: string | null;
+  sous_traitance_url: string | null;
+  sous_traitance_note: string | null;
+  salaire_vital_url: string | null;
+  salaire_vital_note: string | null;
+  syndicats_url: string | null;
+  syndicats_note: string | null;
+  accord_url: string | null;
+  accord_note: string | null;
   controle_url: string | null;
   controle_note: string | null;
   entreprise_url: string | null;
@@ -43,11 +53,16 @@ export interface SocialInput {
 
 const LABELS: Record<SocialCriterion, string> = {
   usines: "la liste des usines",
-  controle: "le contrôle indépendant des usines",
-  entreprise: "la certification sociale",
+  sous_traitance: "la sous-traitance",
+  salaire_vital: "le salaire vital",
+  syndicats: "les syndicats dans les usines",
+  accord: "l'accord signé avec des syndicats",
+  controle: "le contrôle par un organisme volontaire",
+  entreprise: "la certification B Corp",
 };
 
-/** Preuves sociales envoyées par une marque : au moins un lien https, adresses et numéro au bon format. */
+/** Preuves sociales envoyées par une marque : au moins un lien https pour un des cinq critères notés, adresses et
+ *  numéro au bon format. */
 export function validateSocial(body: Record<string, unknown>): SocialInput {
   const company = text(body.company, 120);
   if (!company || company.length < 2) throw new LabelError("marque", "Indiquez le nom de la marque.");
@@ -63,7 +78,9 @@ export function validateSocial(body: Record<string, unknown>): SocialInput {
   if (!website) throw new LabelError("site", "Indiquez l'adresse du site de la marque (https://…).");
   const input: SocialInput = {
     company, email, company_number, website,
-    usines_url: null, usines_note: null, controle_url: null, controle_note: null, entreprise_url: null, entreprise_note: null,
+    usines_url: null, usines_note: null, sous_traitance_url: null, sous_traitance_note: null,
+    salaire_vital_url: null, salaire_vital_note: null, syndicats_url: null, syndicats_note: null,
+    accord_url: null, accord_note: null, controle_url: null, controle_note: null, entreprise_url: null, entreprise_note: null,
   };
   for (const c of SOCIAL_CRITERIA) {
     const raw = body[`${c}_url`];
@@ -74,8 +91,8 @@ export function validateSocial(body: Record<string, unknown>): SocialInput {
     input[`${c}_url`] = url;
     input[`${c}_note`] = url ? text(body[`${c}_note`], 300) : null;
   }
-  if (!input.usines_url && !input.controle_url && !input.entreprise_url) {
-    throw new LabelError("preuve", "Donnez au moins un lien vers une preuve publique.");
+  if (!SCORED_CRITERIA.some((c) => input[`${c}_url`])) {
+    throw new LabelError("preuve", "Donnez au moins un lien vers une preuve publique pour un des cinq critères.");
   }
   return input;
 }

@@ -125,14 +125,20 @@ class _DetailsScreenState extends State<DetailsScreen> {
           "Note sociale non évaluée : aucune source publique vérifiable pour cette marque. La note globale reflète donc uniquement l'environnement.");
     }
     if (!isSourcedChecks(checks)) {
+      final sample = samplePoints(checks);
+      if (sample != null) {
+        return tr(
+            "Données d'exemple, fictives et sans source : elles suivent la méthode de la note sociale, avec les cinq critères et le même barème (total : {points} sur {max}).",
+            {'points': formatSocialPoints(sample), 'max': socialMaxPoints});
+      }
       return tr("Données d'exemple, fictives et sans source : elles ne suivent pas la méthode de la note sociale sourcée.");
     }
     final score = socialScore(checks);
     final total = score == null
         ? tr('barème')
-        : tr('{points} points sur {max}', {'points': score.points, 'max': socialMaxPoints});
+        : tr('{points} sur {max}', {'points': formatSocialPoints(score.points), 'max': socialMaxPoints});
     return tr(
-        "Note sociale VeriTrace : {total} d'après les preuves publiques ci-dessus. Elle mesure ce que la marque rend public et vérifiable (usines, contrôles, certification), pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.",
+        "Note sociale VeriTrace : {total} d'après les preuves publiques ci-dessus. Cinq critères comptent (usines, sous-traitance, salaire vital, syndicats, accord avec des syndicats) : 1 point si c'est démontré, 0,5 en partie. Elle mesure ce que la marque rend public et vérifiable, pas les conditions de travail dans chaque usine. « Non démontré » : aucune preuve trouvée par VeriTrace.",
         {'total': total});
   }
 
@@ -156,6 +162,20 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 color: (statusStyle[c.status] ?? statusStyle['non_communique']!).$1)),
       );
 
+  /// Points du critère, ou « pour information » (contrôles volontaires, B Corp : 0 point).
+  List<Widget> _pointsLine(SocialCheck c) {
+    if (c.criterion == null) return const [];
+    final text = isScored(c)
+        ? tr('{points} point sur 1', {'points': formatSocialPoints(socialPoints(c))})
+        : tr('Pour information : ne compte pas dans la note');
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(text, style: const TextStyle(fontSize: 13, color: VT.muted2)),
+      ),
+    ];
+  }
+
   /// Un critère sourcé : statut, détail, source cliquable, date du document et date de vérification.
   Widget _sourcedCheck(SocialCheck c) {
     final period = formatPeriod(c.sourcePeriod);
@@ -173,6 +193,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               _pill(c),
             ],
           ),
+          ..._pointsLine(c),
           if (c.detail != null) ...[
             const SizedBox(height: 6),
             Text(db(c.detail), style: const TextStyle(fontSize: 13, color: VT.muted2, height: 1.35)),
@@ -221,10 +242,16 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 else
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Text(db(c.label), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
-                        _pill(c),
+                        Row(
+                          children: [
+                            Expanded(child: Text(db(c.label), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
+                            _pill(c),
+                          ],
+                        ),
+                        ..._pointsLine(c),
                       ],
                     ),
                   ),

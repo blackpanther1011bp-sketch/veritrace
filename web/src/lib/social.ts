@@ -1,16 +1,41 @@
-// Note sociale sourcée (méthode v1, docs/methode-note-sociale.md) : même barème que la fonction SQL registry_social,
-// pour expliquer la note à l'écran (« 4 points sur 5 »). Aucune dépendance au navigateur : testé avec Node.
+// Note sociale sourcée, méthode v2 (docs/methode-note-sociale.md, retours d'achACT du 16 décembre 2026) : même barème
+// que la fonction SQL social_json, pour expliquer la note à l'écran (« 3,5 points sur 5 »). Aucune dépendance au
+// navigateur : testé avec Node.
 
-import type { Grade, SocialCheck } from "./types";
+import type { Grade, SocialCheck, SocialCriterion } from "./types";
 
 export const SOCIAL_MAX_POINTS = 5;
 
-/** Points d'un critère : usines et contrôle (oui 2, partiel 1), certification de l'entreprise (oui 1). */
-export function socialPoints(check: SocialCheck, index: number): number {
-  const heavy = index < 2; // ordre fixe renvoyé par la base : usines, contrôle, entreprise
-  if (check.status === "oui") return heavy ? 2 : 1;
-  if (check.status === "partiel") return heavy ? 1 : 0;
+/** Les cinq critères notés, dans l'ordre d'affichage. */
+export const SOCIAL_CRITERIA = ["usines", "sous_traitance", "salaire_vital", "syndicats", "accord"] as const;
+/** Affichés pour information, hors calcul (0 point) : contrôles par des organismes volontaires, B Corp. */
+export const SOCIAL_INFO_CRITERIA = ["controle", "entreprise"] as const;
+/** Critères notés oui ou non seulement (pas de « partiel »). */
+export const NO_PARTIAL: readonly SocialCriterion[] = ["accord", "entreprise"];
+
+/** Le critère compte-t-il dans la note ? */
+export function isScored(check: SocialCheck): boolean {
+  return (SOCIAL_CRITERIA as readonly string[]).includes(check.criterion ?? "");
+}
+
+/** Points d'un critère : oui 1, partiel 0,5, non démontré 0 ; 0 pour un critère affiché pour information. */
+export function socialPoints(check: SocialCheck): number {
+  if (!isScored(check)) return 0;
+  if (check.status === "oui") return 1;
+  if (check.status === "partiel" && !NO_PARTIAL.includes(check.criterion!)) return 0.5;
   return 0;
+}
+
+/** Lettre d'un total sur 5 : A 4,5 à 5 · B 3,5 à 4 · C 2,5 à 3 · D 1,5 à 2 · E 0 à 1. */
+export function gradeForPoints(points: number): Grade {
+  return points >= 4.5 ? "A" : points >= 3.5 ? "B" : points >= 2.5 ? "C" : points >= 1.5 ? "D" : "E";
+}
+
+/** Total des cinq critères notés, ou null s'il en manque un. */
+function scoredTotal(checks: SocialCheck[]): number | null {
+  const scored = checks.filter(isScored);
+  if (new Set(scored.map((c) => c.criterion)).size !== SOCIAL_CRITERIA.length) return null;
+  return scored.reduce((sum, c) => sum + socialPoints(c), 0);
 }
 
 /** Critères sourcés : ceux qui portent une source (les données de démonstration n'en ont pas). */
@@ -18,19 +43,31 @@ export function isSourced(checks: SocialCheck[]): boolean {
   return checks.length > 0 && checks.every((c) => typeof c.source_url === "string" && c.source_url.startsWith("https://"));
 }
 
-/** Points des trois preuves sans exiger de source : données d'exemple (fictives) qui suivent le même barème.
- *  null s'il n'y a pas exactement trois critères (anciennes données d'exemple). */
+/** Points des cinq critères sans exiger de source : données d'exemple (fictives) qui suivent le même barème.
+ *  null s'il manque un des cinq critères notés (anciennes données d'exemple). */
 export function samplePoints(checks: SocialCheck[]): number | null {
-  if (checks.length !== 3) return null;
-  return checks.reduce((sum, c, i) => sum + socialPoints(c, i), 0);
+  return scoredTotal(checks);
 }
 
-/** Total et note d'après le barème ; null si les trois critères n'ont pas tous été vérifiés. */
+/** Total et note d'après le barème ; null si les cinq critères n'ont pas tous été vérifiés avec une source. */
 export function socialScore(checks: SocialCheck[]): { points: number; grade: Grade } | null {
-  if (checks.length !== 3 || !isSourced(checks)) return null;
-  const points = checks.reduce((sum, c, i) => sum + socialPoints(c, i), 0);
-  const grade: Grade = points >= 5 ? "A" : points === 4 ? "B" : points === 3 ? "C" : points === 2 ? "D" : "E";
-  return { points, grade };
+  if (!isSourced(checks)) return null;
+  const points = scoredTotal(checks);
+  return points === null ? null : { points, grade: gradeForPoints(points) };
+}
+
+/** Critères notés d'abord (ordre de la méthode), puis ceux affichés pour information. */
+export function splitChecks(checks: SocialCheck[]): { scored: SocialCheck[]; info: SocialCheck[] } {
+  const rank = (c: SocialCheck) => (SOCIAL_CRITERIA as readonly string[]).indexOf(c.criterion ?? "");
+  return {
+    scored: checks.filter(isScored).sort((a, b) => rank(a) - rank(b)),
+    info: checks.filter((c) => !isScored(c)),
+  };
+}
+
+/** « 3,5 » en français, « 3.5 » en anglais : nombre de points dans la langue de l'interface. */
+export function formatPoints(points: number, locale = "fr-FR"): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(points);
 }
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];

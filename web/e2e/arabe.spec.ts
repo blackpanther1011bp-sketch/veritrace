@@ -111,16 +111,17 @@ test.describe("Note sociale sourcée en arabe", () => {
     await simulerSupabase(page, { produit: PRODUIT_SOCIAL_SOURCE });
     await page.goto(`/#/p/${PRODUIT_SOCIAL_SOURCE.ean}/details?onglet=social`);
     const liste = page.getByRole("list", { name: ar["details.socialChecksAria"] });
-    await expect(liste.getByRole("listitem")).toHaveCount(3);
+    await expect(liste.getByRole("listitem")).toHaveCount(5);
     await expect(liste).toContainText(ar["status.non_demontre"]);
-    await expect(liste).toContainText("(غشت 2022)");
-    await expect(liste).toContainText("تم التحقق في 5 نونبر 2026");
+    await expect(liste).toContainText(ar["criterion.salaire_vital"]);
+    await expect(liste).toContainText("(أبريل 2025)");
+    await expect(liste).toContainText("تم التحقق في 16 دجنبر 2026");
     // le titre de la source (donnée de la base) reste tel quel, le lien aussi
-    await expect(liste.getByRole("link", { name: "Fair Wear – fiche de la marque ARMEDANGELS" })).toHaveAttribute(
+    await expect(liste.getByRole("link", { name: "ARMEDANGELS Impact Report 2025 – Traceability & Transparency" })).toHaveAttribute(
       "href",
-      "https://www.fairwear.org/brands/armedangels/",
+      "https://impactreport25.armedangels.com/?p=12",
     );
-    await expect(page.getByText("4 من 5", { exact: false })).toBeVisible();
+    await expect(page.getByText("2,5 من 5", { exact: false })).toBeVisible();
 
     await page.evaluate(axeSource);
     const violations = await page.evaluate(async () => {
@@ -133,7 +134,7 @@ test.describe("Note sociale sourcée en arabe", () => {
 
     // la fiche résume la note sociale en arabe
     await page.goto(`/#/p/${PRODUIT_SOCIAL_SOURCE.ean}`);
-    await expect(page.getByText("النقاط: 4 من 5", { exact: false })).toBeVisible();
+    await expect(page.getByText("المجموع: 2,5 من 5", { exact: false })).toBeVisible();
   });
 });
 
