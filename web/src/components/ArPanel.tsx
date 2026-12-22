@@ -24,6 +24,16 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
     let alive = true;
     let models: PanelModels | null = null;
     let mv: ModelViewer | null = null;
+    let swing = 0;
+    /** Léger balancement de gauche à droite : on voit le relief sans jamais perdre la note de vue. */
+    const sway = (viewer: ModelViewer) => {
+      const start = performance.now();
+      const step = (now: number) => {
+        viewer.setAttribute("camera-orbit", `${(-14 * Math.cos((now - start) / 1900)).toFixed(2)}deg 82deg 92%`);
+        swing = requestAnimationFrame(step);
+      };
+      swing = requestAnimationFrame(step);
+    };
     track("ar3d_view", { ean: product.ean, grade: product.global_grade });
     (async () => {
       try {
@@ -40,16 +50,17 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
           // consigne lue par les lecteurs d'écran (sinon en anglais : « Use mouse, touch or arrow keys to move »)
           a11y: JSON.stringify({ "interaction-prompt": t("ar3d.controls") }),
           ar: "",
+          // l'afficheur 3D place son image depuis la gauche : en arabe (droite à gauche), le panneau sortait du cadre
+          dir: "ltr",
           "ar-modes": "webxr quick-look",
           "ar-placement": "floor",
           "camera-controls": "",
           "touch-action": "pan-y",
-          "camera-orbit": "-28deg 76deg auto",
+          "camera-orbit": "-14deg 82deg 92%",
           "shadow-intensity": "1",
           "interaction-prompt": "none",
           exposure: "1",
-          // le panneau tourne doucement : on voit le relief ; il s'arrête dès qu'on le touche
-          ...(still ? {} : { autoplay: "", "auto-rotate": "", "rotation-per-second": "14deg", "auto-rotate-delay": "900" }),
+          ...(still ? {} : { autoplay: "" }),
         };
         for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
         mv.className = "ar3d-viewer";
@@ -62,6 +73,11 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
           if (!alive || !mv) return;
           setCanAR(mv.canActivateAR);
           setStatus("ready");
+          if (!still) sway(mv);
+        });
+        // une main sur le panneau : il s'arrête de se balancer
+        mv.addEventListener("camera-change", (e) => {
+          if ((e as CustomEvent<{ source: string }>).detail?.source === "user-interaction") cancelAnimationFrame(swing);
         });
         mv.addEventListener("error", () => alive && setStatus("error"));
         mv.addEventListener("ar-status", (e) => {
@@ -78,6 +94,7 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
     })();
     return () => {
       alive = false;
+      cancelAnimationFrame(swing);
       mv?.remove();
       if (models) {
         URL.revokeObjectURL(models.glb);

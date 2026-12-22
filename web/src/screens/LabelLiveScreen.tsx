@@ -7,8 +7,9 @@ import { CATEGORIES } from "../lib/contribute";
 import { VERDICT } from "../lib/grades";
 import { identify } from "../lib/identify";
 import { t, tv } from "../lib/i18n";
-import { compositionInText, labelLines, type Rect } from "../lib/labelLive";
-import { createOcrWorker } from "../lib/ocr";
+import { prepareLabel, type PreparedLabel } from "../lib/labelCanvas";
+import { compositionInText, compositionLabel, compositionMemory, compositionPreview, labelLines, textForServer, type Part, type Rect } from "../lib/labelLive";
+import { createOcrWorker, READ_LABEL } from "../lib/ocr";
 import { readLabel, ServiceError } from "../lib/outils";
 import { goBack, navigate } from "../lib/router";
 import { addToHistory } from "../lib/storage";
@@ -72,17 +73,25 @@ function grabVisible(video: HTMLVideoElement, view: Size, canvas: HTMLCanvasElem
   return { canvas, sx, sy, k };
 }
 
-function toScreen(r: Rect, f: Frame, video: HTMLVideoElement, view: Size): Box {
+/** Lignes lues dans l'image redressée → cadre droit à l'écran, qui entoure l'étiquette même penchée. */
+function toScreen(r: Rect, ready: PreparedLabel, f: Frame, video: HTMLVideoElement, view: Size): Box {
+  const corners = [ready.toSource(r.x0, r.y0), ready.toSource(r.x1, r.y0), ready.toSource(r.x1, r.y1), ready.toSource(r.x0, r.y1)];
   const pts = mapToView(
-    [
-      { x: f.sx + r.x0 / f.k, y: f.sy + r.y0 / f.k },
-      { x: f.sx + r.x1 / f.k, y: f.sy + r.y1 / f.k },
-    ],
+    corners.map((p) => ({ x: f.sx + p.x / f.k, y: f.sy + p.y / f.k })),
     { width: video.videoWidth, height: video.videoHeight },
     view,
   );
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
   const pad = 10;
-  return { left: pts[0].x - pad, top: pts[0].y - pad, right: pts[1].x + pad, bottom: pts[1].y + pad };
+  return { left: Math.min(...xs) - pad, top: Math.min(...ys) - pad, right: Math.max(...xs) + pad, bottom: Math.max(...ys) + pad };
+}
+
+/** Composition lue en entier, avec l'image qui l'a donnée : envoyée dès que le type de vêtement est connu. */
+interface Reading {
+  parts: Part[];
+  text: string;
+  photo: HTMLCanvasElement;
 }
 
 export default function LabelLiveScreen({ ean }: { ean: string | null }) {
@@ -110,6 +119,10 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
   const live = useRef({ category, phase, lastSentAt: 0, lastSent: "" });
   live.current.category = category;
   live.current.phase = phase;
+  // étiquette lue avant le choix du type de vêtement : gardée, puis envoyée au moment du choix
+  const waiting = useRef<Reading | null>(null);
+  const sendRef = useRef<(r: Reading) => void>(() => undefined);
+  const memory = useRef(compositionMemory());
 
   useEffect(() => {
     track("label_live_start", ean ? { ean } : {});
@@ -138,6 +151,10 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     let timer = 0;
     let worker: Awaited<ReturnType<typeof createOcrWorker>> | null = null;
     const canvas = document.createElement("canvas");
+    const ready = document.createElement("canvas");
+    // sens de lecture : le dernier qui a donné du texte, sinon l'opposé de celui qui vient d'échouer
+    let turn = 0;
+    let attempt = 0;
 
     const measure = () => {
       const el = rootRef.current;
@@ -147,17 +164,18 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     measure();
     window.addEventListener("resize", measure);
 
-    async function send(frame: Frame, text: string, key: string) {
+    async function send({ parts, text, photo: image }: Reading) {
       const cat = live.current.category;
       if (!cat) return;
-      live.current.lastSent = key;
+      waiting.current = null;
+      live.current.lastSent = compositionPreview(parts);
       live.current.lastSentAt = Date.now();
       setPhase("sending");
       try {
         const photo = await new Promise<Blob>((resolve, reject) =>
-          frame.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("image"))), "image/jpeg", 0.82),
+          image.toBlob((b) => (b ? resolve(b) : reject(new Error("image"))), "image/jpeg", 0.82),
         );
-        const r = await readLabel({ photo, text, category: cat, ean, brand: "" });
+        const r = await readLabel({ photo, text: textForServer(parts, text), category: cat, ean, brand: "" });
         if (cancelled) return;
         navigator.vibrate?.(40);
         track("label_live_read", { ean: r.product.ean, grade: r.product.global_grade });
@@ -179,6 +197,8 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       }
     }
 
+    sendRef.current = (r) => void send(r);
+
     async function loop() {
       if (cancelled) return;
       const video = videoRef.current;
@@ -187,24 +207,34 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
         const frame = grabVisible(video, viewRef.current, canvas);
         if (frame) {
           try {
-            const { data } = await worker.recognize(frame.canvas, {}, { text: true, blocks: true });
+            const prepared = prepareLabel(frame.canvas, ready, turn, attempt);
+            const { data } = await worker.recognize(ready, {}, { text: true, blocks: true });
             if (cancelled) return;
+            const c = compositionInText(data.text ?? "");
+            turn = c.seen ? prepared.angle : prepared.angle + 180;
+            // lecture incomplète : réglages un peu différents à l'image suivante
+            attempt = c.complete ? 0 : attempt + 1;
             const lines = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
             const rect = labelLines(lines);
-            setBox(rect ? toScreen(rect, frame, video, viewRef.current) : null);
+            setBox(rect ? toScreen(rect, prepared, frame, video, viewRef.current) : null);
             if (live.current.phase === "scanning") {
-              const c = compositionInText(data.text ?? "");
+              const together = memory.current.add(c.partial);
+              const parts = c.parts ?? together;
               setSeen(c.seen);
-              if (c.preview) setPreview(c.preview);
-              const key = c.preview ?? "";
-              const tooSoon = key === live.current.lastSent && Date.now() - live.current.lastSentAt < RETRY_AFTER_MS;
-              if (c.complete && live.current.category && !tooSoon) {
-                // copie de l'image : le canvas est réutilisé pour l'image suivante
-                const copy = document.createElement("canvas");
-                copy.width = frame.canvas.width;
-                copy.height = frame.canvas.height;
-                copy.getContext("2d")!.drawImage(frame.canvas, 0, 0);
-                void send({ ...frame, canvas: copy }, data.text ?? "", key);
+              if (parts) {
+                const key = compositionPreview(parts);
+                setPreview(compositionLabel(parts));
+                const tooSoon = key === live.current.lastSent && Date.now() - live.current.lastSentAt < RETRY_AFTER_MS;
+                if (!tooSoon) {
+                  // copie de l'image : le canvas est réutilisé pour l'image suivante
+                  const copy = document.createElement("canvas");
+                  copy.width = frame.canvas.width;
+                  copy.height = frame.canvas.height;
+                  copy.getContext("2d")!.drawImage(frame.canvas, 0, 0);
+                  const reading: Reading = { parts, text: data.text ?? "", photo: copy };
+                  if (live.current.category) void send(reading);
+                  else waiting.current = reading;
+                }
               }
             }
           } catch {
@@ -245,6 +275,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       setTorchState({ available: torchAvailable(stream), on: false });
       try {
         worker = await createOcrWorker();
+        await worker.setParameters(READ_LABEL as never);
       } catch {
         if (!cancelled) {
           setMessage(t("live.engineFailed"));
@@ -273,6 +304,8 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
 
   function chooseCategory(c: string) {
     setCategory(c);
+    live.current.category = c;
+    if (waiting.current && phase === "scanning") sendRef.current(waiting.current);
     try {
       localStorage.setItem(CATEGORY_KEY, c);
     } catch {
@@ -287,6 +320,8 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     setSeen(false);
     setSlow(false);
     live.current.lastSent = "";
+    waiting.current = null;
+    memory.current.clear();
     setPhase("scanning");
   }
 

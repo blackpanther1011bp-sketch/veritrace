@@ -346,6 +346,7 @@ export const es: Dict = {
   // Escáner (cámara)
   "ar.aim": "Apunta a la etiqueta",
   "ar.best": "Lo mejor aquí: {name} ({grade})",
+  "ar.addSecond": "Pon otra prenda al lado: la mejor valorada recibe la corona.",
   "ar.compare": "Comparar {n}",
   "ar.hint": "Apunta a uno o varios códigos de barras: la nota aparece encima, y el mejor del perchero recibe una corona.",
   "ar.helpTipsTitle": "El código de barras aún no se ha leído",

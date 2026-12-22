@@ -6,9 +6,69 @@
 // Le serveur (fonction « outils ») refait la lecture complète et calcule la note avec Ecobalyse.
 // Aucune dépendance au navigateur : testé avec Node (labelLive.test.ts).
 
-/** Mots de matières courants sur les étiquettes (texte en minuscules, sans accents). */
-const MATERIAL =
-  /\b(cot+on|coton|algodon|cotone|baumwolle|katoen|algodao|pamuk|bawelna|polyest\w*|poliest\w*|elast\w*|spandex|lycra|viscos\w*|viskos\w*|viskoz|rayon\w*|modal|lyocell|tencel|linen|lin|lino|leinen|linho|keten|wool|laine|lana|wolle|yun|merino\w*|acryl\w*|acril\w*|akrilik|polyamid\w*|poliamid\w*|poliammid\w*|nylon|naylon|hemp|chanvre|jute|polypropyl\w*|silk|soie|seda|seta|seide|cashmere|cachemire|leather|cuir)\b/;
+/**
+ * Matières courantes des étiquettes, dans les langues les plus fréquentes (minuscules, sans accents), regroupées sous
+ * un nom unique compris par le serveur. Matières refusées par la méthode officielle comprises : le serveur l'explique.
+ */
+const MATERIALS: Record<string, string> = {
+  cotton: "cotton coton algodon cotone baumwolle katoen algodao pamuk bawelna bomull bomuld puuvilla",
+  polyester: "polyester poliester poliestere polyesteri",
+  elastane: "elastane elasthanne elastano elasthan elastan spandex lycra elastodien",
+  viscose: "viscose viscosa viskose viskoz rayon rayonne",
+  modal: "modal lyocell tencel",
+  linen: "linen lin lino leinen linho keten linnen",
+  wool: "wool laine lana wolle yun merino merinos",
+  acrylic: "acrylic acrylique acrilico acryl akrilik",
+  polyamide: "polyamide nylon poliamida poliammide polyamid naylon",
+  hemp: "hemp chanvre canamo canapa hanf",
+  jute: "jute yute juta",
+  polypropylene: "polypropylene polipropileno polypropylen",
+  silk: "silk soie seda seta seide zijde",
+  cashmere: "cashmere cachemire cachemira kaschmir",
+  leather: "leather cuir cuero pelle leder couro",
+};
+const WORDS = new Map(Object.entries(MATERIALS).flatMap(([name, list]) => list.split(" ").map((w) => [w, name] as const)));
+
+/** Nombre de lettres à changer pour passer d'un mot à l'autre (arrêt dès que la limite est dépassée). */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      low = Math.min(low, next[j]);
+    }
+    if (low > max) return max + 1;
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** Matière d'un mot lu, même avec une ou deux lettres fausses (« polyestor », « elasthanme ») ; null si inconnue. */
+function materialWord(word: string): string | null {
+  const exact = WORDS.get(word);
+  if (exact) return exact;
+  // mots courts (lin, soie…) : exacts seulement, trop faciles à confondre
+  if (word.length < 6) return null;
+  const max = word.length >= 8 ? 2 : 1;
+  for (const [known, name] of WORDS) if (known.length >= 6 && distance(word, known, max) <= max) return name;
+  return null;
+}
+
+/** Première matière d'un morceau de texte, avec « organic » ou « recycled » : le serveur en tient compte. */
+function materialIn(phrase: string): string | null {
+  const words = phrase.split(/[^a-z]+/).filter(Boolean);
+  for (const w of words) {
+    const name = materialWord(w);
+    if (!name) continue;
+    if (name === "cotton" && words.some((x) => /^(organic|organico|organik|bio|biologique|biologico|biologisch|ecologico)$/.test(x))) return "organic cotton";
+    if (words.some((x) => /^(recycled|recyclee?|reciclad[oa]|riciclat[oa]|recyceltes?|recycelte|gerecycled)$/.test(x))) return `recycled ${name}`;
+    return name;
+  }
+  return null;
+}
 
 function normalize(text: string): string {
   return text
@@ -29,8 +89,14 @@ export function fixOcr(text: string): string {
     .replace(/\b(100|[1-9]?\d)\s?(?:o\/o|°\/o|0\/0)/gi, "$1%");
 }
 
-interface Pair {
+export interface Part {
   pct: number;
+  name: string;
+}
+
+interface Pair {
+  /** null : le signe % est là, mais le chiffre est illisible */
+  pct: number | null;
   name: string;
   at: number;
 }
@@ -39,24 +105,45 @@ interface Pair {
 const LINING = /\b(lining|doublure|forro|fodera|futter|voering|astar)\b/g;
 const MAIN = /\b(shell|outer|main fabric|exterior|exterieur|tissu principal|dessus|body|corps|cuerpo|corpo|tejido principal)\b/g;
 
-function blocksOf(pairs: Pair[]): Pair[][] {
-  const blocks: Pair[][] = [];
-  let cur: Pair[] = [];
+/**
+ * Compositions complètes (100 %) dans l'ordre du texte. Deux erreurs de lecture se corrigent sans rien inventer, parce
+ * qu'une seule valeur est possible : le dernier chiffre illisible (« 95 % coton, ?% élasthanne ») et le signe % lu
+ * comme un chiffre (« 59% » pour « 5% » après 95 %).
+ */
+function blocksOf(pairs: Pair[]): { parts: Part[]; at: number }[] {
+  const blocks: { parts: Part[]; at: number }[] = [];
+  let cur: Part[] = [];
+  let at = 0;
   let sum = 0;
-  for (const p of pairs) {
-    if (p.pct <= 0 || p.pct > 100) continue;
-    cur.push(p);
-    sum += p.pct;
-    if (sum > 101) {
-      cur = [p];
-      sum = p.pct;
+  const close = () => {
+    blocks.push({ parts: cur, at });
+    cur = [];
+    sum = 0;
+  };
+  pairs.forEach((p, i) => {
+    let pct = p.pct;
+    const next = pairs[i + 1];
+    // fin de la composition : plus rien après, ou la même composition recommence dans une autre langue
+    const last = !next || (cur.length > 0 && next.name === cur[0].name);
+    if (pct === null) {
+      if (!last || sum <= 0 || sum >= 100) return;
+      pct = 100 - sum;
+    } else if (sum > 0 && sum + pct > 101 && pct >= 10 && sum + Math.floor(pct / 10) === 100) {
+      pct = Math.floor(pct / 10);
     }
-    if (sum >= 99 && sum <= 101) {
-      blocks.push(cur);
+    if (pct <= 0 || pct > 100) return;
+    if (sum + pct > 101) {
       cur = [];
       sum = 0;
     }
-  }
+    if (cur.length === 0) at = p.at;
+    cur.push({ pct, name: p.name });
+    sum += pct;
+    if (sum < 99) return;
+    // « 99 % coton » : il manque 1 % ; « 33 + 33 + 33 » : arrondi de l'étiquette
+    if (sum === 99 && (cur.length === 1 || next?.pct === 1)) return;
+    close();
+  });
   return blocks;
 }
 
@@ -67,22 +154,31 @@ export interface LiveComposition {
   complete: boolean;
   /** aperçu lisible, ex. « 60 % cotton, 40 % polyester » */
   preview: string | null;
+  /** composition complète du tissu principal */
+  parts: Part[] | null;
+  /** lectures partielles du tissu principal, à recouper avec les images suivantes */
+  partial: Part[];
 }
+
+const previewOf = (parts: Part[]) => parts.map((p) => `${String(p.pct).replace(".", ",")} % ${p.name}`).join(", ");
 
 /** La composition lue dans le texte de l'image est-elle complète ? */
 export function compositionInText(raw: string): LiveComposition {
   const clean = normalize(fixOcr(raw)).replace(/[|]/g, " ");
-  const collect = (re: RegExp, pctGroup: number, nameGroup: number): Pair[] => {
-    const out: Pair[] = [];
-    for (const m of clean.matchAll(re)) {
-      const word = m[nameGroup].match(MATERIAL)?.[1];
-      if (word) out.push({ pct: Number(m[pctGroup].replace(",", ".")), name: word, at: m.index ?? 0 });
-    }
-    return out;
-  };
-  const a = collect(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*([a-z][a-z -]{1,40})/g, 1, 2);
-  const b = collect(/([a-z][a-z -]{1,30}?)\s*:?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/g, 2, 1);
-  const blocks = blocksOf(a).length > 0 ? blocksOf(a) : blocksOf(b);
+  const number = (s: string | undefined) => (s ? Number(s.replace(",", ".")) : null);
+  const a: Pair[] = [];
+  for (const m of clean.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?)?\s*%\s*([a-z][a-z /,-]{1,60})/g)) {
+    const name = materialIn(m[2]);
+    if (name) a.push({ pct: number(m[1]), name, at: m.index ?? 0 });
+  }
+  const b: Pair[] = [];
+  for (const m of clean.matchAll(/([a-z][a-z -]{1,30}?)\s*:?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/g)) {
+    const name = materialIn(m[1]);
+    if (name) b.push({ pct: number(m[2]), name, at: m.index ?? 0 });
+  }
+  const useA = blocksOf(a).length > 0 || blocksOf(b).length === 0;
+  const pairs = useA ? a : b;
+  const blocks = blocksOf(pairs);
   const linings = [...clean.matchAll(LINING)].map((m) => m.index ?? 0);
   const mains = [...clean.matchAll(MAIN)].map((m) => m.index ?? 0);
   const inLining = (at: number) => {
@@ -92,15 +188,84 @@ export function compositionInText(raw: string): LiveComposition {
   };
   // tissu principal lu en entier ; une doublure lue seule ne suffit pas tant que le tissu principal
   // (pourcentages placés avant la mention « doublure ») reste incomplet
-  const main = blocks.find((blk) => !inLining(blk[0].at));
-  const pairs = a.length > 0 ? a : b;
+  const main = blocks.find((blk) => !inLining(blk.at));
   const mainPending = linings.length > 0 && pairs.some((p) => p.at < linings[0]);
   const first = main ?? (mainPending ? undefined : blocks[0]);
   return {
-    seen: a.length > 0 || b.length > 0,
+    seen: pairs.some((p) => p.pct !== null),
     complete: Boolean(first),
-    preview: first ? first.map((p) => `${String(p.pct).replace(".", ",")} % ${p.name}`).join(", ") : null,
+    preview: first ? previewOf(first.parts) : null,
+    parts: first?.parts ?? null,
+    partial: pairs.filter((p) => p.pct !== null && p.pct > 0 && p.pct <= 100 && !inLining(p.at)).map((p) => ({ pct: p.pct!, name: p.name })),
   };
+}
+
+/** Images gardées en mémoire et nombre de lectures identiques demandées pour croire un pourcentage. */
+const MEMORY = 8;
+const VOTES = 2;
+
+/**
+ * Recoupe les images successives : une étiquette longue ou qui bouge est rarement lue en entier d'un seul coup.
+ * Chaque pourcentage doit avoir été lu au moins deux fois, et l'ensemble faire exactement 100 %.
+ */
+export function compositionMemory() {
+  let frames: Part[][] = [];
+  return {
+    clear() {
+      frames = [];
+    },
+    add(partial: Part[]): Part[] | null {
+      // plus rien à lire : on a peut-être changé d'étiquette, les anciennes images s'effacent peu à peu
+      if (partial.length === 0) {
+        frames = frames.slice(1);
+        return null;
+      }
+      frames = [...frames, partial].slice(-MEMORY);
+      const votes = new Map<string, Map<number, number>>();
+      const order: string[] = [];
+      for (const frame of frames) {
+        for (const key of new Set(frame.map((p) => `${p.name}|${p.pct}`))) {
+          const [name, pct] = key.split("|");
+          if (!votes.has(name)) {
+            votes.set(name, new Map());
+            order.push(name);
+          }
+          const v = votes.get(name)!;
+          v.set(Number(pct), (v.get(Number(pct)) ?? 0) + 1);
+        }
+      }
+      const parts: Part[] = [];
+      for (const name of order) {
+        const [first, second] = [...votes.get(name)!].sort((x, y) => y[1] - x[1]);
+        // une matière vue une seule fois est sans doute une erreur ; deux valeurs à égalité : on attend
+        if (first[1] < VOTES) continue;
+        if (second && second[1] === first[1]) return null;
+        parts.push({ pct: first[0], name });
+      }
+      return parts.length > 0 && parts.reduce((n, p) => n + p.pct, 0) === 100 ? parts.sort((x, y) => y.pct - x.pct) : null;
+    },
+  };
+}
+
+export const compositionPreview = previewOf;
+
+const FRENCH: Record<string, string> = {
+  cotton: "coton", elastane: "élasthanne", linen: "lin", wool: "laine", acrylic: "acrylique", hemp: "chanvre", polypropylene: "polypropylène",
+  silk: "soie", cashmere: "cachemire", leather: "cuir", "organic cotton": "coton bio",
+};
+
+/** Composition affichée pendant la lecture, en français comme sur la fiche : « 95 % coton, 5 % élasthanne ». */
+export function compositionLabel(parts: Part[]): string {
+  const name = (n: string) => FRENCH[n] ?? (n.startsWith("recycled ") ? `${FRENCH[n.slice(9)] ?? n.slice(9)} recyclé` : n);
+  return parts.map((p) => `${String(p.pct).replace(".", ",")} % ${name(p.name)}`).join(", ");
+}
+
+/**
+ * Texte envoyé au serveur : la composition vérifiée d'abord (il retient le premier bloc de 100 %), puis le texte brut,
+ * où il cherche le pays. Du plus petit pourcentage au plus grand : « 1 % élasthanne, 99 % coton » fait bien 100 %.
+ */
+export function textForServer(parts: Part[], raw: string): string {
+  return `${[...parts].sort((x, y) => x.pct - y.pct).map((p) => `${p.pct}% ${p.name}`).join("\n")}\n\n${raw}`;
 }
 
 export interface Rect {
@@ -115,7 +280,7 @@ export function labelLines(lines: ReadonlyArray<{ text: string; bbox: Rect }>): 
   let box: Rect | null = null;
   for (const line of lines) {
     const t = normalize(fixOcr(line.text));
-    if (!/\d\s*%/.test(t) && !MATERIAL.test(t) && !/made in|fabrique|hecho en|origin/.test(t)) continue;
+    if (!/\d\s*%/.test(t) && !materialIn(t) && !/made in|fabrique|hecho en|origin/.test(t)) continue;
     const b = line.bbox;
     box = box ? { x0: Math.min(box.x0, b.x0), y0: Math.min(box.y0, b.y0), x1: Math.max(box.x1, b.x1), y1: Math.max(box.y1, b.y1) } : { ...b };
   }

@@ -5,7 +5,7 @@ import { fetchAlternatives, fetchProduct } from "../lib/api";
 import { badgeOrigin, boundsOf, expandThinBox, mapToView, pickCentral, type Box, type Pt, type Size } from "../lib/arGeometry";
 import { formatEan } from "../lib/barcode";
 import { cameraErrorMessage, createDetector, openBackCamera, setTorch, torchAvailable, tuneForBarcodes } from "../lib/camera";
-import { compareProducts } from "../lib/compare";
+import { compareProducts, nameWithBrand } from "../lib/compare";
 import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "../lib/grades";
 // « t » désigne ici l'article suivi par la caméra : la traduction s'appelle tr
 import { t as tr } from "../lib/i18n";
@@ -24,7 +24,7 @@ import type { Grade, Product } from "../lib/types";
  */
 
 const LOST_AFTER_MS = 900;
-const BADGE: Size = { width: 264, height: 76 };
+const BADGE: Size = { width: 288, height: 76 };
 const MINT = "#3ddc97";
 /** Viseur au repos, centré dans la zone caméra. */
 const IDLE: Size = { width: 250, height: 150 };
@@ -498,11 +498,18 @@ export default function ArScanScreen() {
             >
               <Crown size={22} />
               <span className="row-text">
-                <span className="compare-title">{tr("ar.best", { name: comparison.best.name, grade: comparison.best.global_grade })}</span>
+                <span className="compare-title">{tr("ar.best", { name: nameWithBrand(comparison.best), grade: comparison.best.global_grade })}</span>
                 <span className="compare-sub">{tr(comparison.note.key, comparison.note.vars)}</span>
               </span>
               <span className="compare-count">{tr("ar.compare", { n: comparison.ranked.length })}</span>
             </button>
+          )}
+          {/* un seul vêtement reconnu : on montre que la comparaison existe */}
+          {focused?.lookup === "found" && !comparison && !cardEan && (
+            <p className="ar-invite">
+              <Crown size={18} />
+              {tr("ar.addSecond")}
+            </p>
           )}
           {focused ? (
             <FocusCard tracked={focused} onOpen={() => open(focused)} />
@@ -637,8 +644,8 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
             : alts.length === 0
               ? tr("ar.noAlt")
               : alts.length > 1
-                ? tr("ar.betterMany", { name: alts[0].name, grade: alts[0].global_grade, n: alts.length })
-                : tr("ar.betterOne", { name: alts[0].name, grade: alts[0].global_grade })}
+                ? tr("ar.betterMany", { name: nameWithBrand(alts[0]), grade: alts[0].global_grade, n: alts.length })
+                : tr("ar.betterOne", { name: nameWithBrand(alts[0]), grade: alts[0].global_grade })}
         </button>
       )}
       <button type="button" className="ar-card-more" onClick={() => navigate(`/p/${p.ean}`)}>
@@ -717,9 +724,9 @@ function ArBadge({ tracked, origin, tilt, onOpen, best = false }: { tracked: Tra
   const { title, subtitle } = describe(tracked);
   const p = tracked.lookup === "found" ? tracked.product : null;
   const cost = useCountUp(p?.eco_cost ?? null);
-  // à l'écran : le verdict et le coût qui monte ; le nom du vêtement reste dans le panneau du bas
+  // à l'écran : le verdict, la marque et le coût qui monte (la note est la lettre dans l'anneau)
   const shownTitle = p ? VERDICT[p.global_grade].title : title;
-  const shownSub = p && cost !== null ? `${tr("common.pts", { n: formatNumber(cost, 0)! })} · ${tr("common.noteGrade", { grade: p.global_grade })}` : subtitle;
+  const shownSub = p && cost !== null ? [tr("common.pts", { n: formatNumber(cost, 0)! }), p.brand.name].filter(Boolean).join(" · ") : subtitle;
   return (
     <button
       type="button"

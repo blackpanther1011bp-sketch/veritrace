@@ -346,6 +346,7 @@ export const en: Dict = {
   // Scanner (camera)
   "ar.aim": "Point at the tag",
   "ar.best": "The best here: {name} ({grade})",
+  "ar.addSecond": "Place another garment next to it: the best rated gets the crown.",
   "ar.compare": "Compare {n}",
   "ar.hint": "Point at one or several barcodes: the rating appears on them, and the best on the rack gets a crown.",
   "ar.helpTipsTitle": "The barcode has not been read yet",

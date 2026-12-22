@@ -15,6 +15,16 @@ export interface Comparison {
   note: { key: "compare.ratio" | "compare.same" | "compare.diff"; vars: Record<string, string> };
 }
 
+/**
+ * Nom qui distingue un vêtement d'un autre : « Jean ARMEDANGELS ». Le registre officiel ne donne que le type de vêtement
+ * (« Jean ») ; sans la marque, « Le meilleur ici : Jean » ne dit pas lequel.
+ */
+export function nameWithBrand(p: Pick<Product, "name" | "brand">): string {
+  const brand = p.brand.name.trim();
+  if (!brand || /^marque non /i.test(brand) || norm(p.name).includes(norm(brand))) return p.name;
+  return `${p.name} ${brand}`;
+}
+
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 /** Classe les vêtements (note, puis coût environnemental) ; null s'il y en a moins de deux. */

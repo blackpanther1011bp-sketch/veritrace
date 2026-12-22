@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { EAN, type Ecriture, simulerSupabase } from "./supabase";
+import { EAN, type Ecriture, PRODUIT, simulerSupabase } from "./supabase";
 
 /** Lecture brouillée typique : 13 chiffres à clé de contrôle juste, mais aucun code de ce type sur l'étiquette. */
 const FAUSSE_LECTURE = "3616820052586";
@@ -55,7 +55,8 @@ test.describe("Scanner en réalité augmentée", () => {
     await fausseCamera(page, [[FAUSSE_LECTURE], [], [EAN]]);
     await page.goto("/#/ar");
 
-    await expect(page.locator(".ar-badge")).toContainText("Note D");
+    await expect(page.locator(".ar-badge")).toContainText("Urbanline");
+    await expect(page.locator(".ar-badge .grade-badge")).toHaveText("D");
     await expect.poll(() => images(page)).toBeGreaterThan(8);
     expect(scans(ecritures)).toEqual([EAN]);
   });
@@ -69,4 +70,91 @@ test.describe("Scanner en réalité augmentée", () => {
     await expect(page.locator(".ar-badge")).toHaveCount(0);
     expect(scans(ecritures)).toEqual([]);
   });
+});
+
+/** Fausse caméra qui filme une étiquette cousue, dessinée dans un canevas, tournée de `degres`. */
+async function cameraEtiquette(page: Page, lignes: string[], degres: number) {
+  await page.addInitScript(
+    ({ lignes, degres }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1440;
+      canvas.height = 2560;
+      const ctx = canvas.getContext("2d")!;
+      let n = 0;
+      setInterval(() => {
+        n++;
+        ctx.fillStyle = "#3d5578";
+        ctx.fillRect(0, 0, 1440, 2560);
+        ctx.save();
+        ctx.translate(720 + Math.sin(n / 9) * 6, 1020);
+        ctx.rotate((degres * Math.PI) / 180);
+        ctx.fillStyle = "#f2eee4";
+        ctx.fillRect(-360, -190, 720, 380);
+        ctx.fillStyle = "#1c1c1c";
+        ctx.font = "500 46px Arial, sans-serif";
+        lignes.forEach((l, i) => ctx.fillText(l, -320, -105 + i * 78));
+        ctx.restore();
+      }, 40);
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => canvas.captureStream(25) } });
+    },
+    { lignes, degres },
+  );
+}
+
+test.describe("Étiquette cousue lue en direct", () => {
+  for (const degres of [0, 90, 180, -14]) {
+    test(`étiquette tournée de ${degres}° : la composition est lue, puis envoyée quand le type est choisi`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await simulerSupabase(page);
+      const envois: Record<string, unknown>[] = [];
+      await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+        const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" };
+        if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+        envois.push(route.request().postDataJSON() as Record<string, unknown>);
+        const product = { ...PRODUIT, ean: "L39e9d9f7a514", name: "T-shirt", composition: "95 % coton, 5 % élasthanne" };
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, product, code: product.ean, method: "texte", published: true }) });
+      });
+      await cameraEtiquette(page, ["95% COTTON / COTON", "5% ELASTANE", "MADE IN MOROCCO"], degres);
+      await page.goto("/#/etiquette-direct");
+
+      // lue avant le choix du type : gardée, rien n'est envoyé
+      await expect(page.getByText("Composition lue : 95 % coton, 5 % élasthanne. Choisissez le type de vêtement.")).toBeVisible({ timeout: 60_000 });
+      expect(envois).toEqual([]);
+      await page.getByRole("radio", { name: "T-shirt" }).click();
+      await expect(page.locator(".live-badge .grade-badge")).toHaveText("D", { timeout: 20_000 });
+      expect(envois).toHaveLength(1);
+      expect(String(envois[0].text)).toMatch(/^5% elastane\n95% cotton\n/);
+      expect(String(envois[0].text)).toMatch(/MADE IN MOROCCO/);
+    });
+  }
+});
+
+test("panneau 3D en arabe : il reste dans son cadre", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem("vt_lang", "ar"));
+  await simulerSupabase(page);
+  await page.goto(`/#/p/${EAN}?ra=1`);
+  const vue = page.locator("model-viewer");
+  await expect(vue).toBeVisible({ timeout: 30_000 });
+  await expect(vue).toHaveCSS("direction", "ltr");
+});
+
+test("deux vêtements dans la caméra : la marque du meilleur est écrite en entier", async ({ page }) => {
+  await simulerSupabase(page);
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" };
+  const jean = (ean: string, brand: string, note: string, eco_cost: number) => ({ ...PRODUIT, ean, name: "Jean", category: "Jean", global_grade: note, env_grade: note, eco_cost, brand: { ...PRODUIT.brand, id: brand, name: brand } });
+  const jeans = { "4251934854924": jean("4251934854924", "ARMEDANGELS", "B", 2464), "3616039289001": jean("3616039289001", "KIABI", "D", 4236) };
+  await page.route(/rpc\/get_product$/, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const { p_ean } = route.request().postDataJSON() as { p_ean: keyof typeof jeans };
+    return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(jeans[p_ean]) });
+  });
+  // le premier seul (invitation à comparer), puis les deux ensemble
+  await fausseCamera(page, [...Array(25).fill(["3616039289001"]), ["3616039289001", "4251934854924"]]);
+  await page.goto("/#/ar");
+  await expect(page.getByText("Placez un autre vêtement à côté : le mieux noté reçoit la couronne.")).toBeVisible();
+  const titre = page.locator(".compare-title");
+  await expect(titre).toHaveText("Le meilleur ici : Jean ARMEDANGELS (B)");
+  await expect(page.getByText("Placez un autre vêtement à côté")).toHaveCount(0);
+  expect(await titre.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });

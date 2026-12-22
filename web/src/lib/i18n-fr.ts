@@ -350,6 +350,7 @@ export const fr = {
   // Scanner (caméra)
   "ar.aim": "Visez l'étiquette",
   "ar.best": "Le meilleur ici : {name} ({grade})",
+  "ar.addSecond": "Placez un autre vêtement à côté : le mieux noté reçoit la couronne.",
   "ar.compare": "Comparer {n}",
   "ar.hint": "Visez un ou plusieurs codes-barres : la note apparaît dessus, et le meilleur du rayon reçoit une couronne.",
   "ar.helpTipsTitle": "Le code-barres n'est pas encore lu",

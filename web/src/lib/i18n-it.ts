@@ -346,6 +346,7 @@ export const it: Dict = {
   // Scanner (fotocamera)
   "ar.aim": "Inquadra il cartellino",
   "ar.best": "Il migliore qui: {name} ({grade})",
+  "ar.addSecond": "Metti accanto un altro capo: il migliore riceve la corona.",
   "ar.compare": "Confronta {n}",
   "ar.hint": "Inquadra uno o più codici a barre: il voto compare sopra, e il migliore dello stand riceve una corona.",
   "ar.helpTipsTitle": "Il codice a barre non è ancora stato letto",

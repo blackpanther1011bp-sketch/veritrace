@@ -48,7 +48,7 @@ export function panelData(p: Product): PanelData {
   const grade = p.global_grade;
   const cost = formatNumber(p.eco_cost, 0);
   const climate = formatNumber(p.climate_kg, 1);
-  const top = [...p.carbon_breakdown].sort((a, b) => b.share - a.share).slice(0, 4);
+  const top = [...p.carbon_breakdown].sort((a, b) => b.share - a.share).slice(0, 3);
   const reliability = p.data_source === "registre" ? t("panel.official") : p.confidence ? CONFIDENCE_LABEL[p.confidence].toLowerCase() : null;
   return {
     grade,
@@ -79,6 +79,14 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
+}
+
+/** Écrit un texte en réduisant sa taille s'il ne tient pas dans la largeur donnée (jamais sous 60 %). */
+function fillSized(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight: number, size: number, max: number, family: string): void {
+  ctx.font = `${weight} ${size}px ${family}`;
+  const k = Math.max(0.6, Math.min(1, max / ctx.measureText(text).width));
+  ctx.font = `${weight} ${Math.floor(size * k)}px ${family}`;
+  ctx.fillText(fit(ctx, text, max), x, y);
 }
 
 /** Emplacements (en pixels du recto) des éléments posés en relief devant le panneau. */
@@ -112,9 +120,9 @@ export function drawFront(canvas: HTMLCanvasElement, d: PanelData): PanelLayout 
   ctx.fillRect(0, 0, W, H);
 
   // Pastille de la note : halo à la couleur de la note, la pastille elle-même est en relief
-  const cx = pad + 128;
-  const cy = 236;
-  const r = 128;
+  const r = 140;
+  const cx = pad + r;
+  const cy = 222;
   const halo = ctx.createRadialGradient(X(cx), cy, r * 0.6, X(cx), cy, 560);
   halo.addColorStop(0, `${hue}66`);
   halo.addColorStop(1, `${hue}00`);
@@ -128,106 +136,104 @@ export function drawFront(canvas: HTMLCanvasElement, d: PanelData): PanelLayout 
   // Verdict et échelle A–E
   ctx.textAlign = "start";
   ctx.textBaseline = "alphabetic";
-  const tx = cx + 196;
+  const tx = cx + r + 58;
   ctx.fillStyle = hue;
-  ctx.font = `700 62px ${DISPLAY}`;
-  ctx.fillText(fit(ctx, d.title, W - tx - pad), X(tx), 206);
+  fillSized(ctx, d.title, X(tx), 188, 700, 84, W - tx - pad, DISPLAY);
   ctx.fillStyle = SOFT;
-  ctx.font = `500 36px ${FONT}`;
-  ctx.fillText(t("panel.kicker"), X(tx), 260);
+  fillSized(ctx, t("panel.kicker"), X(tx), 252, 500, 46, W - tx - pad, FONT);
   const grades: Grade[] = ["A", "B", "C", "D", "E"];
   const sw = (W - tx - pad - 4 * 10) / 5;
   grades.forEach((g, i) => {
     const on = g === d.grade;
     ctx.globalAlpha = on ? 1 : 0.3;
     ctx.fillStyle = GRADE_COLOR[g];
-    box(tx + i * (sw + 10), on ? 292 : 298, sw, on ? 34 : 22, 8);
+    box(tx + i * (sw + 10), on ? 290 : 298, sw, on ? 42 : 26, 9);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
 
   // Vêtement
-  let y = 520;
+  let y = 500;
   ctx.fillStyle = SOFT;
-  ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(fit(ctx, d.brand, W - 2 * pad), X(pad), y);
-  y += 66;
+  fillSized(ctx, d.brand, X(pad), y, 700, 48, W - 2 * pad, FONT);
+  y += 82;
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `700 56px ${FONT}`;
-  ctx.fillText(fit(ctx, d.name, W - 2 * pad), X(pad), y);
+  fillSized(ctx, d.name, X(pad), y, 700, 76, W - 2 * pad, FONT);
 
   // Chiffres
-  y += 70;
+  y += 50;
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(pad, y);
   ctx.lineTo(W - pad, y);
   ctx.stroke();
-  y += 92;
+  y += 128;
   if (d.cost || d.climate) {
-    const col = (W - 2 * pad) / 2;
+    const col = (W - 2 * pad - 32) / 2;
     const metric = (x: number, value: string, unit: string, label: string) => {
+      // valeur et unité réduites ensemble si le nombre est long (10 084 pts)
+      ctx.font = `700 120px ${DISPLAY}`;
+      const vw = ctx.measureText(value).width;
+      ctx.font = `700 46px ${FONT}`;
+      const uw = ctx.measureText(unit).width;
+      const k = Math.min(1, (col - 12) / (vw + uw));
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `700 84px ${DISPLAY}`;
-      // valeur et unité : chiffres et unités restent de gauche à droite, placés en miroir en arabe
+      ctx.font = `700 ${Math.floor(120 * k)}px ${DISPLAY}`;
+      // chiffres et unités restent de gauche à droite, placés en miroir en arabe
       ctx.direction = "ltr";
       ctx.textAlign = rtl ? "right" : "left";
       ctx.fillText(value, X(x), y);
-      const vw = ctx.measureText(value).width;
-      ctx.font = `700 40px ${FONT}`;
+      ctx.font = `700 ${Math.floor(46 * k)}px ${FONT}`;
       ctx.direction = rtl ? "rtl" : "ltr";
       ctx.textAlign = "start";
-      ctx.fillText(unit, rtl ? X(x) - vw - 12 : x + vw + 12, y);
+      ctx.fillText(unit, rtl ? X(x) - vw * k - 12 : x + vw * k + 12, y);
       ctx.fillStyle = SOFT;
-      ctx.font = `500 34px ${FONT}`;
-      ctx.fillText(label, X(x), y + 52);
+      fillSized(ctx, label, X(x), y + 60, 500, 44, col, FONT);
     };
     if (d.cost) metric(pad, d.cost, rtl ? "نقطة" : "pts", t("panel.costLabel"));
-    if (d.climate) metric(d.cost ? pad + col + 24 : pad, d.climate, "kg CO₂e", t("panel.climateLabel"));
-    y += 130;
+    if (d.climate) metric(d.cost ? pad + col + 32 : pad, d.climate, "kg CO₂e", t("panel.climateLabel"));
+    y += 156;
   } else {
     ctx.fillStyle = SOFT;
-    ctx.font = `500 38px ${FONT}`;
-    ctx.fillText(d.demo ? t("panel.demo") : t("panel.noCost"), X(pad), y);
-    y += 70;
+    fillSized(ctx, d.demo ? t("panel.demo") : t("panel.noCost"), X(pad), y, 500, 46, W - 2 * pad, FONT);
+    y += 90;
   }
 
   // Répartition de l'impact climat : libellés et rails ; les barres pleines sont en relief
   const bars: PanelLayout["bars"] = [];
   if (d.bars.length > 0) {
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = `700 38px ${FONT}`;
-    ctx.fillText(t("panel.where"), X(pad), y);
-    y += 30;
+    ctx.fillStyle = SOFT;
+    fillSized(ctx, t("panel.where"), X(pad), y, 700, 44, W - 2 * pad, FONT);
+    y += 10;
     for (const b of d.bars) {
-      y += 58;
+      y += 60;
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `500 36px ${FONT}`;
-      ctx.fillText(fit(ctx, b.label, W - 2 * pad - 130), X(pad), y);
-      ctx.fillStyle = SOFT;
+      ctx.font = `700 48px ${FONT}`;
+      const share = `${Math.round(b.share)} %`;
+      const shareWidth = ctx.measureText(share).width;
       ctx.textAlign = "end";
-      ctx.fillText(`${Math.round(b.share)} %`, X(W - pad), y);
+      ctx.fillText(share, X(W - pad), y);
       ctx.textAlign = "start";
-      y += 18;
+      fillSized(ctx, b.label, X(pad), y, 500, 48, W - 2 * pad - shareWidth - 24, FONT);
+      y += 16;
       ctx.fillStyle = LINE;
-      box(pad, y, W - 2 * pad, 18, 9);
+      box(pad, y, W - 2 * pad, 22, 11);
       ctx.fill();
-      const w = Math.max(18, ((W - 2 * pad) * b.share) / 100);
+      const w = Math.max(22, ((W - 2 * pad) * b.share) / 100);
       ctx.fillStyle = b.color;
-      box(pad, y, w, 18, 9);
+      box(pad, y, w, 22, 11);
       ctx.fill();
-      bars.push({ x: left(pad, w), y, w, h: 18, color: b.color });
+      bars.push({ x: left(pad, w), y, w, h: 22, color: b.color });
+      y += 22;
     }
   }
 
   // Pied : source, fiabilité, méthode
   ctx.fillStyle = SOFT;
-  ctx.font = `500 32px ${FONT}`;
-  ctx.fillText(fit(ctx, d.footer, W - 2 * pad), X(pad), H - 120);
+  fillSized(ctx, d.footer, X(pad), H - 106, 500, 38, W - 2 * pad, FONT);
   ctx.fillStyle = MINT;
-  ctx.font = `700 34px ${FONT}`;
-  ctx.fillText(t("panel.footer"), X(pad), H - 70);
+  fillSized(ctx, t("panel.footer"), X(pad), H - 52, 700, 42, W - 2 * pad, FONT);
 
   return { coin: { x: X(cx), y: cy, r }, bars };
 }

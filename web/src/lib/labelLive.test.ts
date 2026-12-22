@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/lib/labelLive.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compositionInText, labelLines } from "./labelLive.ts";
+import { compositionInText, compositionLabel, compositionMemory, labelLines, textForServer } from "./labelLive.ts";
 
 test("composition complète en plusieurs langues", () => {
   const r = compositionInText("60% COTTON / COTON / ALGODON\n40% POLYESTER\nMADE IN MOROCCO");
@@ -46,4 +46,63 @@ test("doublure lue seule : on attend le tissu principal", () => {
   const sharp = compositionInText("SHELL / EXTERIOR\n95% COTTON ALGODON\n5% ELASTANE\nLINING / FORRO / DOUBLURE\n100% POLYESTER");
   assert.equal(sharp.complete, true);
   assert.equal(sharp.preview, "95 % cotton, 5 % elastane");
+});
+
+test("99 % coton : on attend le 1 % d'élasthanne", () => {
+  assert.equal(compositionInText("99% COTON COTTON BAUMWOLLE").complete, false);
+  assert.equal(compositionInText("99% COTON COTTON BAUMWOLLE\n1% ELASTHANNE ELASTANE").preview, "99 % cotton, 1 % elastane");
+});
+
+test("mots mal lus : une ou deux lettres fausses", () => {
+  // vraie lecture d'une étiquette de boxer (12 novembre 2026)
+  assert.equal(compositionInText("100% Polyester/Po yeste,\nPolysster/Pollastere;").preview, "100 % polyester");
+  assert.equal(compositionInText("80% Polyestor\n20% Elasthanme").preview, "80 % polyester, 20 % elastane");
+  // mots proches qui ne sont pas des matières
+  assert.equal(compositionInText("100% BUTTON\n100% BOTTOM").complete, false);
+});
+
+test("dernier pourcentage illisible ou % lu comme un chiffre : une seule valeur possible", () => {
+  assert.equal(compositionInText("95% COTTON\n°% ELASTANE\nMADE IN BANGLADESH").preview, "95 % cotton, 5 % elastane");
+  assert.equal(compositionInText("95% COTTON\n59% ELASTANE").preview, "95 % cotton, 5 % elastane");
+  assert.equal(compositionInText("88% Recycled Polyester\n129% Elastane / Spandex").preview, "88 % recycled polyester, 12 % elastane");
+  // une matière suit encore : on ne devine pas
+  assert.equal(compositionInText("70% VISCOSE\n°% POLYAMIDE\n5% ELASTANE").complete, false);
+  assert.equal(compositionInText("°% COTTON\n°% ELASTANE").complete, false);
+});
+
+test("composition répétée en plusieurs langues sur la même ligne", () => {
+  assert.equal(compositionInText("EN 78% POLYAMIDE 22% ELASTANE\nFR 78% POLYAMIDE 22% ELASTHANNE").preview, "78 % polyamide, 22 % elastane");
+});
+
+test("coton bio et polyester recyclé gardés pour le serveur", () => {
+  assert.equal(compositionInText("60% ORGANIC COTTON\n40% RECYCLED POLYESTER").preview, "60 % organic cotton, 40 % recycled polyester");
+});
+
+test("recoupement de plusieurs images : chaque pourcentage lu deux fois, total de 100 %", () => {
+  const m = compositionMemory();
+  const lire = (t: string) => m.add(compositionInText(t).partial);
+  assert.equal(lire("70% Viscose"), null);
+  assert.equal(lire("25% Polyamide\n5% Elastane"), null);
+  assert.equal(lire("70% Viscose\n25% Polyamide\n9% Elastane"), null);
+  assert.deepEqual(lire("5% Elastane"), [{ pct: 70, name: "viscose" }, { pct: 25, name: "polyamide" }, { pct: 5, name: "elastane" }]);
+  m.clear();
+  assert.equal(lire("5% Elastane"), null);
+});
+
+test("recoupement : deux étiquettes différentes ne se mélangent pas", () => {
+  const m = compositionMemory();
+  const lire = (t: string) => m.add(compositionInText(t).partial);
+  lire("95% COTTON");
+  lire("95% COTTON");
+  for (let i = 0; i < 3; i++) assert.equal(lire("WASH 30"), null); // on passe à l'autre étiquette
+  assert.equal(lire("5% ELASTANE"), null);
+  assert.equal(lire("5% ELASTANE"), null);
+});
+
+test("composition affichée en français, comme sur la fiche", () => {
+  assert.equal(compositionLabel([{ pct: 60, name: "organic cotton" }, { pct: 35, name: "recycled polyester" }, { pct: 5, name: "elastane" }]), "60 % coton bio, 35 % polyester recyclé, 5 % élasthanne");
+});
+
+test("texte envoyé au serveur : composition vérifiée d'abord, texte brut ensuite pour le pays", () => {
+  assert.equal(textForServer([{ pct: 99, name: "cotton" }, { pct: 1, name: "elastane" }], "MADE IN TUNISIA"), "1% elastane\n99% cotton\n\nMADE IN TUNISIA");
 });

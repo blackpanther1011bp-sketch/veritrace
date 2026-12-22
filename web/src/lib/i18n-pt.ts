@@ -346,6 +346,7 @@ export const pt: Dict = {
   // Leitor (câmara)
   "ar.aim": "Aponta para a etiqueta",
   "ar.best": "O melhor aqui: {name} ({grade})",
+  "ar.addSecond": "Coloca outra peça ao lado: a mais bem avaliada recebe a coroa.",
   "ar.compare": "Comparar {n}",
   "ar.hint": "Aponta para um ou vários códigos de barras: a nota aparece por cima, e o melhor do expositor recebe uma coroa.",
   "ar.helpTipsTitle": "O código de barras ainda não foi lido",

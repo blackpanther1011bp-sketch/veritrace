@@ -346,6 +346,7 @@ export const de: Dict = {
   // Scanner (Kamera)
   "ar.aim": "Etikett anvisieren",
   "ar.best": "Das Beste hier: {name} ({grade})",
+  "ar.addSecond": "Lege ein weiteres Kleidungsstück daneben: Das beste bekommt die Krone.",
   "ar.compare": "{n} vergleichen",
   "ar.hint": "Richte die Kamera auf einen oder mehrere Strichcodes: Die Note erscheint darauf, und das Beste am Ständer bekommt eine Krone.",
   "ar.helpTipsTitle": "Der Strichcode wurde noch nicht gelesen",

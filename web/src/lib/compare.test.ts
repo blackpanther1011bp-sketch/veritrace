@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/lib/compare.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareProducts } from "./compare.ts";
+import { compareProducts, nameWithBrand } from "./compare.ts";
 import type { Grade, Product } from "./types.ts";
 
 const p = (ean: string, grade: Grade, cost: number | null, category = "T-shirt"): Product =>
@@ -38,4 +38,11 @@ test("mêmes notes, types différents", () => {
 test("même note mais nettement moins d'impact, même type", () => {
   const c = compareProducts([p("1", "C", 800), p("2", "C", 1200)])!;
   assert.equal(c.summary, "1,5 fois moins d'impact que le moins bon (C)");
+});
+
+test("nom avec la marque : le meilleur du rayon se reconnaît", () => {
+  const nom = (name: string, brand: string) => nameWithBrand({ name, brand: { name: brand } } as never);
+  assert.equal(nom("Jean", "ARMEDANGELS"), "Jean ARMEDANGELS");
+  assert.equal(nom("Jean", "Marque non indiquée"), "Jean");
+  assert.equal(nom("T-shirt Kiabi", "KIABI"), "T-shirt Kiabi");
 });
