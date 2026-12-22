@@ -17,7 +17,7 @@ export interface PointCourbe {
   detail?: string;
 }
 
-const HAUT = 200;
+const HAUT = 260;
 const M = { haut: 14, droite: 34, bas: 30, gauche: 34 };
 
 export function Courbe({ points, unite, description }: { points: PointCourbe[]; unite: [string, string]; description: string }) {
@@ -102,8 +102,14 @@ export function Courbe({ points, unite, description }: { points: PointCourbe[]; 
             </text>
           ) : null,
         )}
-        {aire && <path d={aire} className="viz-aire" />}
-        {n > 1 && <path d={ligne} className="viz-ligne-trace" />}
+        <defs>
+          <linearGradient id={`${annonce}-aire`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--viz-accent)" stopOpacity="0.38" />
+            <stop offset="1" stopColor="var(--viz-accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {aire && <path d={aire} fill={`url(#${annonce}-aire)`} />}
+        {n > 1 && <path key={points.map((pt) => pt.valeur).join()} d={ligne} pathLength={1} className="viz-ligne-trace" />}
         {actif !== null && <line x1={x(actif)} x2={x(actif)} y1={M.haut} y2={y(0)} className="viz-reticule" />}
         {/* point final (toujours), point actif (survol ou clavier) : anneau de 2 px couleur de la carte */}
         {dernier && <circle cx={x(n - 1)} cy={y(dernier.valeur)} r={4.5} className="viz-point" />}

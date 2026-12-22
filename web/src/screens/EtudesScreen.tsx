@@ -3,11 +3,13 @@
 // identifiant de visite. Les règles de qualité (démo exclue, visites anormales écartées, classement à 2 visites)
 // sont appliquées côté base et rappelées en bas de page.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import "@fontsource/inter/latin-700.css";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { TeamLogin, TeamTabs } from "../components/Equipe";
 import { GradeBadge } from "../components/Grade";
 import { Barres, Courbe, Fiabilite } from "../components/Graphiques";
 import { Header } from "../components/Header";
+import { Anneaux, Colonnes, Compteur, Ruban, Trame } from "../components/TableauVisuels";
 import { rememberCode, savedCode, teamEtudes } from "../lib/equipe";
 import {
   avancement,
@@ -26,9 +28,10 @@ import {
   type Etudes,
   type Periode,
 } from "../lib/etudesCalc";
-import { GRADES } from "../lib/grades";
+import { GRADE_COLOR, GRADES } from "../lib/grades";
 import { ServiceError } from "../lib/outils";
 
+const ACTUALISATION_MS = 60_000;
 const message = (e: unknown) => (e instanceof ServiceError || e instanceof Error ? e.message : "Erreur inattendue : réessayez.");
 const pourcent = (v: number | null) => (v === null ? "—" : `${v} %`);
 
@@ -41,9 +44,9 @@ function Defilant({ nom, children }: { nom: string; children: ReactNode }) {
   );
 }
 
-function Carte({ titre, sous, n, proportion, large, children }: { titre: string; sous?: string; n?: number; proportion?: boolean; large?: boolean; children: ReactNode }) {
+function Carte({ titre, sous, n, proportion, large, place = "", children }: { titre: string; sous?: string; n?: number; proportion?: boolean; large?: boolean; place?: string; children: ReactNode }) {
   return (
-    <section className={large ? "card et-carte et-large" : "card et-carte"}>
+    <section className={`card et-carte ${large ? "et-large" : place}`}>
       <div className="et-tete">
         <h2>{titre}</h2>
         {n !== undefined && <Fiabilite n={n} proportion={proportion} />}
@@ -63,7 +66,9 @@ function Une({ e }: { e: Etudes }) {
         <p className="et-hero-label" id="et-visites">
           {e.demo_incluse ? "Visites, démonstration comprise" : "Visites réelles"} · {libellePeriode(e.periode_jours)}
         </p>
-        <p className="et-hero-valeur">{nombre(e.visites)}</p>
+        <p className="et-hero-valeur" style={{ "--caracteres": nombre(e.visites).length } as CSSProperties}>
+          <Compteur valeur={e.visites} />
+        </p>
         <Fiabilite n={e.visites} proportion={false} />
       </div>
       <div className="et-pret">
@@ -71,12 +76,14 @@ function Une({ e }: { e: Etudes }) {
           <span>Prêt pour une étude représentative</span>
           <span>{a} %</span>
         </div>
-        <div className="et-jauge" role="img" aria-label={`${nombre(e.visites)} visites sur les ${SEUIL_REPRESENTATIF} d'un échantillon représentatif (${a} %)`}>
-          {a > 0 && <span style={{ width: `max(6px, ${a}%)` }} />}
-        </div>
+        <Trame
+          faits={e.visites}
+          total={SEUIL_REPRESENTATIF}
+          description={`${nombre(e.visites)} visites sur les ${SEUIL_REPRESENTATIF} d'un échantillon représentatif (${a} %)`}
+        />
         <p className="muted-sm">
           {reste > 0
-            ? `Encore ${compte(reste, "visite", "visites")} pour un échantillon représentatif : les proportions seront alors fiables à ±5 points.`
+            ? `Chaque maille est une visite. Encore ${compte(reste, "visite", "visites")} pour un échantillon représentatif : les proportions seront alors fiables à ±5 points.`
             : "Échantillon représentatif atteint : les proportions sont fiables à ±5 points."}
         </p>
       </div>
@@ -98,10 +105,10 @@ function Une({ e }: { e: Etudes }) {
 function Tuiles({ e }: { e: Etudes }) {
   const part = pct(e.vetements_sans_fiche, e.vetements_cherches);
   const tuiles = [
-    { titre: "Vêtements cherchés", valeur: nombre(e.vetements_cherches), sous: compte(e.vetements_differents, "code différent", "codes différents") },
-    { titre: "Cherchés sans fiche", valeur: pourcent(part), sous: `${nombre(e.vetements_sans_fiche)} sur ${nombre(e.vetements_cherches)}` },
-    { titre: "Fiches consultées", valeur: nombre(e.fiches_vues), sous: "avec une note de A à E" },
-    { titre: "Scans", valeur: nombre(e.scans), sous: compte(e.evenements, "événement en tout", "événements en tout") },
+    { titre: "Vêtements cherchés", valeur: <Compteur valeur={e.vetements_cherches} />, sous: compte(e.vetements_differents, "code différent", "codes différents") },
+    { titre: "Cherchés sans fiche", valeur: part === null ? "—" : <Compteur valeur={part} suffixe=" %" />, sous: `${nombre(e.vetements_sans_fiche)} sur ${nombre(e.vetements_cherches)}` },
+    { titre: "Fiches consultées", valeur: <Compteur valeur={e.fiches_vues} />, sous: "avec une note de A à E" },
+    { titre: "Scans", valeur: <Compteur valeur={e.scans} />, sous: compte(e.evenements, "événement en tout", "événements en tout") },
   ];
   return (
     <dl className="et-tuiles et-large">
@@ -129,7 +136,7 @@ function Evolution({ e }: { e: Etudes }) {
     <Carte
       titre={titre}
       sous={`Visites ${e.demo_incluse ? "(démonstration comprise)" : "réelles"}, ${libellePeriode(e.periode_jours)}. ${parJour ? "La dernière valeur est celle d'aujourd'hui." : "Chaque point est une semaine, datée de son lundi ; la dernière est la semaine en cours."}`}
-      large
+      place="et-7"
     >
       <Courbe points={points} unite={["visite", "visites"]} description={`${titre}, ${libellePeriode(e.periode_jours)}.`} />
       <details className="et-details">
@@ -167,18 +174,19 @@ function Evolution({ e }: { e: Etudes }) {
 function Notes({ e }: { e: Etudes }) {
   const total = e.fiches_vues;
   return (
-    <Carte titre="Notes affichées" sous={`Note du vêtement sur ${compte(total, "fiche consultée", "fiches consultées")}.`} n={total}>
+    <Carte place="et-5" titre="Notes affichées" sous={`Note du vêtement sur ${compte(total, "fiche consultée", "fiches consultées")}.`} n={total}>
       {total === 0 ? (
         <p className="et-vide">Aucune fiche consultée sur cette période.</p>
       ) : (
-        <Barres
+        <Colonnes
           etiquette="Fiches consultées par note"
           lignes={GRADES.map((g) => ({
             cle: g,
-            avant: <GradeBadge grade={g} size={28} />,
             nom: `Note ${g}`,
             valeur: e.notes[g],
-            bulle: `${nombre(e.notes[g])} sur ${nombre(total)} (${pourcent(pct(e.notes[g], total))})`,
+            sous: pourcent(pct(e.notes[g], total)),
+            couleur: GRADE_COLOR[g],
+            pied: <GradeBadge grade={g} size={32} />,
           }))}
         />
       )}
@@ -193,11 +201,11 @@ function EffetNote({ e }: { e: Etudes }) {
     cle,
     nom,
     sous: `${nombre(v)} sur ${nombre(m.vues)}`,
-    valeur: v,
-    affiche: pourcent(pct(v, m.vues)),
+    part: pct(v, m.vues) ?? 0,
   });
   return (
     <Carte
+      place="et-5"
       titre="Après une note D ou E"
       sous={`Ce que font les visiteurs devant un vêtement mal noté (${compte(m.vues, "fiche", "fiches")})${marge !== null ? `, marge d'erreur ±${marge} points` : ""}.`}
       n={m.vues}
@@ -205,10 +213,8 @@ function EffetNote({ e }: { e: Etudes }) {
       {m.vues === 0 ? (
         <p className="et-vide">Aucune fiche notée D ou E consultée sur cette période.</p>
       ) : (
-        <Barres
+        <Anneaux
           etiquette="Réactions à une note D ou E"
-          total={m.vues}
-          piste
           lignes={[ligne("quittent", "Quittent l'appli sur cette fiche", m.quittent), ligne("alternatives", "Regardent les alternatives", m.alternatives), ligne("details", "Ouvrent le détail de la note", m.details)]}
         />
       )}
@@ -218,16 +224,15 @@ function EffetNote({ e }: { e: Etudes }) {
 
 function Parcours({ e }: { e: Etudes }) {
   const p = e.parcours;
-  const etape = (cle: string, nom: string, v: number) => ({ cle, nom, valeur: v, bulle: `${compte(v, "visite", "visites")}, ${pourcent(pct(v, p.cherche))} des visites qui ont cherché un vêtement` });
+  const etape = (cle: string, nom: string, v: number) => ({ cle, nom, valeur: v, sous: pourcent(pct(v, p.cherche)) });
   return (
-    <Carte titre="Parcours dans l'appli" sous="Visites ayant atteint chaque étape, dans l'ordre du parcours." n={p.cherche}>
+    <Carte place="et-7" titre="Parcours dans l'appli" sous="Visites ayant atteint chaque étape. Les pourcentages se rapportent aux visites qui ont cherché un vêtement." n={p.cherche}>
       {p.cherche === 0 ? (
         <p className="et-vide">Aucun vêtement cherché sur cette période.</p>
       ) : (
-        <Barres
+        <Ruban
           etiquette="Visites par étape du parcours"
-          total={p.cherche}
-          lignes={[
+          etapes={[
             etape("cherche", "Ont cherché un vêtement", p.cherche),
             etape("fiche", "Ont vu une fiche", p.fiche),
             etape("detail", "Ont ouvert le détail", p.detail),
@@ -251,7 +256,7 @@ function Fonctions({ e }: { e: Etudes }) {
     { cle: "signalement", nom: "Vêtement signalé", valeur: f.signalement },
   ].sort((a, b) => b.valeur - a.valeur);
   return (
-    <Carte titre="Fonctions utilisées" sous="Nombre de visites qui ont utilisé chaque fonction.">
+    <Carte place="et-5" titre="Fonctions utilisées" sous="Nombre de visites qui ont utilisé chaque fonction.">
       <Barres etiquette="Visites par fonction" lignes={lignes.map((l) => ({ ...l, bulle: compte(l.valeur, "visite", "visites") }))} />
     </Carte>
   );
@@ -263,7 +268,7 @@ function CodesSansFiche({ e }: { e: Etudes }) {
     <Carte
       titre="Codes-barres cherchés sans fiche"
       sous={`${compte(e.codes_sans_fiche_differents, "code réel cherché", "codes réels cherchés")} sans trouver de fiche${isoles ? `, dont ${compte(isoles, "cherché", "cherchés")} par une seule visite (non classés)` : ""}. À ajouter en priorité au catalogue.`}
-      large
+      place="et-7"
     >
       {e.sans_fiche_top.length === 0 ? (
         <p className="et-vide">Aucun code cherché par au moins 2 visites pour l'instant. Le classement ne retient que ces codes, pour écarter les lectures isolées.</p>
@@ -343,9 +348,9 @@ export default function EtudesScreen() {
   // seule la dernière demande compte (changements rapides de période ou de démo)
   const demande = useRef(0);
 
-  const load = useCallback(async (c: string, j: Periode, d: boolean, remember?: boolean) => {
+  const load = useCallback(async (c: string, j: Periode, d: boolean, remember?: boolean, discret = false) => {
     const id = ++demande.current;
-    setLoading(true);
+    if (!discret) setLoading(true);
     setError(null);
     try {
       const r = await teamEtudes(c, j, d);
@@ -371,6 +376,29 @@ export default function EtudesScreen() {
     if (c) void load(c, 0, false);
   }, [load]);
 
+  // tableau vivant : relu chaque minute quand la page est visible, sans l'atténuer
+  const connecte = data !== null;
+  useEffect(() => {
+    if (!code || !connecte) return;
+    const minuterie = setInterval(() => {
+      if (!document.hidden) void load(code, jours, demo, undefined, true);
+    }, ACTUALISATION_MS);
+    return () => clearInterval(minuterie);
+  }, [code, connecte, jours, demo, load]);
+
+  // mode présentation : plein écran, sans filtres ni barre du haut (Échap pour sortir)
+  const ecran = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState(false);
+  useEffect(() => {
+    const suivre = () => setScene(document.fullscreenElement !== null && document.fullscreenElement === ecran.current);
+    document.addEventListener("fullscreenchange", suivre);
+    return () => document.removeEventListener("fullscreenchange", suivre);
+  }, []);
+  function basculerScene() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void ecran.current?.requestFullscreen().catch(() => setError("Le plein écran est bloqué par ce navigateur."));
+  }
+
   function choisirPeriode(j: Periode) {
     setJours(j);
     if (code) void load(code, j, demo);
@@ -388,7 +416,7 @@ export default function EtudesScreen() {
   }
 
   return (
-    <div className="screen screen-wide">
+    <div ref={ecran} className={`screen screen-wide${code && (data || loading) ? " et-nuit" : ""}${scene ? " et-scene" : ""}`}>
       <Header title="Équipe VeriTrace" backTo="/" backLabel="Retour à l'accueil" />
       <main className="content etudes">
         {!code || !data ? (
@@ -399,6 +427,18 @@ export default function EtudesScreen() {
           )
         ) : (
           <>
+            <div className="et-titre">
+              <h2>Ce que les visiteurs scannent, et ce qu'ils en font</h2>
+              <p className="et-direct">
+                <span className="et-direct-point" aria-hidden="true" />
+                En direct · {dateHeure(data.genere_le)}
+              </p>
+              {document.fullscreenEnabled && (
+                <button type="button" className="btn btn-accent et-presenter" onClick={basculerScene}>
+                  {scene ? "Quitter la présentation" : "Présenter en plein écran"}
+                </button>
+              )}
+            </div>
             <div className="team-top">
               <TeamTabs current="etudes" />
               <div className="et-filtres">
@@ -432,9 +472,9 @@ export default function EtudesScreen() {
               <Une e={data} />
               <Tuiles e={data} />
               <Evolution e={data} />
-              <EffetNote e={data} />
               <Notes e={data} />
               <Parcours e={data} />
+              <EffetNote e={data} />
               <Fonctions e={data} />
               <CodesSansFiche e={data} />
               <Methode e={data} />

@@ -806,7 +806,6 @@ textarea.avis-text { min-height: 72px; }
 .etudes {
   --viz-accent: #1a7f52;
   --viz-accent-fort: #146642;
-  --viz-aire: rgba(26, 127, 82, 0.1);
   --viz-piste: #d7ede1;
   --viz-grille: #e3e8e4;
   --viz-axe: #c5cec8;
@@ -834,11 +833,9 @@ textarea.avis-text { min-height: 72px; }
 .et-une { display: grid; gap: 18px; }
 .et-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .et-hero-label { margin: 0; font-size: var(--text-sm); color: var(--muted); }
-.et-hero-valeur { margin: 0; font-size: 56px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.et-hero-valeur { margin: 0; font-weight: 700; color: var(--ink); }
 .et-pret { display: flex; flex-direction: column; gap: 8px; }
 .et-pret-tete { display: flex; justify-content: space-between; gap: 12px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
-.et-jauge { height: 10px; border-radius: 999px; background: var(--viz-piste); overflow: hidden; }
-.et-jauge span { display: block; height: 100%; border-radius: 999px; background: var(--viz-accent); }
 .et-exclusions { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 20px; }
 
 /* tuiles de chiffres clés */
@@ -863,7 +860,6 @@ textarea.avis-text { min-height: 72px; }
 .viz-axe { stroke: var(--viz-axe); stroke-width: 1; shape-rendering: crispEdges; }
 .viz-tick { font-size: 13px; fill: var(--muted-2); font-variant-numeric: tabular-nums; }
 .viz-etiquette { font-size: 13px; font-weight: 700; fill: var(--ink); }
-.viz-aire { fill: var(--viz-aire); }
 .viz-ligne-trace { fill: none; stroke: var(--viz-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .viz-point { fill: var(--viz-accent); stroke: var(--card); stroke-width: 2; }
 .viz-reticule { stroke: #8a968f; stroke-width: 1; shape-rendering: crispEdges; }
@@ -916,13 +912,16 @@ textarea.avis-text { min-height: 72px; }
 .et-methode { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--text-xs); line-height: 1.5; color: var(--muted); }
 
 @media (min-width: 720px) {
-  .et-une { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; }
+  .et-une { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 24px 40px; }
   .et-exclusions { grid-column: 1 / -1; }
   .et-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media screen and (min-width: 960px) {
-  .et-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .et-grille { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .et-large { grid-column: 1 / -1; }
+  .et-7 { grid-column: span 7; }
+  .et-5 { grid-column: span 5; }
+  .et-carte { padding: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .viz-barre, .et-grille { transition: none; }
@@ -966,3 +965,111 @@ fieldset.role-choice legend { padding: 0; margin-bottom: 4px; }
 }
 .et-suite { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--muted-2); }
 .social-info-title { margin: 6px 4px 0; }
+
+/* ---------- Tableau des études : visuels ---------- */
+.et-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.et-titre h2 { margin: 0; flex: 1 1 18em; font-size: var(--text-2xl); line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.et-direct { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--muted); }
+.et-direct-point { width: 8px; height: 8px; border-radius: 50%; background: var(--viz-accent); }
+.et-presenter { width: auto; padding-inline: 20px; }
+
+.et-pret-tete span:last-child { flex: none; white-space: nowrap; }
+.et-trame { display: block; width: 100%; height: auto; }
+.et-trame-fond { fill: var(--viz-piste); }
+.et-maille { fill: var(--viz-accent); }
+
+.et-ruban svg { display: block; width: 100%; height: 130px; }
+.et-ruban ol { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.et-ruban li { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); line-height: 1.3; }
+.et-ruban .viz-valeur { font-size: clamp(17px, 5.6vw, 28px); letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
+.et-ruban-nom { color: var(--ink); hyphens: auto; overflow-wrap: anywhere; }
+.et-ruban small, .et-colonnes small { font-size: var(--text-xs); color: var(--muted-2); }
+
+.et-colonnes { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); }
+.et-colonnes li { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.et-colonne { flex: 1; min-height: 190px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; border-bottom: 1px solid var(--viz-axe); }
+.et-colonne .viz-valeur { text-align: center; font-size: clamp(14px, 4.2vw, 20px); letter-spacing: -0.02em; }
+.et-colonne-barre { width: min(100%, 52px); flex: 0 1 auto; border-radius: 6px 6px 0 0; transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.et-anneaux { list-style: none; margin: auto 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
+.et-anneaux li { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.et-anneau { position: relative; width: min(100%, 132px); aspect-ratio: 1; display: grid; place-items: center; }
+.et-anneau svg { position: absolute; inset: 0; }
+.et-anneau circle { fill: none; stroke-width: 9; }
+.et-anneau-fond { stroke: var(--viz-piste); }
+.et-anneau-part { stroke: var(--viz-accent); transition: stroke-dasharray 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.et-anneau .viz-valeur { position: relative; font-size: clamp(18px, 5vw, 28px); text-align: center; }
+.et-anneau-nom { font-size: var(--text-xs); line-height: 1.35; }
+.et-anneau-nom small { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--muted-2); }
+
+/* Tableau de nuit : fond sombre de VeriTrace à l'écran ; l'impression reste claire. */
+@media screen {
+  .et-nuit {
+    --ink: #eef5f0;
+    --ground: #0b1611;
+    --card: #13221a;
+    --line: #26392e;
+    --muted: #b3c4ba;
+    --muted-2: #98ab9f;
+    --green: #3ddc97;
+    --danger: #ff9b85;
+    color: var(--ink);
+    color-scheme: dark;
+  }
+  .et-nuit .etudes {
+    --viz-accent: #3ddc97;
+    --viz-accent-fort: #1f9c69;
+    --viz-piste: #20352a;
+    --viz-grille: #22342a;
+    --viz-axe: #3a5145;
+  }
+  .et-nuit .icon-btn { background: var(--card); color: var(--ink); }
+  .et-nuit .btn-accent { color: #0f1a14; }
+  .et-nuit .et-une { background: #10291d; }
+  .et-nuit .et-exclusions { border-top-color: #25493a; }
+  .et-nuit .et-trame-fond { fill: #1d3d2d; }
+  .et-nuit .et-fiab-indicatif { color: #d5e0d9; background: #2b3f34; }
+  .et-nuit .et-fiab-tendance { color: #ffd873; background: #40350f; }
+  .et-nuit .et-fiab-representatif { color: #6ff0b6; background: #174f37; }
+  .et-nuit .viz-reticule { stroke: #7f9488; }
+  .et-nuit .viz-bulle { background: #1b2f24; border-color: #3a5145; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+  .et-nuit .viz-ligne-trace { stroke-width: 2.5; }
+}
+/* grands chiffres : Inter, dont le 9 et le 6 sont arrondis (dans IBM Plex, la queue du 9 est tranchée net sur la ligne
+   de base : en très grand, le chiffre paraissait rogné) */
+.etudes :is(.et-hero-valeur, .et-tuile-valeur, .viz-valeur) { font-family: "Inter", var(--font-body); }
+/* taille réglée sur la place disponible et le nombre de caractères : 49 comme 14 700 tiennent sur une ligne */
+.et-hero { container-type: inline-size; }
+.et-hero-valeur { font-size: min(200px, 56cqi, calc(150cqi / var(--caracteres, 2))); line-height: 1.15; margin-block: -0.06em; letter-spacing: -0.05em; white-space: nowrap; }
+.et-tuile-valeur { font-size: 34px; letter-spacing: -0.03em; }
+
+/* tablette : le tableau prend toute la largeur (les autres écrans restent en colonne de 480 px) */
+@media screen and (min-width: 720px) and (max-width: 959px) {
+  .screen.et-nuit { max-width: none; }
+}
+
+/* Mode présentation : plein écran, textes agrandis, commandes masquées */
+.et-scene { overflow-y: auto; --page: 1760px; --text-xs: 16px; --text-sm: 18px; --text-lg: 22px; --text-2xl: 34px; }
+.et-scene .topbar, .et-scene .team-top, .et-scene .et-details { display: none; }
+.et-scene .et-fiab-liste li { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 11rem; }
+.et-scene .content { padding-top: 28px; padding-bottom: 28px; }
+.et-nuit.et-scene .et-presenter { background: transparent; border: 1.5px solid var(--line); color: var(--muted); }
+.et-nuit.et-scene .et-presenter:hover { color: var(--ink); border-color: var(--muted-2); }
+@media screen and (min-width: 1100px) {
+  .etudes .team-top { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .etudes .team-tabs { width: 280px; }
+  .etudes .et-filtres { flex: 1; }
+  .etudes .team-top > .field-error { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .et-maille { animation: et-tisser 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: center; }
+  .viz-ligne-trace { stroke-dasharray: 1; animation: et-tracer 1.3s cubic-bezier(0.3, 0.1, 0.2, 1) both; }
+  .et-direct-point { animation: et-battre 2.4s ease-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .et-colonne-barre, .et-anneau-part { transition: none; }
+}
+@keyframes et-tisser { from { transform: scale(0); } }
+@keyframes et-tracer { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes et-battre { 0% { box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(61, 220, 151, 0); } }

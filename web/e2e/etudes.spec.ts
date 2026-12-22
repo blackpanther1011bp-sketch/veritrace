@@ -177,6 +177,26 @@ test.describe("Tableau des études anonymes", () => {
     await expect(rangs.nth(1)).toContainText("Ajouté au catalogue depuis");
   });
 
+  test("mode présentation : plein écran sans les commandes, puis retour", async ({ page }) => {
+    await ouvrir(page);
+    await page.getByRole("button", { name: "Présenter en plein écran" }).click();
+    const quitter = page.getByRole("button", { name: "Quitter la présentation" });
+    await expect(quitter).toBeVisible();
+    await expect(page.getByRole("button", { name: "Actualiser" })).toBeHidden();
+    await expect(page.locator(".et-hero-valeur")).toHaveText("29");
+    await quitter.click();
+    await expect(page.getByRole("button", { name: "Actualiser" })).toBeVisible();
+  });
+
+  test("en direct : relu chaque minute, sans atténuer le tableau", async ({ page }) => {
+    await page.clock.install();
+    const recus = await ouvrir(page);
+    const avant = recus.length;
+    await page.clock.runFor(61_000);
+    await expect.poll(() => recus.length).toBe(avant + 1);
+    expect(recus.at(-1)).toMatchObject({ op: "etudes", jours: 0, demo: false });
+  });
+
   test("code refusé : retour au formulaire avec le message du serveur", async ({ page }) => {
     await simulerSupabase(page);
     await simulerOutils(page, () => ({ status: 401, body: { ok: false, error: "code", message: "Code de l'équipe incorrect." } }));
