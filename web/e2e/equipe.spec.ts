@@ -159,6 +159,14 @@ const LISTE = {
   decisions: [],
 };
 
+const ETUDES_VIDES = {
+  genere_le: "2026-12-22T15:00:00Z", periode_jours: 0, demo_incluse: false, derniere_activite: null, visites: 0, visites_demo: 0, visites_anormales_exclues: 0,
+  evenements: 0, scans: 0, vetements_cherches: 0, vetements_differents: 0, vetements_sans_fiche: 0, fiches_vues: 0, notes: { A: 0, B: 0, C: 0, D: 0, E: 0 },
+  apres_mauvaise_note: { vues: 0, quittent: 0, alternatives: 0, details: 0 }, parcours: { cherche: 0, fiche: 0, detail: 0, alternatives: 0 },
+  fonctions: { etiquette: 0, realite_augmentee: 0, comparaison: 0, passeport_vu: 0, passeport_cree: 0, contribution: 0, signalement: 0 },
+  evolution: { pas: "semaine", points: [] }, sans_fiche_top: [], codes_sans_fiche_differents: 0, codes_sans_fiche_une_visite: 0, archive: { jours: 0, depuis: null },
+};
+
 test.describe("Page Équipe", () => {
   test("bouton « Espace équipe » de l'accueil : absent pour un visiteur", async ({ page }) => {
     await simulerSupabase(page);
@@ -229,6 +237,22 @@ test.describe("Page Équipe", () => {
     await expect(page.getByLabel("Code de l'équipe")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("vt_equipe_code"))).toBeNull();
   });
+
+  // un réglage de la page À vérifier avait étiré les onglets de la page Études (280 px de haut)
+  for (const largeur of [390, 637, 960, 1050, 1440]) {
+    test(`onglets À vérifier / Études : même hauteur sur les deux pages (${largeur} px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largeur, height: 800 });
+      await simulerSupabase(page);
+      await simulerOutils(page, (b) => ({ status: 200, body: b.op === "liste" ? LISTE : { ok: true, etudes: ETUDES_VIDES } }));
+      await page.addInitScript((c) => localStorage.setItem("vt_equipe_code", c), CODE);
+      for (const adresse of ["/#/equipe", "/#/equipe/etudes"]) {
+        await page.goto(adresse);
+        const onglets = page.getByRole("navigation", { name: "Espace équipe" });
+        await expect(onglets).toBeVisible();
+        expect((await onglets.boundingBox())!.height).toBeLessThan(60);
+      }
+    });
+  }
 
   test("rien en attente : la page le dit, sans zone vide ni défaut d'accessibilité", async ({ page }) => {
     await simulerSupabase(page);

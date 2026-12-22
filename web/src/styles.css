@@ -822,7 +822,8 @@ textarea.avis-text { min-height: 72px; }
 .team-top { display: flex; flex-direction: column; gap: 12px; }
 .team-login { width: 100%; max-width: 480px; margin-inline: auto; }
 /* onglets de l'espace équipe (À vérifier / Études) : même contrôle segmenté que la page Détails */
-.team-tabs { max-width: 360px; flex: 0 1 280px; }
+.team-tabs { max-width: 360px; }
+.team-summary .team-tabs { flex: 0 1 280px; }
 .team-tabs .seg { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .team-tabs .seg:not(.seg-on):hover { color: var(--ink); }
 
