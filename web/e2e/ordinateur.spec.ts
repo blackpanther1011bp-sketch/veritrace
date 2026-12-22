@@ -42,6 +42,21 @@ test("ordinateur : accueil en deux colonnes (illustration, actions)", async ({ p
   await accessibilite(page);
 });
 
+for (const largeur of [960, 1199, 1200, 1366, 1920]) {
+  test(`ordinateur : accueil, la question et l'étiquette ne se chevauchent pas (${largeur} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: 768 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await simulerSupabase(page);
+    await page.goto("/");
+    const titre = (await page.locator(".scan-titre").boundingBox())!;
+    const note = (await page.locator(".scan-verdict").boundingBox())!;
+    const cadre = (await page.locator(".scan-hero").boundingBox())!;
+    expect(note.x >= titre.x + titre.width || note.y >= titre.y + titre.height).toBe(true);
+    expect(note.x + note.width).toBeLessThanOrEqual(cadre.x + cadre.width);
+    expect(note.x).toBeGreaterThanOrEqual(cadre.x);
+  });
+}
+
 test("ordinateur : espace fabricants en deux colonnes (présentation, formulaire)", async ({ page }) => {
   await simulerSupabase(page);
   await page.goto("/#/fabricants");

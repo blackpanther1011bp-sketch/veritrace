@@ -18,9 +18,7 @@ export function LegalLinks() {
   return (
     <nav className="legal-links" aria-label={t("legal.navAria")}>
       <a href="#/confidentialite">{t("legal.privacy")}</a>
-      <span aria-hidden="true">·</span>
       <a href="#/mentions-legales">{t("legal.notice")}</a>
-      <span aria-hidden="true">·</span>
       <a href="#/conditions">{t("legal.terms")}</a>
     </nav>
   );

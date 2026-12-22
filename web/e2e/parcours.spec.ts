@@ -24,6 +24,28 @@ test.describe("Scanner un vêtement", () => {
     expect(evenement.session_id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  test("exemples de l'accueil : vrais jeans du registre, sans compter dans les études", async ({ page }) => {
+    const ecritures = await simulerSupabase(page, { produit: { ...PRODUIT, ean: "5401128708093", name: "Jean" } });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 2, name: "Ce vêtement est-il aussi vert qu'il le dit ?" })).toBeVisible();
+    await expect(page.getByText(/fictif|démo/i)).toHaveCount(0);
+    await page.getByRole("button", { name: /Levi's/ }).click();
+    await expect(page).toHaveURL(/#\/p\/5401128708093$/);
+    await expect(page.getByText("Note VeriTrace", { exact: true })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(ecritures.filter((e) => e.table === "events")).toEqual([]);
+  });
+
+  for (const [largeur, hauteur] of [[320, 568], [375, 667], [390, 844]]) {
+    test(`accueil : le bouton Scanner est visible sans défiler (${largeur} × ${hauteur})`, async ({ page }) => {
+      await page.setViewportSize({ width: largeur, height: hauteur });
+      await simulerSupabase(page);
+      await page.goto("/");
+      const bouton = (await page.getByRole("button", { name: "Scanner l'article" }).boundingBox())!;
+      expect(bouton.y + bouton.height).toBeLessThanOrEqual(hauteur);
+    });
+  }
+
   test("code-barres invalide : message d'erreur, on reste sur l'accueil", async ({ page }) => {
     await simulerSupabase(page);
     await page.goto("/");

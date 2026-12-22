@@ -1,4 +1,5 @@
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
+import { estExemple } from "./exemples";
 import type { Grade } from "./types";
 
 export type EventName =
@@ -60,6 +61,7 @@ function payload(event: EventName, data: EventData) {
 
 /** Enregistre un événement d'usage sans bloquer l'interface. */
 export function track(event: EventName, data: EventData = {}): void {
+  if (estExemple(data.ean)) return;
   supabase
     .from("events")
     .insert(payload(event, data))
@@ -70,6 +72,7 @@ export function track(event: EventName, data: EventData = {}): void {
 
 /** Variante utilisée quand la page se ferme : la requête survit à la fermeture. */
 export function trackOnExit(event: EventName, data: EventData = {}): void {
+  if (estExemple(data.ean)) return;
   try {
     fetch(`${SUPABASE_URL}/rest/v1/events`, {
       method: "POST",

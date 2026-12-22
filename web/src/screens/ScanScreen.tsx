@@ -6,17 +6,11 @@ import { TagIllustration } from "../components/TagIllustration";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
 import { getLang, LANGS, setLang, t, type Lang } from "../lib/i18n";
 import { savedCode } from "../lib/equipe";
+import { EXEMPLES } from "../lib/exemples";
+import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { getHistory, resetDemo, timeAgo, type HistoryEntry } from "../lib/storage";
 import { track } from "../lib/track";
-import type { Grade } from "../lib/types";
-
-// Produits fictifs présents en base, pour tester sans étiquette sous la main.
-const EXAMPLES: { ean: string; name: string; brand: string; grade: Grade }[] = [
-  { ean: "2001000000012", name: "T-shirt col rond", brand: "Urbanline", grade: "D" },
-  { ean: "2004000000044", name: "Robe moulante", brand: "Flashwear", grade: "E" },
-  { ean: "2005000000010", name: "T-shirt col V", brand: "Pulse & Co", grade: "B" },
-];
 
 /** Choix de la langue (mémorisé) : menu avec le nom de chaque langue dans la langue elle-même. */
 function LangSwitch() {
@@ -101,23 +95,17 @@ export function ScanScreen() {
         </div>
         <div className="brandbar-end">
           <LangSwitch />
-          <span className="pill-tag" title={t("scan.demoHint")}>{t("scan.demo")}</span>
         </div>
       </header>
 
       <main>
       <div className="col scan-hero">
+      <div className="scan-titre">
+        <h2>{t("scan.title")}</h2>
+        <p>{t("scan.facts")}</p>
+      </div>
       <div className="viewfinder">
-        <div className="ar-preview" aria-hidden="true">
-          <TagIllustration />
-          <span className="ar-preview-badge">
-            <GradeBadge grade="D" size={34} round />
-            <span className="ar-badge-text">
-              <span className="ar-badge-title">{t("scan.previewTitle")}</span>
-              <span className="ar-badge-sub">{t("scan.previewSub")}</span>
-            </span>
-          </span>
-        </div>
+        <TagIllustration />
       </div>
 
       <p className="hint">{t("scan.hint")}</p>
@@ -129,7 +117,7 @@ export function ScanScreen() {
           {t("scan.start")}
         </button>
 
-        <button type="button" className="btn btn-outline" onClick={() => navigate("/etiquette-direct")}>
+        <button type="button" className="btn btn-outline btn-long" onClick={() => navigate("/etiquette-direct")}>
           <IconCamera size={20} />
           {t("scan.noBarcode")}
         </button>
@@ -173,7 +161,7 @@ export function ScanScreen() {
         )}
 
         <div className="list">
-          <h2 className="overline">{history.length > 0 ? t("scan.recent") : t("scan.examples")}</h2>
+          <h2 className="scan-liste-titre">{history.length > 0 ? t("scan.recent") : t("scan.examples")}</h2>
           {history.length > 0
             ? history.slice(0, 4).map((h) => (
                 <button key={h.ean} type="button" className="row-card" onClick={() => navigate(h.grade ? `/p/${h.ean}` : `/inconnu/${h.ean}`)}>
@@ -187,12 +175,14 @@ export function ScanScreen() {
                   <IconChevron size={20} className="row-chevron" />
                 </button>
               ))
-            : EXAMPLES.map((ex) => (
-                <button key={ex.ean} type="button" className="row-card" onClick={() => openProduct(ex.ean)}>
+            : EXEMPLES.map((ex) => (
+                <button key={ex.ean} type="button" className="row-card" onClick={() => navigate(`/p/${ex.ean}`)}>
                   <GradeBadge grade={ex.grade} />
                   <span className="row-text">
-                    <span className="row-title">{ex.name}</span>
-                    <span className="row-sub">{ex.brand} · {t("scan.fictional")}</span>
+                    <span className="row-title">{ex.brand}</span>
+                    <span className="row-sub">
+                      {formatNumber(ex.cost, 0)} {t("product.costUnit")}
+                    </span>
                   </span>
                   <IconChevron size={20} className="row-chevron" />
                 </button>
