@@ -386,17 +386,47 @@ export default function EtudesScreen() {
     return () => clearInterval(minuterie);
   }, [code, connecte, jours, demo, load]);
 
-  // mode présentation : plein écran, sans filtres ni barre du haut (Échap pour sortir)
+  // mode présentation : sans filtres ni barre du haut (Échap pour sortir). Il ne dépend pas du navigateur : le vrai
+  // plein écran est demandé en plus, et peut être refusé (navigateur intégré, iPhone) sans rien bloquer.
   const ecran = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState(false);
+  const [astuce, setAstuce] = useState(false);
   useEffect(() => {
-    const suivre = () => setScene(document.fullscreenElement !== null && document.fullscreenElement === ecran.current);
+    if (!scene) return;
+    window.scrollTo(0, 0);
+    const suivre = () => {
+      if (document.fullscreenElement) setAstuce(false);
+      else setScene(false);
+    };
+    // en vrai plein écran, Échap est géré par le navigateur (fullscreenchange)
+    const clavier = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) setScene(false);
+    };
+    const montrer = setTimeout(() => setAstuce(!document.fullscreenElement), 800);
+    const cacher = setTimeout(() => setAstuce(false), 8000);
     document.addEventListener("fullscreenchange", suivre);
-    return () => document.removeEventListener("fullscreenchange", suivre);
-  }, []);
+    document.addEventListener("keydown", clavier);
+    return () => {
+      clearTimeout(montrer);
+      clearTimeout(cacher);
+      setAstuce(false);
+      document.removeEventListener("fullscreenchange", suivre);
+      document.removeEventListener("keydown", clavier);
+    };
+  }, [scene]);
   function basculerScene() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void ecran.current?.requestFullscreen().catch(() => setError("Le plein écran est bloqué par ce navigateur."));
+    if (scene) {
+      setScene(false);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setScene(true);
+    try {
+      // refus ou fonction absente : la présentation reste ouverte dans la fenêtre
+      void ecran.current?.requestFullscreen?.()?.catch(() => {});
+    } catch {
+      // même cas, sur un navigateur qui lève l'erreur tout de suite
+    }
   }
 
   function choisirPeriode(j: Periode) {
@@ -433,11 +463,10 @@ export default function EtudesScreen() {
                 <span className="et-direct-point" aria-hidden="true" />
                 En direct · {dateHeure(data.genere_le)}
               </p>
-              {document.fullscreenEnabled && (
-                <button type="button" className="btn btn-accent et-presenter" onClick={basculerScene}>
-                  {scene ? "Quitter la présentation" : "Présenter en plein écran"}
-                </button>
-              )}
+              {astuce && <p className="et-astuce">Touche F11 : masquer la barre du navigateur</p>}
+              <button type="button" className="btn btn-accent et-presenter" onClick={basculerScene}>
+                {scene ? "Quitter la présentation" : "Présenter en plein écran"}
+              </button>
             </div>
             <div className="team-top">
               <TeamTabs current="etudes" />

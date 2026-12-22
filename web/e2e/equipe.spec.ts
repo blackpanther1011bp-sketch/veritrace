@@ -197,6 +197,13 @@ test.describe("Page Équipe", () => {
     await page.getByRole("button", { name: "Entrer" }).click();
     await expect(page.getByText("1 passeport et 1 dépôt de preuves à vérifier")).toBeVisible();
     await expect(page.getByText("confection : Atelier Tanger (privé)")).toBeVisible();
+    // chaîne dessinée dans l'ordre de fabrication, pays inconnu écrit en toutes lettres
+    await expect(page.getByRole("list", { name: "Chaîne de fabrication" }).getByRole("listitem")).toHaveText([
+      "Filaturenon renseigné",
+      "Tissage ou tricotageMaroc",
+      "TeintureMaroc",
+      "ConfectionMaroc",
+    ]);
     await expect(page.getByText("Atelier Nord (note sociale D)")).toBeVisible();
     await expect(page.getByRole("link", { name: "annuaire-entreprises.data.gouv.fr/entreprise/443061841" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("vt_equipe_code"))).toBe(CODE);
@@ -221,5 +228,15 @@ test.describe("Page Équipe", () => {
     await page.getByRole("button", { name: "Se déconnecter" }).click();
     await expect(page.getByLabel("Code de l'équipe")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("vt_equipe_code"))).toBeNull();
+  });
+
+  test("rien en attente : la page le dit, sans zone vide ni défaut d'accessibilité", async ({ page }) => {
+    await simulerSupabase(page);
+    await simulerOutils(page, () => ({ status: 200, body: { ok: true, passeports: [], preuves: [], decisions: [], prives: [], avis: [], avis_ateliers: [] } }));
+    await page.addInitScript((c) => localStorage.setItem("vt_equipe_code", c), CODE);
+    await page.goto("/#/equipe");
+    await expect(page.getByRole("heading", { name: "Rien à vérifier : tout est à jour" })).toBeVisible();
+    await expect(page.getByText("Aucun passeport en attente.")).toBeVisible();
+    expect(await violationsAxe(page)).toEqual([]);
   });
 });

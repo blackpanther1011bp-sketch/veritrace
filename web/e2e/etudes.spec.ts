@@ -188,6 +188,23 @@ test.describe("Tableau des études anonymes", () => {
     await expect(page.getByRole("button", { name: "Actualiser" })).toBeVisible();
   });
 
+  for (const [cas, script] of [
+    ["refusé", "Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('Permissions check failed'));"],
+    ["sans réponse", "Element.prototype.requestFullscreen = () => new Promise(() => {});"],
+    ["absent", "delete Element.prototype.requestFullscreen; Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });"],
+  ]) {
+    test(`mode présentation : fonctionne aussi quand le plein écran est ${cas}`, async ({ page }) => {
+      await page.addInitScript(script);
+      await ouvrir(page);
+      await page.getByRole("button", { name: "Présenter en plein écran" }).click();
+      await expect(page.getByRole("button", { name: "Quitter la présentation" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Actualiser" })).toBeHidden();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Actualiser" })).toBeVisible();
+    });
+  }
+
   test("en direct : relu chaque minute, sans atténuer le tableau", async ({ page }) => {
     await page.clock.install();
     const recus = await ouvrir(page);

@@ -1,10 +1,12 @@
 // Page Équipe (#/equipe) : passeports et preuves sociales à vérifier, avis des marques testeuses. Réservée à l'équipe VeriTrace, en français
 // seulement ; chargée à part pour ne pas alourdir le site. Les décisions passent par la fonction « outils ».
 
+import "@fontsource/inter/latin-700.css";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { TeamLogin, TeamTabs } from "../components/Equipe";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
+import { Compteur } from "../components/TableauVisuels";
 import { ServiceError } from "../lib/outils";
 import {
   AFFICHAGE,
@@ -54,12 +56,6 @@ import {
 } from "../lib/equipe";
 import type { Grade } from "../lib/types";
 
-const LEVEL_STYLE: Record<Level, { color: string; background: string }> = {
-  bloquant: { color: "#8A1C1C", background: "#FBE3E3" },
-  attention: { color: "#7A4A00", background: "#FCEBCF" },
-  info: { color: "#3F4A44", background: "#ECEFED" },
-  ok: { color: "#1F6B4A", background: "#E1F2E8" },
-};
 const LEVEL_ORDER: Record<Level, number> = { bloquant: 0, attention: 1, info: 2, ok: 3 };
 const LEVEL_LABEL: Record<Level, string> = { bloquant: "Bloquant", attention: "À contrôler", info: "Info", ok: "OK" };
 
@@ -106,7 +102,7 @@ function Controls({ controls }: { controls: Control[] }) {
     <ul className="team-controls">
       {sorted.map((c, i) => (
         <li key={i}>
-          <span className="status-pill" style={LEVEL_STYLE[c.niveau]}>
+          <span className={`status-pill niveau-${c.niveau}`}>
             {LEVEL_LABEL[c.niveau]}
           </span>
           <span>
@@ -125,6 +121,24 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dd>{children}</dd>
     </div>
   );
+}
+
+/** Étapes de fabrication dans l'ordre, reliées par un fil ; pointillés quand le pays n'est pas renseigné. */
+function Chaine({ etapes }: { etapes: readonly (readonly [string, string | null])[] }) {
+  return (
+    <ol className="team-chaine" aria-label="Chaîne de fabrication">
+      {etapes.map(([etape, pays]) => (
+        <li key={etape} className={pays ? undefined : "inconnu"}>
+          <span className="team-chaine-etape">{etape}</span>
+          <span className="team-chaine-pays">{pays ?? "non renseigné"}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Vide({ children }: { children: ReactNode }) {
+  return <p className="team-vide">{children}</p>;
 }
 
 /** « 1 passeport », « 2 passeports » */
@@ -181,8 +195,10 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
             </a>
           </span>
         </div>
-        <GradeBadge grade={p.note as Grade} size={40} round />
+        <GradeBadge grade={p.note as Grade} size={56} round />
       </div>
+
+      <Chaine etapes={chain} />
 
       <dl className="team-facts">
         {p.marque_cliente && <Row label="Marque cliente">{`${p.marque_cliente} : passeport rempli par l'atelier ${p.marque}`}</Row>}
@@ -193,7 +209,6 @@ function PassportCard({ p, code, run }: { p: TeamPassport; code: string; run: Ru
         <Row label="Produit">
           {p.categorie} · {p.composition} · {Math.round(p.mass_kg * 1000)} g{p.ville ? ` · ${p.ville}` : ""}
         </Row>
-        <Row label="Chaîne">{chain.map(([step, country]) => `${step} : ${country ?? "non renseigné"}`).join(" · ")}</Row>
         <Row label="Ateliers">
           {p.ateliers.length === 0 ? "aucun" : p.ateliers.map((w) => `${w.etape} : ${w.nom}${w.public ? " (public)" : " (privé)"}`).join(" · ")}
         </Row>
@@ -280,7 +295,7 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
             </a>
           </span>
         </div>
-        {!missingChoice && <GradeBadge grade={gradeFor(choices) as Grade} size={40} round />}
+        {!missingChoice && <GradeBadge grade={gradeFor(choices) as Grade} size={56} round />}
       </div>
       <dl className="team-facts">
         <Row label="Contact">
@@ -339,7 +354,7 @@ function SocialCard({ s, code, run }: { s: TeamSocial; code: string; run: Run })
 }
 
 function Decisions({ items }: { items: TeamDecision[] }) {
-  if (items.length === 0) return <p className="muted-sm">Aucune décision pour l'instant.</p>;
+  if (items.length === 0) return <Vide>Aucune décision pour l'instant.</Vide>;
   return (
     <section className="card team-card">
       <dl className="team-facts team-facts-plain">
@@ -480,6 +495,40 @@ function AvisAtelierCard({ a }: { a: TeamAvisAtelier }) {
   );
 }
 
+/** Titre de la page : ce qui attend une décision. */
+function aVerifier(d: TeamList): string {
+  const parts = [
+    d.passeports.length > 0 && count(d.passeports.length, "passeport", "passeports"),
+    d.preuves.length > 0 && count(d.preuves.length, "dépôt de preuves", "dépôts de preuves"),
+  ].filter(Boolean);
+  return parts.length > 0 ? `${parts.join(" et ")} à vérifier` : "Rien à vérifier : tout est à jour";
+}
+
+function Resume({ d }: { d: TeamList }) {
+  const bloques = d.passeports.filter((p) => p.bloquants > 0).length;
+  const marques = d.avis?.length ?? 0;
+  const ateliers = d.avis_ateliers?.length ?? 0;
+  const tuiles = [
+    { nom: "Passeports à vérifier", n: d.passeports.length, sous: bloques > 0 ? `${bloques} avec un point bloquant` : "aucun point bloquant" },
+    { nom: "Preuves sociales à vérifier", n: d.preuves.length, sous: "envoyées par les marques" },
+    { nom: "Passeports privés", n: d.prives?.length ?? 0, sous: "visibles par leur lien seulement" },
+    { nom: "Avis de testeurs", n: marques + ateliers, sous: `${count(marques, "marque", "marques")}, ${count(ateliers, "atelier", "ateliers")}` },
+  ];
+  return (
+    <dl className="et-tuiles">
+      {tuiles.map((t) => (
+        <div key={t.nom} className="et-tuile">
+          <dt>{t.nom}</dt>
+          <dd className="et-tuile-valeur">
+            <Compteur valeur={t.n} />
+          </dd>
+          <dd className="et-tuile-sous">{t.sous}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** « Prêtes à payer : 2 oui, 1 peut-être, 0 non » */
 function payerResume(avis: TeamAvis[]): string {
   const n = (v: string) => avis.filter((a) => a.payer === v).length;
@@ -539,7 +588,7 @@ export default function EquipeScreen() {
   }
 
   return (
-    <div className="screen screen-wide">
+    <div className={`screen screen-wide${code && (data || loading) ? " et-nuit" : ""}`}>
       <Header title="Équipe VeriTrace" backTo="/" backLabel="Retour à l'accueil" />
       <main className={code && data ? "content two-cols team-layout" : "content"}>
         {!code || !data ? (
@@ -551,11 +600,11 @@ export default function EquipeScreen() {
         ) : (
           <>
             <div className="team-top">
-              <TeamTabs current="verifier" />
+              <div className="et-titre">
+                <h2>{aVerifier(data)}</h2>
+              </div>
               <div className="team-summary">
-                <p className="team-count">
-                  {count(data.passeports.length, "passeport", "passeports")} et {count(data.preuves.length, "dépôt de preuves", "dépôts de preuves")} à vérifier
-                </p>
+                <TeamTabs current="verifier" />
                 <div className="team-actions">
                   <button type="button" className="btn btn-outline" disabled={loading} onClick={() => void load(code)}>
                     Actualiser
@@ -575,6 +624,7 @@ export default function EquipeScreen() {
                   {error}
                 </p>
               )}
+              <Resume d={data} />
             </div>
 
             {/* ordinateur : passeports à gauche, preuves sociales et décisions à droite ; téléphone : l'un sous l'autre */}
@@ -583,7 +633,7 @@ export default function EquipeScreen() {
                 Passeports à vérifier <span className="team-h2-count">{data.passeports.length}</span>
               </h2>
               {data.passeports.length === 0 ? (
-                <p className="muted-sm">Aucun passeport en attente.</p>
+                <Vide>Aucun passeport en attente.</Vide>
               ) : (
                 data.passeports.map((p) => <PassportCard key={p.id} p={p} code={code} run={run} />)
               )}
@@ -592,7 +642,7 @@ export default function EquipeScreen() {
                 Passeports privés <span className="team-h2-count">{data.prives?.length ?? 0}</span>
               </h2>
               {!data.prives || data.prives.length === 0 ? (
-                <p className="muted-sm">Aucun passeport privé. Les ateliers les rendent publics eux-mêmes avec leur lien de gestion.</p>
+                <Vide>Aucun passeport privé. Les ateliers les rendent publics eux-mêmes avec leur lien de gestion.</Vide>
               ) : (
                 data.prives.map((p) => <PrivateCard key={p.id} p={p} code={code} run={run} />)
               )}
@@ -602,7 +652,7 @@ export default function EquipeScreen() {
                 Preuves sociales à vérifier <span className="team-h2-count">{data.preuves.length}</span>
               </h2>
               {data.preuves.length === 0 ? (
-                <p className="muted-sm">Aucune preuve en attente.</p>
+                <Vide>Aucune preuve en attente.</Vide>
               ) : (
                 data.preuves.map((s) => <SocialCard key={s.id} s={s} code={code} run={run} />)
               )}
@@ -614,9 +664,9 @@ export default function EquipeScreen() {
                 Avis des marques testeuses <span className="team-h2-count">{data.avis?.length ?? 0}</span>
               </h2>
               {!data.avis || data.avis.length === 0 ? (
-                <p className="muted-sm">
+                <Vide>
                   Aucun avis pour l'instant. Le questionnaire : <a href="#/fabricants/avis">espace fabricants, page Avis</a>
-                </p>
+                </Vide>
               ) : (
                 <>
                   <p className="muted-sm">{payerResume(data.avis)}</p>
@@ -630,9 +680,9 @@ export default function EquipeScreen() {
                 Avis des ateliers testeurs <span className="team-h2-count">{data.avis_ateliers?.length ?? 0}</span>
               </h2>
               {!data.avis_ateliers || data.avis_ateliers.length === 0 ? (
-                <p className="muted-sm">
+                <Vide>
                   Aucun avis d'atelier pour l'instant. Le questionnaire : <a href="#/fabricants/avis-atelier">espace fabricants, page Avis des ateliers</a>
-                </p>
+                </Vide>
               ) : (
                 <>
                   <p className="muted-sm">{`Prêts à payer : ${(["oui", "peut_etre", "non"] as const).map((v) => `${data.avis_ateliers!.filter((a) => a.payer === v).length} ${v === "peut_etre" ? "peut-être" : v}`).join(", ")}`}</p>
