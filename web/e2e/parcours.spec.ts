@@ -133,6 +133,19 @@ test.describe("Scanner un vêtement", () => {
     await ecritureDans(page, ecritures, "product_submissions");
   });
 
+  test("réponse perdue en route : la fiche est redemandée toute seule", async ({ page }) => {
+    await simulerSupabase(page);
+    let demandes = 0;
+    await page.route(/rpc\/get_product$/, async (route) => {
+      if (route.request().method() === "POST" && ++demandes === 1) return; // jamais de réponse
+      return route.fallback();
+    });
+    await page.goto(`/#/p/${EAN}`);
+    await expect(page.getByText("Note VeriTrace", { exact: true })).toBeVisible({ timeout: 7_000 });
+    expect(demandes).toBe(2);
+    await expect(page.getByText("Service momentanément indisponible")).toHaveCount(0);
+  });
+
   test("serveur en panne : message clair et bouton Réessayer (sans accuser la connexion)", async ({ page }) => {
     await simulerSupabase(page, { produit: "panne" });
     await page.goto(`/#/p/${EAN}`);
