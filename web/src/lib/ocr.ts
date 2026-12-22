@@ -3,8 +3,8 @@
 // (~5 Mo, hébergés par le site) sont téléchargés au premier usage puis gardés en cache par le navigateur.
 
 import { t } from "./i18n";
-import { prepareLabel } from "./labelCanvas";
-import { compositionInText } from "./labelLive";
+import { compositionInText, compositionMemory, madeIn, textForServer } from "./labelLive";
+import { createLabelPreparer } from "./labelPrep";
 
 // Un texte d'étiquette exploitable contient au moins un pourcentage et une matière
 const LOOKS_LIKE_LABEL =
@@ -40,24 +40,30 @@ async function photoCanvas(photo: Blob): Promise<HTMLCanvasElement> {
 
 /**
  * Lit le texte de la photo : l'étiquette est d'abord redressée et nettoyée (à l'endroit, puis à l'envers). Sinon, on
- * lit la photo telle quelle, puis tournée, jusqu'à obtenir un texte d'étiquette. Renvoie le meilleur texte trouvé.
+ * lit la photo telle quelle, puis tournée, jusqu'à obtenir un texte d'étiquette. Renvoie le meilleur texte trouvé ; la
+ * composition, si elle est certaine, est placée en tête.
  */
 export async function readTextFromPhoto(photo: Blob, onProgress?: (step: string) => void): Promise<string> {
   onProgress?.(t("ocr.prepare"));
   const worker = await createOcrWorker();
+  const preparer = createLabelPreparer();
   try {
     let best = "";
+    let country: string | null = null;
+    const memory = compositionMemory();
     try {
       await worker.setParameters(READ_LABEL as never);
       const source = await photoCanvas(photo);
-      const ready = document.createElement("canvas");
       onProgress?.(t("ocr.reading"));
       // à l'endroit, à l'envers, puis une seconde fois avec des réglages un peu différents
       for (const [turn, attempt] of [[0, 0], [180, 0], [0, 1], [180, 1], [0, 2]]) {
-        if (!prepareLabel(source, ready, turn, attempt).found) break;
-        const { data } = await worker.recognize(ready);
+        const ready = await preparer.prepare(source, turn, attempt);
+        if (!ready.found) break;
+        const { data } = await worker.recognize(ready.image as never);
         const text = data.text ?? "";
-        if (compositionInText(text).complete) return text;
+        country = madeIn(text) ?? country;
+        const c = compositionInText(text);
+        if (c.parts && (c.sure || memory.twice(c.parts))) return textForServer(c.parts, text, country);
         // composition partielle gardée au cas où : préférée à un texte plus long mais sans matière
         const better = looksLikeLabel(text) === looksLikeLabel(best) ? text.trim().length > best.trim().length : looksLikeLabel(text);
         if (better) best = text;
@@ -73,11 +79,15 @@ export async function readTextFromPhoto(photo: Blob, onProgress?: (step: string)
       const options = i === 0 ? { rotateAuto: true } : { rotateRadians: angles[i] };
       const { data } = await worker.recognize(photo, options);
       const text = data.text ?? "";
-      if (looksLikeLabel(text)) return text;
+      if (looksLikeLabel(text)) {
+        const c = compositionInText(text);
+        return c.parts && c.sure ? textForServer(c.parts, text) : text;
+      }
       if (text.trim().length > best.trim().length) best = text;
     }
     return best;
   } finally {
+    preparer.close();
     await worker.terminate();
   }
 }

@@ -172,6 +172,13 @@ test("téléphone tourné puis redressé : le cadre revient à l'écran et l'ét
       return c !== null && c.x > 0 && c.x + c.width < 375;
     }, { timeout: 15_000 })
     .toBe(true);
+  // note affichée : l'image s'arrête sur l'étiquette (plus aucun calcul), et repart pour l'étiquette suivante
+  const enPause = () => page.locator("video.ar-video").evaluate((v: HTMLVideoElement) => v.paused);
+  expect(await enPause()).toBe(true);
+  expect(envois).toHaveLength(1);
+  expect(String(envois[0].text)).toContain("made in china");
+  await page.getByRole("button", { name: "Lire une autre étiquette" }).click();
+  await expect.poll(enPause).toBe(false);
 });
 
 test("téléphone tourné puis redressé : le cadre de visée tient dans l'écran", async ({ page }) => {

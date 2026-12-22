@@ -5,7 +5,6 @@ import { formatEan } from "../lib/barcode";
 import { identify } from "../lib/identify";
 import { t, tv } from "../lib/i18n";
 import { CATEGORIES, compressPhoto } from "../lib/contribute";
-import { compositionInText, textForServer } from "../lib/labelLive";
 import { readTextFromPhoto } from "../lib/ocr";
 import { readLabel, ServiceError } from "../lib/outils";
 import { navigate } from "../lib/router";
@@ -73,9 +72,6 @@ export function LabelScreen({ ean }: { ean: string | null }) {
     try {
       // lecture du texte dans le navigateur (gratuit) ; le serveur ne reçoit que le résultat
       text = await readTextFromPhoto(photo, setStep);
-      // composition complète reconnue ici, mots mal lus compris : placée en tête du texte
-      const { parts } = compositionInText(text);
-      if (parts) text = textForServer(parts, text);
     } catch {
       track("label_failed", ean ? { ean } : {});
       setError({ code: "ocr", message: t("label.ocrFailed") });

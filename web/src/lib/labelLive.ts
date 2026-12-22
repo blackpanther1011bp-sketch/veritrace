@@ -95,8 +95,10 @@ export interface Part {
 }
 
 interface Pair {
-  /** null : le signe % est là, mais le chiffre est illisible */
+  /** null : le nombre n'est pas lu avec certitude (« O5 % », « S % ») */
   pct: number | null;
+  /** signes lus devant le %, tels quels */
+  signs: string;
   name: string;
   at: number;
 }
@@ -106,9 +108,8 @@ const LINING = /\b(lining|doublure|forro|fodera|futter|voering|astar)\b/g;
 const MAIN = /\b(shell|outer|main fabric|exterior|exterieur|tissu principal|dessus|body|corps|cuerpo|corpo|tejido principal)\b/g;
 
 /**
- * Compositions complètes (100 %) dans l'ordre du texte. Deux erreurs de lecture se corrigent sans rien inventer, parce
- * qu'une seule valeur est possible : le dernier chiffre illisible (« 95 % coton, ?% élasthanne ») et le signe % lu
- * comme un chiffre (« 59% » pour « 5% » après 95 %).
+ * Compositions complètes (100 %) dans l'ordre du texte, avec des nombres lus clairement. Une seule erreur est corrigée
+ * ici, parce que le total de 100 % la prouve : le signe % lu comme un chiffre (« 59% » pour « 5% » après 95 %).
  */
 function blocksOf(pairs: Pair[]): { parts: Part[]; at: number }[] {
   const blocks: { parts: Part[]; at: number }[] = [];
@@ -123,14 +124,8 @@ function blocksOf(pairs: Pair[]): { parts: Part[]; at: number }[] {
   pairs.forEach((p, i) => {
     let pct = p.pct;
     const next = pairs[i + 1];
-    // fin de la composition : plus rien après, ou la même composition recommence dans une autre langue
-    const last = !next || (cur.length > 0 && next.name === cur[0].name);
-    if (pct === null) {
-      if (!last || sum <= 0 || sum >= 100) return;
-      pct = 100 - sum;
-    } else if (sum > 0 && sum + pct > 101 && pct >= 10 && sum + Math.floor(pct / 10) === 100) {
-      pct = Math.floor(pct / 10);
-    }
+    if (pct === null) return;
+    if (sum > 0 && sum + pct > 101 && pct >= 10 && sum + Math.floor(pct / 10) === 100) pct = Math.floor(pct / 10);
     if (pct <= 0 || pct > 100) return;
     if (sum + pct > 101) {
       cur = [];
@@ -141,10 +136,69 @@ function blocksOf(pairs: Pair[]): { parts: Part[]; at: number }[] {
     sum += pct;
     if (sum < 99) return;
     // « 99 % coton » : il manque 1 % ; « 33 + 33 + 33 » : arrondi de l'étiquette
-    if (sum === 99 && (cur.length === 1 || next?.pct === 1)) return;
+    if (sum === 99 && (cur.length === 1 || next?.name !== undefined && next.pct === 1)) return;
     close();
   });
   return blocks;
+}
+
+/** Signes que le moteur de lecture confond avec un chiffre, relevés sur de vraies étiquettes (« O5% », « S%Elastane »). */
+const LOOKALIKE: Record<string, string> = { o: "096", q: "9", g: "9", s: "58", $: "5", b: "86", z: "2", l: "1", i: "1", "!": "1" };
+const CLEAR = /^(?:100|[1-9]\d?|\d{1,2}[.,]\d{1,2})$/;
+
+/** Nombres possibles pour des signes lus devant un % : lui-même s'il est clair, sinon toutes les lectures proches. */
+function possible(signs: string): Set<number> {
+  const out = new Set<number>();
+  const expand = (rest: string, digits: string) => {
+    if (!rest) {
+      if (/^(?:100|[1-9]\d?)$/.test(digits)) out.add(Number(digits));
+      return;
+    }
+    const c = rest[0];
+    // un nombre ne commence jamais par 0 : c'est un 9, un 6 ou un 8 mal lu
+    const digitsFor = c === "0" && !digits ? "968" : /\d/.test(c) ? c : (LOOKALIKE[c] ?? "");
+    for (const d of digitsFor) expand(rest.slice(1), digits + d);
+  };
+  expand(signs, "");
+  if (signs.length > 1) {
+    expand(signs.slice(0, -1), ""); // le signe % lu comme un chiffre de plus
+    if (!/^[1-9]/.test(signs)) expand(signs.slice(1), ""); // tache devant le nombre
+  }
+  return out;
+}
+
+/** Au-delà, une matière corrigée est invraisemblable : l'élasthanne ne fait que quelques pour cent d'un vêtement. */
+const MAX_ELASTANE = 35;
+
+/**
+ * Composition dont un nombre est mal lu : retenue seulement si une seule combinaison de lectures proches fait exactement
+ * 100 %. Rien n'est jamais déduit d'un nombre absent : « O5% polyester, S% elastane » avait donné 5 % de polyester et
+ * 95 % d'élasthanne, l'inverse de l'étiquette (téléphone réel, 22/12/2026).
+ */
+function corrected(pairs: Pair[]): { parts: Part[]; at: number } | null {
+  for (let i = 0; i < pairs.length; i++) {
+    for (let n = 1; n <= 5 && i + n <= pairs.length; n++) {
+      const group = pairs.slice(i, i + n);
+      if (new Set(group.map((p) => p.name)).size < n) break;
+      if (group.every((p) => p.pct !== null)) continue;
+      const choices = group.map((p) => [...(p.pct !== null ? new Set([p.pct]) : possible(p.signs))]);
+      const found: number[][] = [];
+      const walk = (k: number, sum: number, taken: number[]) => {
+        if (sum > 100 || found.length > 1) return;
+        if (k === choices.length) {
+          if (sum === 100) found.push(taken);
+          return;
+        }
+        for (const v of choices[k]) walk(k + 1, sum + v, [...taken, v]);
+      };
+      walk(0, 0, []);
+      if (found.length !== 1) continue;
+      const parts = group.map((p, k) => ({ pct: found[0][k], name: p.name }));
+      if (parts.some((p) => p.name.endsWith("elastane") && p.pct > MAX_ELASTANE)) continue;
+      return { parts, at: group[0].at };
+    }
+  }
+  return null;
 }
 
 export interface LiveComposition {
@@ -156,6 +210,8 @@ export interface LiveComposition {
   preview: string | null;
   /** composition complète du tissu principal */
   parts: Part[] | null;
+  /** faux : un nombre a été corrigé d'après le total ; à relire sur une seconde image avant de s'en servir */
+  sure: boolean;
   /** lectures partielles du tissu principal, à recouper avec les images suivantes */
   partial: Part[];
 }
@@ -164,21 +220,24 @@ const previewOf = (parts: Part[]) => parts.map((p) => `${String(p.pct).replace("
 
 /** La composition lue dans le texte de l'image est-elle complète ? */
 export function compositionInText(raw: string): LiveComposition {
-  const clean = normalize(fixOcr(raw)).replace(/[|]/g, " ");
-  const number = (s: string | undefined) => (s ? Number(s.replace(",", ".")) : null);
+  // « # » devant chaque nombre suivi d'un %, même mal lu (« s%elastane ») : il ne se colle pas au mot précédent
+  const clean = normalize(fixOcr(raw))
+    .replace(/[|#]/g, " ")
+    .replace(/(?<![a-z\d.,])([\doqgsbzli$!]{1,4})(?=\s*%)/g, "#$1");
+  const pair = (signs: string, name: string, at: number): Pair => ({ pct: CLEAR.test(signs) ? Number(signs.replace(",", ".")) : null, signs, name, at });
   const a: Pair[] = [];
-  for (const m of clean.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?)?\s*%\s*([a-z][a-z /,-]{1,60})/g)) {
-    const name = materialIn(m[2]);
-    if (name) a.push({ pct: number(m[1]), name, at: m.index ?? 0 });
+  for (const m of clean.matchAll(/(?:#([\doqgsbzli$!]{1,4})|(?<!\d)(\d{1,3}(?:[.,]\d{1,2})?))?\s*%\s*([a-z][a-z /,-]{1,60})/g)) {
+    const name = materialIn(m[3]);
+    if (name) a.push(pair(m[1] ?? m[2] ?? "", name, m.index ?? 0));
   }
   const b: Pair[] = [];
-  for (const m of clean.matchAll(/([a-z][a-z -]{1,30}?)\s*:?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/g)) {
+  for (const m of clean.matchAll(/([a-z][a-z -]{1,30}?)[\s:]*(?:#([\doqgsbzli$!]{1,4})|(\d{1,3}(?:[.,]\d{1,2})?))\s*%/g)) {
     const name = materialIn(m[1]);
-    if (name) b.push({ pct: number(m[2]), name, at: m.index ?? 0 });
+    if (name) b.push(pair(m[2] ?? m[3], name, m.index ?? 0));
   }
-  const useA = blocksOf(a).length > 0 || blocksOf(b).length === 0;
+  const useA = blocksOf(a).length > 0 || (blocksOf(b).length === 0 && (corrected(a) !== null || corrected(b) === null));
   const pairs = useA ? a : b;
-  const blocks = blocksOf(pairs);
+  const exact = blocksOf(pairs);
   const linings = [...clean.matchAll(LINING)].map((m) => m.index ?? 0);
   const mains = [...clean.matchAll(MAIN)].map((m) => m.index ?? 0);
   const inLining = (at: number) => {
@@ -188,14 +247,17 @@ export function compositionInText(raw: string): LiveComposition {
   };
   // tissu principal lu en entier ; une doublure lue seule ne suffit pas tant que le tissu principal
   // (pourcentages placés avant la mention « doublure ») reste incomplet
-  const main = blocks.find((blk) => !inLining(blk.at));
+  const main = exact.find((blk) => !inLining(blk.at));
   const mainPending = linings.length > 0 && pairs.some((p) => p.at < linings[0]);
-  const first = main ?? (mainPending ? undefined : blocks[0]);
+  const read = main ?? (mainPending ? undefined : exact[0]);
+  const guess = read ? null : corrected(pairs.filter((p) => !inLining(p.at)));
+  const first = read ?? guess ?? undefined;
   return {
-    seen: pairs.some((p) => p.pct !== null),
+    seen: pairs.some((p) => p.pct !== null || p.signs !== ""),
     complete: Boolean(first),
     preview: first ? previewOf(first.parts) : null,
     parts: first?.parts ?? null,
+    sure: Boolean(read),
     partial: pairs.filter((p) => p.pct !== null && p.pct > 0 && p.pct <= 100 && !inLining(p.at)).map((p) => ({ pct: p.pct!, name: p.name })),
   };
 }
@@ -210,9 +272,18 @@ const VOTES = 2;
  */
 export function compositionMemory() {
   let frames: Part[][] = [];
+  let guesses: string[] = [];
   return {
     clear() {
       frames = [];
+      guesses = [];
+    },
+    /** Composition corrigée : vraie seulement si une autre image récente a donné exactement la même. */
+    twice(parts: Part[]): boolean {
+      const key = parts.map((p) => `${p.name}|${p.pct}`).sort().join();
+      const known = guesses.includes(key);
+      guesses = [...guesses, key].slice(-MEMORY);
+      return known;
     },
     add(partial: Part[]): Part[] | null {
       // plus rien à lire : on a peut-être changé d'étiquette, les anciennes images s'effacent peu à peu
@@ -262,16 +333,19 @@ export function compositionLabel(parts: Part[]): string {
 
 /** Pays de fabrication les plus courants des étiquettes (noms anglais, sans accents), compris par le serveur. */
 const MAKERS = "china bangladesh turkey india pakistan vietnam cambodia tunisia morocco egypt indonesia myanmar portugal spain italy france romania bulgaria poland thailand madagascar ethiopia jordan mauritius".split(" ");
-const MADE_IN = /\b(?:made|nade|made?e)\s*[il1]n\s*:?\s*([^\n]{4,24})/gi;
+const MADE_IN = /\bmade\s*[il1][nhm]\s*:?\s*([^\n]{4,24})/gi;
+const OTHER_ORIGIN = /\b(?:fabrique (?:en|au|aux)|confectionne (?:en|au)|fabricado (?:en|no|na)|hecho en|producido en|prodotto in|fabbricato in|hergestellt in|gemaakt in)\s+[a-z]{4,}/;
 
 /**
- * « MADE IN CI{INA » : sur une étiquette usée, une lettre du pays est souvent coupée. Le nom est corrigé seulement s'il
- * ne ressemble qu'à un seul pays de la liste, à une lettre près (deux pour un nom long) ; null sinon ou s'il est exact.
+ * Pays de fabrication lu sur l'image, en anglais. « MADE IN CI{INA » : sur une étiquette usée, une lettre est souvent
+ * coupée ; le nom est corrigé seulement s'il ne ressemble qu'à un seul pays de la liste, à une lettre près (deux pour
+ * un nom long). null si rien de sûr.
  */
-export function madeInFixed(raw: string): string | null {
+export function madeIn(raw: string): string | null {
   for (const m of raw.matchAll(MADE_IN)) {
     const read = normalize(m[1]).replace(/[^a-z]/g, "");
-    if (MAKERS.some((c) => read.startsWith(c))) return null;
+    const exact = MAKERS.find((c) => read.startsWith(c));
+    if (exact) return exact;
     // barre du H effacée : « CIIINA »
     const split = MAKERS.find((c) => read.replace("ii", "h").startsWith(c));
     if (split) return split;
@@ -285,15 +359,20 @@ export function madeInFixed(raw: string): string | null {
   return null;
 }
 
+/** Une mention d'origine est lisible (dans une autre langue, le serveur la comprend) : inutile d'attendre une autre image. */
+export function originSeen(raw: string): boolean {
+  return madeIn(raw) !== null || OTHER_ORIGIN.test(normalize(raw));
+}
+
 /**
- * Texte envoyé au serveur : la composition vérifiée d'abord (il retient le premier bloc de 100 %), le pays s'il a fallu
- * le corriger, puis le texte brut, où il cherche le pays. Du plus petit pourcentage au plus grand : « 1 % élasthanne,
- * 99 % coton » fait bien 100 %.
+ * Texte envoyé au serveur : la composition vérifiée d'abord (il retient le premier bloc de 100 %), le pays, puis le
+ * texte brut, où il cherche le pays s'il manque. Du plus petit pourcentage au plus grand : « 1 % élasthanne,
+ * 99 % coton » fait bien 100 %. `country` : pays déjà lu sur une image précédente.
  */
-export function textForServer(parts: Part[], raw: string): string {
+export function textForServer(parts: Part[], raw: string, country: string | null = null): string {
   const composition = [...parts].sort((x, y) => x.pct - y.pct).map((p) => `${p.pct}% ${p.name}`).join("\n");
-  const country = madeInFixed(raw);
-  return `${composition}\n\n${country ? `made in ${country}\n\n` : ""}${raw}`;
+  const made = madeIn(raw) ?? country;
+  return `${composition}\n\n${made ? `made in ${made}\n\n` : ""}${raw}`;
 }
 
 export interface Rect {

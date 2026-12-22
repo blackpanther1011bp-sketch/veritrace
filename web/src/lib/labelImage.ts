@@ -195,3 +195,12 @@ export function cleanInk(gray: Uint8Array, w: number, h: number): Uint8Array {
   }
   return out;
 }
+
+/** Image en niveaux de gris au format PGM : lue telle quelle par le moteur de lecture. */
+export function pgmOf(gray: Uint8Array, w: number, h: number): Uint8Array {
+  const head = new TextEncoder().encode(`P5\n${w} ${h}\n255\n`);
+  const out = new Uint8Array(head.length + gray.length);
+  out.set(head);
+  out.set(gray, head.length);
+  return out;
+}

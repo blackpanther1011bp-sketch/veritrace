@@ -1,4 +1,4 @@
-import { cleanInk, findText, grayOf, VARIANTS } from "./labelImage";
+import { cleanInk, findText, grayOf, pgmOf, VARIANTS } from "./labelImage";
 
 /** Étiquette redressée, recadrée et nettoyée, prête à lire. */
 export interface PreparedLabel {
@@ -6,32 +6,35 @@ export interface PreparedLabel {
   angle: number;
   /** des lignes de texte ont été trouvées (sinon l'image est prise entière, telle quelle) */
   found: boolean;
-  /** point de l'image préparée → même point dans l'image d'origine */
-  toSource(x: number, y: number): { x: number; y: number };
+  /** image pour le moteur de lecture (niveaux de gris, format PGM) : pas de compression à faire puis à défaire */
+  image: Uint8Array;
+  /** passage de l'image préparée à l'image d'origine : [échelle, x0, y0, cos, sin, centre x, centre y] */
+  geometry: [number, number, number, number, number, number, number];
 }
+
+type Canvas = HTMLCanvasElement | OffscreenCanvas;
+type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type MakeCanvas = (width: number, height: number) => Canvas;
 
 const SMALL = 500;
 const MARGIN = 14; // autour du texte, dans l'image réduite
-
-const small = () => document.createElement("canvas");
-let reduced: HTMLCanvasElement | null = null;
+/** Hauteur maximale de l'image à lire : au-delà, une étiquette longue est plus lente à lire sans être mieux lue. */
+const MAX_HEIGHT = 1700;
 
 /** Écart entre deux angles, de 0 à 180 degrés. */
 const gap = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
 
 /**
- * Prépare une image d'étiquette dans `out`. Les lignes de texte donnent l'inclinaison à un demi-tour près : `turn`
- * (le dernier sens qui a marché, ou celui à essayer) départage entre l'endroit et l'envers. `attempt` : numéro de
- * l'essai, pour varier légèrement les réglages d'une image à l'autre.
+ * Prépare une image d'étiquette. Les lignes de texte donnent l'inclinaison à un demi-tour près : `turn` (le dernier sens
+ * qui a marché, ou celui à essayer) départage entre l'endroit et l'envers. `attempt` : numéro de l'essai, pour varier
+ * légèrement les réglages d'une image à l'autre.
+ * Calcul lourd (200 à 400 ms sur un téléphone) : à lancer hors de l'écran, voir labelPrep.ts.
  */
-export function prepareLabel(source: HTMLCanvasElement, out: HTMLCanvasElement, turn: number, attempt = 0): PreparedLabel {
+export function prepareLabel(source: CanvasImageSource, w: number, h: number, turn: number, attempt: number, make: MakeCanvas): PreparedLabel {
   const variant = VARIANTS[attempt % VARIANTS.length];
-  const { width: w, height: h } = source;
   const k = Math.min(1, SMALL / Math.max(w, h));
-  reduced ??= small();
-  reduced.width = Math.max(1, Math.round(w * k));
-  reduced.height = Math.max(1, Math.round(h * k));
-  const rc = reduced.getContext("2d", { willReadFrequently: true })!;
+  const reduced = make(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+  const rc = reduced.getContext("2d", { willReadFrequently: true }) as Context;
   rc.drawImage(source, 0, 0, reduced.width, reduced.height);
   const zone = findText(grayOf(rc.getImageData(0, 0, reduced.width, reduced.height).data), reduced.width, reduced.height);
 
@@ -46,34 +49,28 @@ export function prepareLabel(source: HTMLCanvasElement, out: HTMLCanvasElement, 
   const y0 = (box.y0 - m) / k;
   const bw = (box.x1 - box.x0 + 2 * m) / k;
   const bh = (box.y1 - box.y0 + 2 * m) / k;
-  const e = Math.min(2, Math.max(0.6, variant.width / bw));
+  const e = Math.min(2, Math.max(0.6, Math.min(variant.width / bw, (MAX_HEIGHT * variant.width) / VARIANTS[0].width / bh)));
   const rad = ((angle + variant.tilt) * Math.PI) / 180;
 
-  out.width = Math.max(16, Math.round(bw * e));
-  out.height = Math.max(16, Math.round(bh * e));
-  const oc = out.getContext("2d", { willReadFrequently: true })!;
+  const out = make(Math.max(16, Math.round(bw * e)), Math.max(16, Math.round(bh * e)));
+  const oc = out.getContext("2d", { willReadFrequently: true }) as Context;
   oc.fillStyle = "#808080";
   oc.fillRect(0, 0, out.width, out.height);
   oc.setTransform(e, 0, 0, e, -x0 * e, -y0 * e);
   oc.rotate(-rad);
   oc.drawImage(source, -w / 2, -h / 2);
-  oc.setTransform(1, 0, 0, 1, 0, 0);
-  const image = oc.getImageData(0, 0, out.width, out.height);
-  const ink = cleanInk(grayOf(image.data), out.width, out.height);
-  for (let i = 0, j = 0; j < ink.length; i += 4, j++) {
-    image.data[i] = image.data[i + 1] = image.data[i + 2] = ink[j];
-    image.data[i + 3] = 255;
-  }
-  oc.putImageData(image, 0, 0);
-
-  const [c, s] = [Math.cos(rad), Math.sin(rad)];
+  const ink = cleanInk(grayOf(oc.getImageData(0, 0, out.width, out.height).data), out.width, out.height);
   return {
     angle: angle > 180 ? angle - 360 : angle,
     found: zone !== null,
-    toSource(x, y) {
-      const u = x / e + x0;
-      const v = y / e + y0;
-      return { x: u * c - v * s + w / 2, y: u * s + v * c + h / 2 };
-    },
+    image: pgmOf(ink, out.width, out.height),
+    geometry: [e, x0, y0, Math.cos(rad), Math.sin(rad), w / 2, h / 2],
   };
+}
+
+/** Point de l'image préparée → même point dans l'image d'origine. */
+export function toSource([e, x0, y0, c, s, cx, cy]: PreparedLabel["geometry"], x: number, y: number): { x: number; y: number } {
+  const u = x / e + x0;
+  const v = y / e + y0;
+  return { x: u * c - v * s + cx, y: u * s + v * c + cy };
 }
