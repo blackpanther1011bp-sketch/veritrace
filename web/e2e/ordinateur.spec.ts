@@ -66,11 +66,17 @@ test("ordinateur : espace fabricants en deux colonnes (présentation, formulaire
 
 test("ordinateur : un champ tout en bas de l'écran reste utilisable (aucune barre ne le recouvre)", async ({ page }) => {
   await simulerSupabase(page);
+  await page.setViewportSize({ width: 1440, height: 370 });
   await page.goto("/#/fabricants");
+  await page.getByLabel("Nom du produit").fill("Chemise Lin");
+  await page.getByLabel("Type de vêtement").selectOption("Chemise");
+  await page.getByLabel("Poids (grammes)").fill("250");
+  await page.getByLabel("Composition", { exact: true }).fill("100 % lin");
+  await page.getByRole("button", { name: "Continuer" }).click();
   const champ = page.locator("#f-country_spinning");
   await champ.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - window.innerHeight + 70));
   const box = (await champ.boundingBox())!;
-  expect(box.y + box.height).toBeGreaterThan(800); // tout en bas de la fenêtre de 900 px
+  expect(box.y + box.height).toBeGreaterThan(330); // tout en bas de la fenêtre de 370 px
   await page.mouse.click(box.x + 30, box.y + box.height / 2);
   await expect(champ).toBeFocused();
   await page.keyboard.type("Turquie");
@@ -94,7 +100,7 @@ test("ordinateur : pointeur d'application (flèche sur les textes fixes, barre s
   const cursor = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).cursor);
   expect(await cursor("main p")).toBe("default");
   expect(await cursor(".maker-title")).toBe("default");
-  expect(await cursor("#f-company")).toBe("text");
+  expect(await cursor("#f-product")).toBe("text");
   expect(await cursor("#f-category")).toBe("pointer");
   expect(await cursor("button[type=submit][form=maker]")).toBe("pointer");
   expect(await cursor(".topbar button")).toBe("pointer");

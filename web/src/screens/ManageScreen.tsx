@@ -105,7 +105,7 @@ export function ManageScreen({ id, manageKey }: { id: string; manageKey: string 
     <div className="screen">
       {header}
       <main className="content">
-        <section className="card stack-8">
+        <section className="card stack-8 manage-card">
           {isPrivate && <p className="state-title">{t("manage.createdTitle")}</p>}
           <div className="stack-4">
             <span className="overline-brand">{p.client_brand ?? p.company}</span>
@@ -117,7 +117,7 @@ export function ManageScreen({ id, manageKey }: { id: string; manageKey: string 
           {isPrivate && <p className="muted-sm">{t("manage.intro")}</p>}
         </section>
 
-        <section className="card stack-8" aria-label={t("manage.passportLink")}>
+        <section className="card stack-8 manage-card" aria-label={t("manage.passportLink")}>
           <p className="strong">{t("manage.passportLink")}</p>
           <p className="manage-link" dir="ltr">
             {shareLink}
@@ -133,7 +133,7 @@ export function ManageScreen({ id, manageKey }: { id: string; manageKey: string 
           {copyStatus("passeport")}
         </section>
 
-        <section className="card stack-8" aria-label={t("manage.manageLink")}>
+        <section className="card stack-8 manage-card" aria-label={t("manage.manageLink")}>
           <p className="strong">{t("manage.manageLink")}</p>
           <p className="manage-link" dir="ltr">
             {manageLink}
@@ -154,7 +154,7 @@ export function ManageScreen({ id, manageKey }: { id: string; manageKey: string 
         </section>
 
         {isPrivate ? (
-          <section className="card stack-8" aria-label={t("manage.publishTitle")}>
+          <section className="card stack-8 manage-card" aria-label={t("manage.publishTitle")}>
             <p className="strong">{t("manage.publishTitle")}</p>
             <p className="muted-sm">{t("manage.publishText")}</p>
             {!confirming ? (
@@ -181,7 +181,7 @@ export function ManageScreen({ id, manageKey }: { id: string; manageKey: string 
             )}
           </section>
         ) : (
-          <section className="card stack-6" role="status">
+          <section className="card stack-6 manage-card" role="status">
             <p className="strong">{t("manage.published")}</p>
             <p className="muted-sm">{t("manage.publishedNote")}</p>
           </section>

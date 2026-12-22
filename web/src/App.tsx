@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { parseScannedCode } from "./lib/outils";
 import { t, type Key } from "./lib/i18n";
+import { PASSEPORT_EXEMPLE } from "./lib/passeportExemple";
 import { parseRoute, useRoute } from "./lib/router";
 import { AlternativesScreen } from "./screens/AlternativesScreen";
 import { AvisAtelierScreen } from "./screens/AvisAtelierScreen";
@@ -47,6 +48,7 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   label: "title.label",
   labelLive: "title.labelLive",
   makers: "title.makers",
+  passportExample: "title.passport",
   socialProofs: "title.socialProofs",
   makerFeedback: "title.makerFeedback",
   workshopFeedback: "title.workshopFeedback",
@@ -92,6 +94,8 @@ export default function App() {
       );
     case "makers":
       return <FabricantsScreen />;
+    case "passportExample":
+      return <PassportScreen key="exemple" id={PASSEPORT_EXEMPLE.id} exemple={PASSEPORT_EXEMPLE} />;
     case "socialProofs":
       return <SocialProofsScreen />;
     case "makerFeedback":

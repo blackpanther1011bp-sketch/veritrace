@@ -145,8 +145,10 @@ function Privacy() {
         </tbody>
       </table>
       <p>
-        Sur votre appareil seulement : l'historique de vos derniers scans et vos préférences (type de vêtement), dans le stockage local du navigateur ou de
-        l'application. Ils ne sont jamais envoyés ; « Réinitialiser » les efface.
+        Sur votre appareil seulement : l'historique de vos derniers scans, vos préférences (type de vêtement) et le brouillon d'un passeport que vous
+        remplissez dans l'espace fabricants, dans le stockage local du navigateur ou de l'application. « Effacer mes derniers scans » efface l'historique ;
+        « Tout effacer », sous le formulaire, efface le brouillon. Sans action de votre part, il s'efface à la création du passeport, ou à votre prochaine
+        visite après 30 jours. Rien de tout cela n'est envoyé, sauf le formulaire quand vous créez le passeport.
       </p>
       <p>
         La caméra sert à lire les codes-barres et les étiquettes. Les images restent sur l'appareil, sauf la photo d'une étiquette que vous choisissez

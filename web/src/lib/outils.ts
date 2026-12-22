@@ -94,8 +94,8 @@ export interface PassportForm {
   /** contact privé de la marque, pour la vérification par VeriTrace (jamais publié) */
   contact_email: string;
   company_number: string;
-  /** qui remplit : la marque, ou un atelier qui fabrique pour une marque cliente */
-  filled_by: "marque" | "atelier";
+  /** qui remplit : la marque, ou un atelier qui fabrique pour une marque cliente (vide : pas encore choisi) */
+  filled_by: "marque" | "atelier" | "";
   client_brand: string;
 }
 

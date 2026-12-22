@@ -24,9 +24,13 @@ function download(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Page publique du passeport numérique d'un vêtement (imprimable, avec QR code). */
-export function PassportScreen({ id }: { id: string }) {
-  const [passport, setPassport] = useState<Passport | null | undefined>(undefined);
+/**
+ * Page publique du passeport numérique d'un vêtement (imprimable, avec QR code).
+ * `exemple` : passeport montré aux fabricants avant de remplir le formulaire ; rien n'est lu ni compté en base,
+ * et rien ne se partage ni ne se télécharge (il ne doit pas passer pour un vrai).
+ */
+export function PassportScreen({ id, exemple }: { id: string; exemple?: Passport }) {
+  const [passport, setPassport] = useState<Passport | null | undefined>(exemple);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [qrSvg, setQrSvg] = useState<string | null>(null);
@@ -35,6 +39,7 @@ export function PassportScreen({ id }: { id: string }) {
   const [social, setSocial] = useState<{ grade: Grade | null; checks: SocialCheck[] } | null>(null);
 
   useEffect(() => {
+    if (exemple) return;
     let alive = true;
     setSocial(null);
     fetchPassportSocial(id).then((s) => alive && setSocial(s));
@@ -44,6 +49,7 @@ export function PassportScreen({ id }: { id: string }) {
   }, [id, attempt]);
 
   useEffect(() => {
+    if (exemple) return;
     let alive = true;
     setFailed(false);
     fetchPassport(id)
@@ -54,11 +60,11 @@ export function PassportScreen({ id }: { id: string }) {
     };
   }, [id, attempt]);
 
-  const link = passport ? passportLink(passport) : null;
+  const link = exemple ? `${window.location.origin}/#/fabricants/exemple` : passport ? passportLink(passport) : null;
 
   useEffect(() => {
     if (!passport || !link) return;
-    track("passport_view", passport.gtin ? { ean: passport.gtin } : {});
+    if (!exemple) track("passport_view", passport.gtin ? { ean: passport.gtin } : {});
     let alive = true;
     import("qrcode")
       .then((QR) => QR.toString(link, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#0F1A14", light: "#FFFFFF" } }))
@@ -67,9 +73,9 @@ export function PassportScreen({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [passport, link]);
+  }, [passport, link, exemple]);
 
-  const header = <Header title={t("passport.title")} backTo="/" backLabel={t("common.backHome")} />;
+  const header = <Header title={t("passport.title")} backTo={exemple ? "/fabricants" : "/"} backLabel={exemple ? t("common.back") : t("common.backHome")} />;
   if (failed && passport === undefined) {
     return (
       <div className="screen">
@@ -144,6 +150,16 @@ export function PassportScreen({ id }: { id: string }) {
           </span>
         </section>
 
+        {exemple && (
+          <aside className="note passport-exemple">
+            <IconInfo size={20} />
+            <div>
+              <p className="note-title">{t("maker.exampleNoteTitle")}</p>
+              <p>{t("maker.exampleNote")}</p>
+            </div>
+          </aside>
+        )}
+
         {p.prive && (
           <aside className="note passport-private">
             <IconInfo size={20} />
@@ -215,6 +231,7 @@ export function PassportScreen({ id }: { id: string }) {
         </ol>
         <p className="muted-sm">{t("passport.workshopsNote")}</p>
 
+        {!exemple && (
         <section className="stack-8 passport-social" aria-label={t("passport.socialTitle")}>
           <p className="lead">{t("passport.socialTitle")}</p>
           <div className="card social-card">
@@ -235,6 +252,7 @@ export function PassportScreen({ id }: { id: string }) {
             {social && social.checks.length > 0 && <SocialChecksList checks={social.checks} embedded />}
           </div>
         </section>
+        )}
         </div>
 
         <div className="col">
@@ -291,6 +309,8 @@ export function PassportScreen({ id }: { id: string }) {
             <p className="muted-sm">{p.gtin ? t("passport.qrGs1") : t("passport.qrNoGtin")}</p>
           </div>
         </section>
+        {!exemple && (
+        <>
         <section className="card stack-6 share-card no-print" aria-label={t("passport.shareAria")}>
           <p className="strong">{t("passport.shareTitle")}</p>
           <p className="muted-sm share-link" dir="ltr">
@@ -323,13 +343,15 @@ export function PassportScreen({ id }: { id: string }) {
             </a>
           )}
         </div>
+        </>
+        )}
 
         <p className="muted-xs passport-legal">{t("passport.legal")}</p>
         </div>
       </main>
       <footer className="actions no-print">
         <button type="button" className="btn btn-primary" onClick={() => navigate("/fabricants")}>
-          {t("passport.create")}
+          {exemple ? t("maker.create") : t("passport.create")}
         </button>
       </footer>
     </div>

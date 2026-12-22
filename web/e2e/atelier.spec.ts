@@ -74,13 +74,15 @@ async function simuler(page: Page, passeport: Record<string, unknown> | null, re
   return recus;
 }
 
+/** Les deux premières étapes du formulaire (le vêtement, la fabrication) : on arrive à « Votre entreprise ». */
 async function remplirProduit(page: Page) {
-  await page.getByLabel("E-mail de contact").fill("contact@ateliercasa.ma");
   await page.getByLabel("Nom du produit").fill("Chemise Lin");
   await page.getByLabel("Type de vêtement").selectOption("Chemise");
   await page.getByLabel("Poids (grammes)").fill("250");
   await page.getByLabel("Composition", { exact: true }).fill("100 % lin");
+  await page.getByRole("button", { name: "Continuer" }).click();
   await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  await page.getByRole("button", { name: "Continuer" }).click();
 }
 
 test("atelier : marque cliente obligatoire, passeport privé par défaut, page de gestion après création", async ({ page, context }) => {
@@ -89,15 +91,20 @@ test("atelier : marque cliente obligatoire, passeport privé par défaut, page d
     b.action === "creer_passeport" ? { status: 200, body: { ok: true, id: ID, passport: PASSEPORT, cle_gestion: CLE } } : { status: 500, body: {} },
   );
   await page.goto("/#/fabricants");
-  // par défaut, c'est la marque qui remplit : ni marque cliente ni passeport privé
-  await expect(page.getByLabel("La marque du vêtement")).toBeChecked();
+  await remplirProduit(page);
+  // rien de coché d'office : le choix est demandé avant d'envoyer
+  await expect(page.getByLabel("La marque du vêtement")).not.toBeChecked();
+  await expect(page.getByLabel("Un atelier qui fabrique pour une marque")).not.toBeChecked();
   await expect(page.getByLabel("Marque cliente")).toHaveCount(0);
   await expect(page.getByLabel("Passeport privé, à montrer d'abord à mon client")).not.toBeChecked();
 
+  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await expect(page.getByText("Choisissez une réponse.")).toBeVisible();
+  await expect(page.getByLabel("La marque du vêtement")).toBeFocused();
   await page.getByLabel("Un atelier qui fabrique pour une marque").check();
   await expect(page.getByLabel("Passeport privé, à montrer d'abord à mon client")).toBeChecked();
   await page.getByLabel("Nom de l'entreprise").fill("Atelier Casa Confection");
-  await remplirProduit(page);
+  await page.getByLabel("E-mail de contact").fill("contact@ateliercasa.ma");
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page.getByText("Indiquez la marque cliente.")).toBeVisible();
   expect(recus).toHaveLength(0);
@@ -117,6 +124,13 @@ test("atelier : marque cliente obligatoire, passeport privé par défaut, page d
   await lienGestion.getByRole("button", { name: "Copier" }).click();
   await expect(lienGestion.getByText("Lien copié.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/gestion/${CLE}`);
+  // les textes ne touchent pas le bord des cartes
+  for (const carte of await page.locator(".manage-card").all()) {
+    const c = (await carte.boundingBox())!;
+    const p = (await carte.locator("p").first().boundingBox())!;
+    expect(p.x - c.x).toBeGreaterThanOrEqual(12);
+    expect(p.y - c.y).toBeGreaterThanOrEqual(12);
+  }
   expect(await violationsAxe(page)).toEqual([]);
 });
 
@@ -126,8 +140,10 @@ test("une marque qui remplit son passeport : rien ne change (public, pas de lien
     b.action === "creer_passeport" ? { status: 200, body: { ok: true, id: ID, passport: publicP } } : { status: 500, body: {} },
   );
   await page.goto("/#/fabricants");
-  await page.getByLabel("Nom de l'entreprise").fill("Maison Lumière");
   await remplirProduit(page);
+  await page.getByLabel("La marque du vêtement").check();
+  await page.getByLabel("Nom de l'entreprise").fill("Maison Lumière");
+  await page.getByLabel("E-mail de contact").fill("bonjour@maisonlumiere.fr");
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
   expect(recus[0]).toMatchObject({ filled_by: "marque", prive: false });

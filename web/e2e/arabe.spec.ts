@@ -148,6 +148,7 @@ const PAGES = [
   `/#/ajouter/${EAN_INCONNU}`,
   "/#/etiquette",
   "/#/fabricants",
+  "/#/fabricants/exemple",
   "/#/confidentialite",
   "/#/conditions",
 ];

@@ -50,6 +50,23 @@ async function simulerPasseports(page: Page, passeports: Record<string, unknown>
   });
 }
 
+/** Formulaire en 3 étapes : le vêtement, la fabrication, l'entreprise. */
+async function continuer(page: Page) {
+  await page.getByRole("button", { name: "Continuer" }).click();
+}
+async function etapeVetement(page: Page, composition = "100 % coton") {
+  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
+  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
+  await page.getByLabel("Poids (grammes)").fill("160");
+  await page.getByLabel("Composition", { exact: true }).fill(composition);
+  await continuer(page);
+}
+async function etapeEntreprise(page: Page, nom: string, email: string) {
+  await page.getByLabel("La marque du vêtement").check();
+  await page.getByLabel("Nom de l'entreprise").fill(nom);
+  await page.getByLabel("E-mail de contact").fill(email);
+}
+
 test("adresse propre /passeport/<id> : la page du passeport s'affiche", async ({ page }) => {
   await simulerPasseports(page, [PASSEPORT]);
   await page.goto(`/passeport/${ID}`);
@@ -160,14 +177,10 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
     });
   });
   await page.goto("/#/fabricants");
-  await expect(page.getByText("seule l'équipe VeriTrace voit ces noms")).toBeVisible();
-  await page.getByLabel("Nom de l'entreprise").fill("Atelier Nour");
-  await page.getByLabel("E-mail de contact").fill("contact@ateliernour.ma");
-  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
-  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
-  await page.getByLabel("Poids (grammes)").fill("160");
-  await page.getByLabel("Composition", { exact: true }).fill("100 % coton");
+  await etapeVetement(page);
   await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  await page.getByText("Ateliers (facultatif)").click();
+  await expect(page.getByText("seule l'équipe VeriTrace voit ces noms")).toBeVisible();
   // pas de case « public » tant qu'aucun nom n'est saisi
   await expect(page.getByLabel("Afficher publiquement")).toHaveCount(0);
   await page.getByLabel("Teinture — Nom de l'atelier").fill("Teinturerie du Nord");
@@ -175,6 +188,8 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
   await expect(page.getByLabel("Afficher publiquement")).toHaveCount(2);
   await expect(page.getByLabel("Afficher publiquement").first()).not.toBeChecked();
   await page.getByLabel("Afficher publiquement").nth(1).check();
+  await continuer(page);
+  await etapeEntreprise(page, "Atelier Nour", "contact@ateliernour.ma");
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));
   expect(envoi).toMatchObject({
@@ -189,15 +204,18 @@ test("formulaire fabricant : ateliers facultatifs, privés sauf case cochée", a
 test("formulaire fabricant : pays de confection vide au départ, liste complète des pays, obligatoire", async ({ page }) => {
   await simulerSupabase(page);
   await page.goto("/#/fabricants");
+  await page.getByText("Référence et code-barres (facultatif)").click();
+  await expect(page.getByLabel("Référence (facultatif)")).toHaveAttribute("placeholder", "Ex. TS-COLROND-BLANC (code du modèle)");
+  await etapeVetement(page);
   const confection = page.getByLabel("Confection", { exact: true });
   // aucun pays imposé : la liste des suggestions n'est pas réduite à un seul pays
   await expect(confection).toHaveValue("");
   await expect(confection).toHaveAttribute("placeholder", "Ex. Maroc");
   expect(await page.locator("#f-countries option").count()).toBeGreaterThan(10);
-  await expect(page.getByLabel("Référence (facultatif)")).toHaveAttribute("placeholder", "Ex. TS-COLROND-BLANC (code du modèle)");
   // toujours obligatoire : message clair si on l'oublie
-  await page.getByRole("button", { name: "Créer le passeport" }).click();
+  await continuer(page);
   await expect(page.getByText("Indiquez le pays de confection.")).toBeVisible();
+  await expect(confection).toBeFocused();
 });
 
 test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise envoyés (facultatifs, vérifiés)", async ({ page }) => {
@@ -213,13 +231,11 @@ test("formulaire fabricant : prix, modèles au catalogue et type d'entreprise en
     });
   });
   await page.goto("/#/fabricants");
-  await page.getByLabel("Nom de l'entreprise").fill("Maison Lumière");
-  await page.getByLabel("E-mail de contact").fill("bonjour@maisonlumiere.fr");
-  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
-  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
-  await page.getByLabel("Poids (grammes)").fill("160");
-  await page.getByLabel("Composition", { exact: true }).fill("100 % coton bio");
+  await etapeVetement(page, "100 % coton bio");
   await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  await continuer(page);
+  await etapeEntreprise(page, "Maison Lumière", "bonjour@maisonlumiere.fr");
+  await page.getByText("Durabilité (facultatif)").click();
   await expect(page.getByText("celle d'une grande marque sans service de réparation")).toBeVisible();
   // valeur hors des bornes d'Ecobalyse : message, rien n'est envoyé
   await page.getByLabel("Prix de vente (€)").fill("5000");
@@ -247,14 +263,12 @@ test("formulaire fabricant : e-mail de contact obligatoire et numéro d'entrepri
     });
   });
   await page.goto("/#/fabricants");
+  await etapeVetement(page);
+  await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  await continuer(page);
   await expect(page.getByText("seule l'équipe VeriTrace voit votre e-mail et votre numéro d'entreprise")).toBeVisible();
   await expect(page.getByText("VeriTrace vous contactera à l'e-mail indiqué")).toBeVisible();
-  await page.getByLabel("Nom de l'entreprise").fill("Atelier Nour");
-  await page.getByLabel("Nom du produit").fill("T-shirt Atlas");
-  await page.getByLabel("Type de vêtement").selectOption("T-shirt");
-  await page.getByLabel("Poids (grammes)").fill("160");
-  await page.getByLabel("Composition", { exact: true }).fill("100 % coton");
-  await page.getByLabel("Confection", { exact: true }).fill("Maroc");
+  await etapeEntreprise(page, "Atelier Nour", "");
   // e-mail absent ou invalide : message, rien n'est envoyé
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page.getByText("Indiquez un e-mail valide")).toBeVisible();
@@ -263,6 +277,7 @@ test("formulaire fabricant : e-mail de contact obligatoire et numéro d'entrepri
   await expect(page.getByText("Indiquez un e-mail valide")).toBeVisible();
   expect(envoi).toBeNull();
   await page.getByLabel("E-mail de contact").fill("contact@ateliernour.ma");
+  await page.getByText("Ville et numéro d'entreprise (facultatif)").click();
   await page.getByLabel("Numéro d'entreprise (facultatif)").fill("ICE 001234567000089");
   await page.getByRole("button", { name: "Créer le passeport" }).click();
   await expect(page).toHaveURL(new RegExp(`passeport/${ID}$`));

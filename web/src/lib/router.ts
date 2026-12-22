@@ -58,6 +58,7 @@ export type Route =
   | { name: "label"; ean: string | null }
   | { name: "labelLive"; ean: string | null }
   | { name: "makers" }
+  | { name: "passportExample" }
   | { name: "socialProofs" }
   | { name: "makerFeedback" }
   | { name: "workshopFeedback" }
@@ -87,6 +88,7 @@ export function parseRoute(fullPath: string): Route {
   if (parts[0] === "fabricants" && parts[1] === "social") return { name: "socialProofs" };
   if (parts[0] === "fabricants" && parts[1] === "avis-atelier") return { name: "workshopFeedback" };
   if (parts[0] === "fabricants" && parts[1] === "avis") return { name: "makerFeedback" };
+  if (parts[0] === "fabricants" && parts[1] === "exemple") return { name: "passportExample" };
   if (parts[0] === "fabricants") return { name: "makers" };
   if (parts[0] === "equipe" && parts[1] === "etudes") return { name: "studies" };
   if (parts[0] === "equipe") return { name: "team" };

@@ -1029,11 +1029,96 @@ textarea.avis-text { min-height: 72px; }
 /* Formulaire fabricant : qui remplit le passeport (marque ou atelier) */
 fieldset.role-choice { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.role-choice legend { padding: 0; margin-bottom: 4px; }
+.role-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role-carte { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 14px; border: 1.5px solid #c5cfc8; border-radius: 14px; font-size: var(--text-sm); font-weight: 500; line-height: 1.3; cursor: pointer; }
+.role-carte input { width: 20px; height: 20px; accent-color: var(--green); margin: 0; flex: none; }
+.role-carte:has(input:checked) { border-color: var(--green); background: var(--mint-tint); }
+.role-carte:has(input:focus-visible) { outline: 3px solid var(--mint); outline-offset: 2px; }
+.role-carte.role-erreur { border-color: var(--danger); }
+
+/* Espace fabricants : exemple de passeport, formulaire en 3 étapes, brouillon */
+.maker-intro { gap: 14px; }
+.maker-plus { padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.maker-plus p { margin: 0; }
+.maker-liens { display: flex; flex-direction: column; align-items: flex-start; margin-top: -8px; }
+.lien-bouton { border: 0; background: none; padding: 0; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-align: start; color: var(--green); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.maker-exemple { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; background: radial-gradient(120% 90% at 100% 0%, #1f5a40 0%, rgba(31, 90, 64, 0) 60%), var(--ink); color: #f4f5f0; text-decoration: none; }
+.maker-exemple:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.maker-exemple-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: var(--text-sm); color: #c9d4cd; }
+.maker-exemple-tag { flex: none; padding: 3px 10px; border: 1px solid #3d5a4b; border-radius: 999px; font-size: var(--text-xs); }
+.maker-exemple-corps { display: flex; align-items: center; gap: 14px; }
+.maker-exemple-nom { font-size: var(--text-lg); font-weight: 700; }
+.maker-exemple-cout { font-size: var(--text-sm); color: #c9d4cd; }
+.maker-exemple-chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.maker-exemple-chaine > span { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 2px solid var(--mint); font-size: var(--text-xs); line-height: 1.3; color: #a9b8ae; hyphens: auto; overflow-wrap: break-word; min-width: 0; }
+.maker-exemple-chaine b { color: #f4f5f0; font-weight: 700; }
+.maker-exemple-lien { font-size: var(--text-sm); font-weight: 700; color: var(--mint); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+#maker { scroll-margin-top: 12px; }
+#maker p { margin: 0; }
+/* un champ atteint au clavier ne reste pas caché sous le bouton du bas */
+#maker :is(.input, summary, input) { scroll-margin-block: 24px 170px; }
+.maker-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.maker-etapes button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 8px 0 0; border: 0; border-top: 4px solid var(--line); background: none; font-size: var(--text-xs); font-weight: 500; line-height: 1.25; text-align: start; color: var(--muted-2); cursor: pointer; }
+.maker-etapes .faite button, .maker-etapes button[aria-current] { border-top-color: var(--green); color: var(--ink); }
+.maker-etapes button[aria-current] { font-weight: 700; cursor: default; }
+.maker-etape-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--muted); font-weight: 700; }
+.maker-etapes .faite .maker-etape-num, .maker-etapes button[aria-current] .maker-etape-num { background: var(--green); color: #fff; }
+.maker-etape-nom { min-width: 0; }
+.maker-etape-titre { margin: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; outline: none; }
+.maker-etape-titre .muted-sm { font-weight: 500; }
+.maker-repris { padding: 10px 14px; border-radius: 12px; background: var(--mint-tint); font-size: var(--text-sm); }
+.maker-groupe { border: 1px solid var(--line); border-radius: 14px; }
+.maker-groupe summary { list-style: none; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-height: 52px; padding: 8px 14px; padding-inline-end: 40px; position: relative; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.maker-groupe summary::-webkit-details-marker { display: none; }
+.maker-groupe summary::after { content: ""; position: absolute; inset-inline-end: 18px; top: 50%; width: 9px; height: 9px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); }
+.maker-groupe[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+.maker-groupe summary:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; border-radius: 14px; }
+.maker-groupe-indice { padding: 2px 10px; border-radius: 999px; background: var(--mint-tint); color: var(--green-dark); font-size: var(--text-xs); }
+.maker-groupe-corps { padding: 4px 14px 16px; display: flex; flex-direction: column; gap: 16px; }
+.maker-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.maker-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 16px 0 12px; }
+.maker-actions .btn { width: 100%; min-height: 56px; }
+.maker-actions .btn-primary { grid-column: 1 / -1; }
+.maker-actions .btn-outline { padding-inline: 22px; background: var(--card); }
+.maker-actions .btn-outline + .btn-primary { grid-column: 2; }
+.maker-resume { grid-column: 1 / -1; padding: 10px 14px; border-radius: 12px; border: 1px solid #ecc9bf; background: #fdf1ed; font-weight: 500; }
+.maker-brouillon { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; margin-top: -14px; }
+.maker-brouillon .lien-bouton { font-size: var(--text-xs); }
+@media screen and (max-width: 379px) {
+  /* petit téléphone : aucun mot coupé */
+  .maker-exemple-chaine { grid-template-columns: 1fr 1fr; }
+}
+@media screen and (max-width: 959px) {
+  /* numéro au-dessus du nom : « Kleidungsstück », « Manufacturing » tiennent dans leur tiers de largeur */
+  .maker-etapes button { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .maker-etape-nom { hyphens: auto; max-width: 100%; }
+}
+@media screen and (max-width: 959px) {
+  /* téléphone : une fois lancé, on ne garde que le formulaire */
+  .maker-layout:not([data-etape="1"]) > :is(.maker-intro, .maker-plus) { display: none; }
+}
+@media screen and (min-width: 960px) {
+  .content.two-cols.maker-layout { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); grid-template-rows: auto 1fr; gap: 14px 32px; }
+  .maker-layout > .maker-intro { grid-column: 1; grid-row: 1; }
+  .maker-layout > .maker-plus { grid-column: 1; grid-row: 2; }
+  .maker-layout > .maker-col { grid-column: 2; grid-row: 1 / span 2; }
+  .maker-layout > .legal-links { grid-column: 1 / -1; }
+  .maker-col > .form { padding: 24px; }
+  .screen .maker-actions { padding: 4px 0; display: flex; align-items: center; }
+  .screen .maker-actions .btn { width: auto; min-width: 200px; }
+  .screen .maker-actions .btn-outline { min-width: 0; }
+  .maker-resume { flex: 1 1 100%; }
+  .maker-brouillon { justify-content: flex-end; margin-top: 0; }
+}
 
 /* Page de gestion d'un passeport privé */
 .manage-link { word-break: break-all; font-size: var(--text-sm); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .manage-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .manage-status { align-self: flex-start; }
+.manage-card { padding: 18px 16px; }
+.manage-card p, .share-card p, .passport-qr p, .passport-score p { margin: 0; }
+.manage-card > .note { margin-top: 4px; }
 .et-table-scroll:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; border-radius: 8px; }
 /* fiabilité de chaque indicateur : liste plutôt que tableau (lisible sur téléphone, sans défilement) */
 .et-fiab-liste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
