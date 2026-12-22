@@ -260,12 +260,40 @@ export function compositionLabel(parts: Part[]): string {
   return parts.map((p) => `${String(p.pct).replace(".", ",")} % ${name(p.name)}`).join(", ");
 }
 
+/** Pays de fabrication les plus courants des étiquettes (noms anglais, sans accents), compris par le serveur. */
+const MAKERS = "china bangladesh turkey india pakistan vietnam cambodia tunisia morocco egypt indonesia myanmar portugal spain italy france romania bulgaria poland thailand madagascar ethiopia jordan mauritius".split(" ");
+const MADE_IN = /\b(?:made|nade|made?e)\s*[il1]n\s*:?\s*([^\n]{4,24})/gi;
+
 /**
- * Texte envoyé au serveur : la composition vérifiée d'abord (il retient le premier bloc de 100 %), puis le texte brut,
- * où il cherche le pays. Du plus petit pourcentage au plus grand : « 1 % élasthanne, 99 % coton » fait bien 100 %.
+ * « MADE IN CI{INA » : sur une étiquette usée, une lettre du pays est souvent coupée. Le nom est corrigé seulement s'il
+ * ne ressemble qu'à un seul pays de la liste, à une lettre près (deux pour un nom long) ; null sinon ou s'il est exact.
+ */
+export function madeInFixed(raw: string): string | null {
+  for (const m of raw.matchAll(MADE_IN)) {
+    const read = normalize(m[1]).replace(/[^a-z]/g, "");
+    if (MAKERS.some((c) => read.startsWith(c))) return null;
+    // barre du H effacée : « CIIINA »
+    const split = MAKERS.find((c) => read.replace("ii", "h").startsWith(c));
+    if (split) return split;
+    const close = MAKERS.filter((c) => {
+      const max = c.length >= 8 ? 2 : 1;
+      // un signe en trop ou en moins : la longueur lue peut varier d'autant
+      return [0, -1, 1].some((d) => distance(read.slice(0, c.length + d), c, max) <= max);
+    });
+    if (close.length === 1) return close[0];
+  }
+  return null;
+}
+
+/**
+ * Texte envoyé au serveur : la composition vérifiée d'abord (il retient le premier bloc de 100 %), le pays s'il a fallu
+ * le corriger, puis le texte brut, où il cherche le pays. Du plus petit pourcentage au plus grand : « 1 % élasthanne,
+ * 99 % coton » fait bien 100 %.
  */
 export function textForServer(parts: Part[], raw: string): string {
-  return `${[...parts].sort((x, y) => x.pct - y.pct).map((p) => `${p.pct}% ${p.name}`).join("\n")}\n\n${raw}`;
+  const composition = [...parts].sort((x, y) => x.pct - y.pct).map((p) => `${p.pct}% ${p.name}`).join("\n");
+  const country = madeInFixed(raw);
+  return `${composition}\n\n${country ? `made in ${country}\n\n` : ""}${raw}`;
 }
 
 export interface Rect {

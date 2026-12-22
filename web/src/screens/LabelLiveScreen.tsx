@@ -13,6 +13,7 @@ import { createOcrWorker, READ_LABEL } from "../lib/ocr";
 import { readLabel, ServiceError } from "../lib/outils";
 import { goBack, navigate } from "../lib/router";
 import { addToHistory } from "../lib/storage";
+import { suivreTaille } from "../lib/tailleVue";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 
@@ -25,7 +26,7 @@ import type { Product } from "../lib/types";
 const BADGE: Size = { width: 260, height: 72 };
 const TOP_RESERVED = 72;
 const BOTTOM_RESERVED = 230;
-const MAX_SIDE = 1700; // taille de l'image analysée : assez nette pour lire, assez petite pour aller vite
+const MAX_SIDE = 2000; // taille de l'image analysée : assez nette pour lire, assez petite pour aller vite
 /** Sans lecture au bout de ce délai, on propose la photo (plus précise : appareil photo du téléphone, mode macro). */
 const SLOW_AFTER_MS = 12000;
 const RETRY_AFTER_MS = 4000;
@@ -50,8 +51,11 @@ function savedCategory(): string | null {
   }
 }
 
-/** Zone analysée, en fraction de l'écran : autour du cadre de visée (texte plus grand, lecture plus rapide). */
-const ZONE = { x0: 0.06, y0: 0.2, x1: 0.94, y1: 0.6 };
+/**
+ * Zone analysée, en fraction de l'écran : autour du cadre de visée (texte plus grand, lecture plus rapide). Assez haute
+ * pour une étiquette entière : la composition est en haut, le pays de fabrication tout en bas.
+ */
+const ZONE = { x0: 0.06, y0: 0.18, x1: 0.94, y1: 0.68 };
 
 /** Zone de visée de la vidéo (affichage « cover »), réduite si besoin pour la lecture. */
 function grabVisible(video: HTMLVideoElement, view: Size, canvas: HTMLCanvasElement): Frame | null {
@@ -156,13 +160,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     let turn = 0;
     let attempt = 0;
 
-    const measure = () => {
-      const el = rootRef.current;
-      if (el) viewRef.current = { width: el.clientWidth, height: el.clientHeight };
-      rerender();
-    };
-    measure();
-    window.addEventListener("resize", measure);
+    const taille = suivreTaille(rootRef, viewRef, rerender);
 
     async function send({ parts, text, photo: image }: Reading) {
       const cat = live.current.category;
@@ -204,6 +202,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       const video = videoRef.current;
       const st = live.current;
       if (worker && video && video.readyState >= 2 && (st.phase === "scanning" || st.phase === "result")) {
+        taille.mesurer();
         const frame = grabVisible(video, viewRef.current, canvas);
         if (frame) {
           try {
@@ -295,12 +294,21 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
-      window.removeEventListener("resize", measure);
+      taille.arreter();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       void worker?.terminate();
     };
   }, [ean]);
+
+  // type gardé de la dernière fois ou prérempli : il peut être loin dans la liste, on l'amène à l'écran (sinon la note
+  // serait calculée pour un type que l'on ne voit pas)
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = chipsRef.current;
+    const chip = list?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (list && chip) list.scrollLeft += chip.getBoundingClientRect().left + chip.offsetWidth / 2 - (list.getBoundingClientRect().left + list.clientWidth / 2);
+  }, [category, camera, phase]);
 
   function chooseCategory(c: string) {
     setCategory(c);
@@ -455,7 +463,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
               <p className="ar-hint" aria-live="polite">
                 {slow && !message && category ? t("live.slow") : hint}
               </p>
-              <div className="live-chips" role="radiogroup" aria-label={t("live.typeGroup")}>
+              <div className="live-chips" ref={chipsRef} role="radiogroup" aria-label={t("live.typeGroup")}>
                 {CATEGORIES.map((c) => (
                   <button key={c} type="button" role="radio" aria-checked={c === category} className={c === category ? "chip chip-on" : "chip"} onClick={() => chooseCategory(c)}>
                     {tv(c)}

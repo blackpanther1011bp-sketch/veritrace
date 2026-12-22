@@ -129,6 +129,66 @@ test.describe("Étiquette cousue lue en direct", () => {
   }
 });
 
+// iPhone tourné puis redressé : Safari annonce le changement avant la fin de la mise en page, et la mesure prise à ce
+// moment-là (812 × 812 au lieu de 375 × 812) n'était jamais corrigée. Relevé sur un vrai téléphone le 22/12/2026.
+async function mesureFausseAuDepart(page: Page, classe: string) {
+  await page.addInitScript((classe) => {
+    const d = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    const debut = Date.now();
+    Object.defineProperty(Element.prototype, "clientWidth", {
+      configurable: true,
+      get() {
+        return this.classList?.contains(classe) && Date.now() - debut < 2000 ? 812 : d.get!.call(this);
+      },
+    });
+  }, classe);
+}
+
+test("téléphone tourné puis redressé : le cadre revient à l'écran et l'étiquette est lue", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await simulerSupabase(page);
+  await mesureFausseAuDepart(page, "label-live");
+  await cameraEtiquette(page, ["95%polyester", "5%Elastane", "MADE IN CHINA"], 0);
+  // type gardé de la dernière fois, loin dans la liste : amené à l'écran
+  await page.addInitScript(() => localStorage.setItem("vt_live_category", "Veste"));
+  const envois: Record<string, unknown>[] = [];
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+    const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    envois.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, product: { ...PRODUIT, ean: "L39e9d9f7a514" }, code: "L39e9d9f7a514", method: "texte", published: true }) });
+  });
+  await page.goto("/#/etiquette-direct");
+  const choisi = page.getByRole("radio", { name: "Veste" });
+  await expect(choisi).toBeChecked();
+  await expect(choisi).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".live-badge .grade-badge")).toHaveText("D", { timeout: 60_000 });
+  expect(String(envois[0].text)).toMatch(/^5% elastane\n95% polyester\n/);
+  // le cadre vert entoure l'étiquette, dans l'écran
+  await expect
+    .poll(async () => {
+      const c = await page.locator(".live-box").boundingBox();
+      return c !== null && c.x > 0 && c.x + c.width < 375;
+    }, { timeout: 15_000 })
+    .toBe(true);
+});
+
+test("téléphone tourné puis redressé : le cadre de visée tient dans l'écran", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await simulerSupabase(page);
+  await mesureFausseAuDepart(page, "label-live");
+  await cameraEtiquette(page, [], 0); // rien à lire : le cadre de visée reste affiché
+  await page.goto("/#/etiquette-direct");
+  const cadre = page.locator(".live-guide");
+  await expect(cadre).toBeVisible();
+  await expect.poll(async () => { const c = await cadre.boundingBox(); return c ? c.x + c.width : 0; }, { timeout: 30_000 }).toBeLessThan(375);
+  const c = (await cadre.boundingBox())!;
+  expect(Math.abs(c.x - (375 - c.x - c.width))).toBeLessThan(2); // centré
+  const bas = (await page.locator(".live-bottom").boundingBox())!;
+  expect(c.y + c.height).toBeLessThan(bas.y); // au-dessus des boutons
+});
+
 test("panneau 3D en arabe : il reste dans son cadre", async ({ page }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => localStorage.setItem("vt_lang", "ar"));

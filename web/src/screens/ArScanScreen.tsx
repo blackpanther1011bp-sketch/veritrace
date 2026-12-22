@@ -14,6 +14,7 @@ import { lectureStable } from "../lib/lectureStable";
 import { parseScannedCode } from "../lib/outils";
 import { goBack, navigate } from "../lib/router";
 import { addToHistory } from "../lib/storage";
+import { suivreTaille } from "../lib/tailleVue";
 import { track } from "../lib/track";
 import type { Grade, Product } from "../lib/types";
 
@@ -126,12 +127,7 @@ export default function ArScanScreen() {
     let cancelled = false;
     let timer = 0;
 
-    const measure = () => {
-      const el = rootRef.current;
-      if (el) viewRef.current = { width: el.clientWidth, height: el.clientHeight };
-    };
-    measure();
-    window.addEventListener("resize", measure);
+    const taille = suivreTaille(rootRef, viewRef, rerender);
 
     async function start() {
       let stream: MediaStream;
@@ -171,6 +167,7 @@ export default function ArScanScreen() {
         if (cancelled) return;
         if (video.readyState >= 2 && video.videoWidth > 0) {
           try {
+            taille.mesurer();
             const codes = await detector.detect(video);
             const now = Date.now();
             const source = { width: video.videoWidth, height: video.videoHeight };
@@ -224,7 +221,7 @@ export default function ArScanScreen() {
       cancelled = true;
       window.clearTimeout(timer);
       window.clearInterval(ticker);
-      window.removeEventListener("resize", measure);
+      taille.arreter();
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };

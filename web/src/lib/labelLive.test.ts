@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/lib/labelLive.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compositionInText, compositionLabel, compositionMemory, labelLines, textForServer } from "./labelLive.ts";
+import { compositionInText, compositionLabel, compositionMemory, labelLines, madeInFixed, textForServer } from "./labelLive.ts";
 
 test("composition complète en plusieurs langues", () => {
   const r = compositionInText("60% COTTON / COTON / ALGODON\n40% POLYESTER\nMADE IN MOROCCO");
@@ -105,4 +105,14 @@ test("composition affichée en français, comme sur la fiche", () => {
 
 test("texte envoyé au serveur : composition vérifiée d'abord, texte brut ensuite pour le pays", () => {
   assert.equal(textForServer([{ pct: 99, name: "cotton" }, { pct: 1, name: "elastane" }], "MADE IN TUNISIA"), "1% elastane\n99% cotton\n\nMADE IN TUNISIA");
+});
+
+test("pays coupé par l'impression : corrigé seulement s'il ne ressemble qu'à un seul pays", () => {
+  // lectures réelles d'une étiquette « 95%polyester 5%Elastane … MADE IN CHINA » photographiée au téléphone
+  for (const lu of ["MADE IN CI{INA", "MADE IN CI4INA", "MADE IN CHIINA", "MADE IN CIIINA", "MADE IN CHIN\u0410"]) assert.equal(madeInFixed(`DRY BY AIRING\n${lu}\ni —`), "china", lu);
+  assert.equal(madeInFixed("MADE IN BANGLADFSH"), "bangladesh");
+  assert.equal(madeInFixed("MADE IN TUNISlA"), "tunisia");
+  // déjà juste, inconnu ou illisible : on ne touche à rien
+  for (const lu of ["MADE IN CHINA", "MADE IN INDIA", "MADE IN KENYA", "MADE IN IRAN", "MADE IN XQZTW", "MADE IN EU", "DRY BY AIRING"]) assert.equal(madeInFixed(lu), null, lu);
+  assert.equal(textForServer([{ pct: 95, name: "polyester" }, { pct: 5, name: "elastane" }], "MADE IN CI{INA"), "5% elastane\n95% polyester\n\nmade in china\n\nMADE IN CI{INA");
 });
