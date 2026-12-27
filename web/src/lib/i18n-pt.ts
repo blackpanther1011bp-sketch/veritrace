@@ -515,8 +515,8 @@ export const pt: Dict = {
 
   // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
   "consent.title": "Podemos contar as suas leituras?",
-  "consent.body": "Contamos as peças lidas, a sua nota e o que vê a seguir. Estes totais melhoram o VeriTrace e poderão servir para estudos destinados a profissionais da moda.",
-  "consent.anonymous": "Nunca o seu nome nem o seu e-mail. A aplicação funciona da mesma forma se recusar.",
+  "consent.body": "Contamos as peças lidas, a sua nota e o que vê a seguir. Estes totais melhoram o VeriTrace.",
+  "consent.anonymous": "Esta contagem não contém nenhum dado pessoal.",
   "consent.accept": "Aceito",
   "consent.refuse": "Recuso",
   "consent.more": "Saber mais",
