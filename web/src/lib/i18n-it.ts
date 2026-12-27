@@ -324,7 +324,6 @@ export const it: Dict = {
   "label.ecobalyse": "Calcolo del voto con Ecobalyse…",
   "ocr.prepare": "Preparazione della lettura…",
   "ocr.reading": "Lettura dell'etichetta…",
-  "ocr.rotated": "Lettura dell'etichetta (foto ruotata, tentativo {n}/4)…",
 
   // Etichetta in diretta
   "live.title": "Inquadra l'etichetta cucita",

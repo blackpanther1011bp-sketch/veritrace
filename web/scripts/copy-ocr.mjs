@@ -1,4 +1,4 @@
-// Copie le moteur de lecture de texte (Tesseract) et le modèle de langue dans le site publié (dist/ocr) :
+// Copie le lecteur de texte de secours (Tesseract) et le modèle de langue dans le site publié (dist/ocr) :
 // la lecture des étiquettes ne dépend ainsi d'aucun service extérieur (CDN).
 // Branché sur Vite (vite.config.ts) : la copie se fait à chaque compilation, que Vercel lance
 // `vite build` ou `npm run build`.

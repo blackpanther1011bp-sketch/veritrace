@@ -335,7 +335,6 @@ export const ar: Dict = {
   "label.ecobalyse": "جارٍ حساب التقييم بواسطة Ecobalyse…",
   "ocr.prepare": "جارٍ تحضير القراءة…",
   "ocr.reading": "جارٍ قراءة الملصق…",
-  "ocr.rotated": "جارٍ قراءة الملصق (صورة مُدارة، محاولة {n}/4)…",
 
   // Étiquette en direct
   "live.title": "وجِّه الكاميرا نحو الملصق المخيط",

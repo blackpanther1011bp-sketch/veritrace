@@ -328,7 +328,6 @@ export const fr = {
   "label.ecobalyse": "Calcul de la note avec Ecobalyse…",
   "ocr.prepare": "Préparation de la lecture…",
   "ocr.reading": "Lecture de l'étiquette…",
-  "ocr.rotated": "Lecture de l'étiquette (photo tournée, essai {n}/4)…",
 
   // Étiquette en direct
   "live.title": "Visez l'étiquette cousue",

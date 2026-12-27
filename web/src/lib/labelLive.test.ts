@@ -61,6 +61,26 @@ test("mots mal lus : une ou deux lettres fausses", () => {
   assert.equal(compositionInText("100% BUTTON\n100% BOTTOM").complete, false);
 });
 
+test("trois matières dont une sans chiffre lisible : pas de note sur les deux autres", () => {
+  // étiquette d'essai 50 % laine, 30 % acrylique, 20 % polyamide, photo bougée : « 80 % acrylique, 20 % polyamide »
+  assert.equal(compositionInText("B0%LANA /WOOL\nB0% ACRILICO/ ACRYLIC\n20%POLIAMIDA/POLYAMIDE").complete, false);
+  assert.equal(compositionInText("B0%LANA /WOOL\n80% ACRILICO/ ACRYLIC\n20%POLIAMIDA/POLYAMIDE").complete, false);
+  assert.equal(compositionInText("50%LANA/WOOL/LAINE\nB0%ACRILICO/ ACRYLIC\n20%POLIAMIDA/POLYAMIDE").complete, false);
+  assert.equal(compositionInText("50%LANA/WOOL/LAINE\n80%ACRILICO/ ACRYLIC\n20%POLIAMIDA/POLYAMIDE").complete, false);
+  assert.equal(compositionInText("羊毛B0%腈纶80%\n锦纶20%").complete, false);
+});
+
+test("sens d'écriture : une matière qui revient deux fois trahit le mauvais sens", () => {
+  assert.equal(compositionInText("Cotton 40%\nPolyester 60%\nPolyester lining").preview, "40 % cotton, 60 % polyester");
+  assert.equal(compositionInText("COTTON T-SHIRT\n60% COTTON\n40% POLYESTER").preview, "60 % cotton, 40 % polyester");
+});
+
+test("mots collés par le lecteur", () => {
+  assert.equal(compositionInText("99%COTONCOTTONBAUMWOLLE\n1%ELASTHANNEELASTANE").preview, "99 % cotton, 1 % elastane");
+  assert.equal(compositionInText("100%ORGANICCOTTON").preview, "100 % organic cotton");
+  assert.equal(compositionInText("100%BUTTONHOLECOVER").complete, false);
+});
+
 test("% lu comme un chiffre : corrigé, le total de 100 % le prouve", () => {
   assert.equal(compositionInText("95% COTTON\n59% ELASTANE").preview, "95 % cotton, 5 % elastane");
   assert.equal(compositionInText("88% Recycled Polyester\n129% Elastane / Spandex").preview, "88 % recycled polyester, 12 % elastane");

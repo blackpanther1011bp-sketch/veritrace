@@ -20,7 +20,7 @@ quatre fonctions, sur le site (iPhone et Android) et dans l'app Flutter.
 
 - Accueil → **« Pas de code-barres ? Lire l'étiquette »**, ou code-barres inconnu → **« Viser l'étiquette :
   note en direct »**.
-- On vise l'étiquette de composition : le texte est lu en continu sur le téléphone (site : Tesseract ;
+- On vise l'étiquette de composition : le texte est lu en continu sur le téléphone (site : PP-OCRv4, latin et chinois ;
   app : ML Kit), dans la zone de visée seulement (texte plus grand, lecture plus rapide).
 - Dès que la composition du **tissu principal** fait 100 %, un seul appel au serveur calcule la note avec
   Ecobalyse ; la note s'affiche sur l'étiquette. Une doublure lue seule n'est jamais notée à la place du

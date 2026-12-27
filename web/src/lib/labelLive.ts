@@ -6,6 +6,8 @@
 // Le serveur (fonction « outils ») refait la lecture complète et calcule la note avec Ecobalyse.
 // Aucune dépendance au navigateur : testé avec Node (labelLive.test.ts).
 
+import { chineseGroups, chineseOrigin, isChinese, type LatinWords, tokensOf } from "./labelChinese.ts";
+
 /**
  * Matières courantes des étiquettes, dans les langues les plus fréquentes (minuscules, sans accents), regroupées sous
  * un nom unique compris par le serveur. Matières refusées par la méthode officielle comprises : le serveur l'explique.
@@ -57,14 +59,33 @@ function materialWord(word: string): string | null {
   return null;
 }
 
+const ORGANIC = /^(organic|organico|organik|bio|biologique|biologico|biologisch|ecologico)$/;
+const RECYCLED = /^(recycled|recyclee?|reciclad[oa]|riciclat[oa]|recyceltes?|recycelte|gerecycled)$/;
+const GLUE = [...WORDS.keys(), "organic", "organico", "biologique", "biologico", "recycled", "recycle", "recyclee", "reciclado", "riciclato"]
+  .filter((w) => w.length >= 4)
+  .sort((a, b) => b.length - a.length);
+
+/** Mots collés par le lecteur (« cotoncottonbaumwolle », « organiccotton ») : séparés si tout le mot est connu. */
+function unglue(word: string): string[] {
+  if (word.length < 9 || WORDS.has(word)) return [word];
+  const parts: string[] = [];
+  for (let rest = word; rest; ) {
+    const known = GLUE.find((w) => rest.startsWith(w));
+    if (!known) return parts.length > 0 && parts.some((p) => WORDS.has(p) && p.length >= 5) ? [...parts, rest] : [word];
+    parts.push(known);
+    rest = rest.slice(known.length);
+  }
+  return parts;
+}
+
 /** Première matière d'un morceau de texte, avec « organic » ou « recycled » : le serveur en tient compte. */
 function materialIn(phrase: string): string | null {
-  const words = phrase.split(/[^a-z]+/).filter(Boolean);
+  const words = phrase.split(/[^a-z]+/).filter(Boolean).flatMap(unglue);
   for (const w of words) {
     const name = materialWord(w);
     if (!name) continue;
-    if (name === "cotton" && words.some((x) => /^(organic|organico|organik|bio|biologique|biologico|biologisch|ecologico)$/.test(x))) return "organic cotton";
-    if (words.some((x) => /^(recycled|recyclee?|reciclad[oa]|riciclat[oa]|recyceltes?|recycelte|gerecycled)$/.test(x))) return `recycled ${name}`;
+    if (name === "cotton" && words.some((x) => ORGANIC.test(x))) return "organic cotton";
+    if (words.some((x) => RECYCLED.test(x))) return `recycled ${name}`;
     return name;
   }
   return null;
@@ -110,24 +131,33 @@ const MAIN = /\b(shell|outer|main fabric|exterior|exterieur|tissu principal|dess
 /**
  * Compositions complètes (100 %) dans l'ordre du texte, avec des nombres lus clairement. Une seule erreur est corrigée
  * ici, parce que le total de 100 % la prouve : le signe % lu comme un chiffre (« 59% » pour « 5% » après 95 %).
+ * Matière vue sans son chiffre juste avant ou au milieu (« B0% laine, 80% acrylique, 20% polyamide ») : le total de
+ * 100 % est un hasard, le bloc est écarté. De même si une matière dépasse le total (30 lu 80), ou revient deux fois.
  */
 function blocksOf(pairs: Pair[]): { parts: Part[]; at: number }[] {
   const blocks: { parts: Part[]; at: number }[] = [];
   let cur: Part[] = [];
   let at = 0;
   let sum = 0;
+  let lost: string[] = [];
   const close = () => {
-    blocks.push({ parts: cur, at });
+    const names = new Set(cur.map((p) => p.name));
+    if (names.size === cur.length && lost.every((name) => names.has(name))) blocks.push({ parts: cur, at });
     cur = [];
     sum = 0;
+    lost = [];
   };
   pairs.forEach((p, i) => {
     let pct = p.pct;
     const next = pairs[i + 1];
-    if (pct === null) return;
+    if (pct === null) {
+      lost.push(p.name);
+      return;
+    }
     if (sum > 0 && sum + pct > 101 && pct >= 10 && sum + Math.floor(pct / 10) === 100) pct = Math.floor(pct / 10);
     if (pct <= 0 || pct > 100) return;
     if (sum + pct > 101) {
+      lost.push(...cur.map((q) => q.name));
       cur = [];
       sum = 0;
     }
@@ -180,6 +210,8 @@ function corrected(pairs: Pair[]): { parts: Part[]; at: number } | null {
     for (let n = 1; n <= 5 && i + n <= pairs.length; n++) {
       const group = pairs.slice(i, i + n);
       if (new Set(group.map((p) => p.name)).size < n) break;
+      // une autre matière juste avant ou juste après : ce groupe n'est qu'un morceau de la composition
+      if ([pairs[i - 1], pairs[i + n]].some((p) => p && !group.some((q) => q.name === p.name))) continue;
       if (group.every((p) => p.pct !== null)) continue;
       const choices = group.map((p) => [...(p.pct !== null ? new Set([p.pct]) : possible(p.signs))]);
       const found: number[][] = [];
@@ -218,8 +250,42 @@ export interface LiveComposition {
 
 const previewOf = (parts: Part[]) => parts.map((p) => `${String(p.pct).replace(".", ",")} % ${p.name}`).join(", ");
 
+/** Mots latins d'une étiquette bilingue (« 里料 LINING : 聚酯纤维 POLYESTER 100% »). */
+const latinWords: LatinWords = (phrase) => {
+  const material = materialIn(phrase);
+  if (material) return { material };
+  if (phrase.search(LINING) >= 0) return "other";
+  return phrase.search(MAIN) >= 0 ? "main" : null;
+};
+
+/** Étiquette en chinois : même réponse que pour les autres langues ; null si aucune matière n'y est écrite en chinois. */
+function compositionInChinese(raw: string): LiveComposition | null {
+  const tokens = tokensOf(fixOcr(raw.normalize("NFKC")), latinWords);
+  if (!tokens.some((t) => t.kind === "material" && t.chinese)) return null;
+  const groups = chineseGroups(tokens).map((g) => ({
+    ...g,
+    pairs: g.pairs.map((p): Pair => ({ ...p, pct: CLEAR.test(p.signs) ? Number(p.signs.replace(",", ".")) : null })),
+  }));
+  // sans tissu principal annoncé ni lu, une étiquette qui ne parle que de doublure ou de garnissage ne suffit pas
+  const main = groups.filter((g) => g.main);
+  const plausible = (parts: Part[]) => !parts.some((p) => p.name.endsWith("elastane") && p.pct > MAX_ELASTANE);
+  const read = main.filter((g) => g.whole).flatMap((g) => blocksOf(g.pairs)).find((b) => plausible(b.parts));
+  const guess = read ? null : main.filter((g) => g.whole).map((g) => corrected(g.pairs)).find(Boolean);
+  const first = read ?? guess ?? undefined;
+  return {
+    seen: groups.length > 0,
+    complete: Boolean(first),
+    preview: first ? previewOf(first.parts) : null,
+    parts: first?.parts ?? null,
+    sure: Boolean(read),
+    partial: main.filter((g) => g.whole || g.nameFirst).flatMap((g) => g.pairs).filter((p) => p.pct !== null && p.pct > 0 && p.pct <= 100).map((p) => ({ pct: p.pct!, name: p.name })),
+  };
+}
+
 /** La composition lue dans le texte de l'image est-elle complète ? */
 export function compositionInText(raw: string): LiveComposition {
+  const chinese = isChinese(raw) ? compositionInChinese(raw) : null;
+  if (chinese) return chinese;
   // « # » devant chaque nombre suivi d'un %, même mal lu (« s%elastane ») : il ne se colle pas au mot précédent
   const clean = normalize(fixOcr(raw))
     .replace(/[|#]/g, " ")
@@ -235,7 +301,12 @@ export function compositionInText(raw: string): LiveComposition {
     const name = materialIn(m[1]);
     if (name) b.push(pair(m[2] ?? m[3], name, m.index ?? 0));
   }
-  const useA = blocksOf(a).length > 0 || (blocksOf(b).length === 0 && (corrected(a) !== null || corrected(b) === null));
+  // « 95% coton » ou « coton 95% » ? Lecture complète d'abord ; sinon, ce qui est écrit en premier sur l'étiquette décide
+  const numberFirst = b.length === 0 || (a.length > 0 && a[0].at < b[0].at);
+  const [wholeA, wholeB] = [blocksOf(a).length > 0, blocksOf(b).length > 0];
+  // un seul sens donne 100 %, mais l'autre, écrit en premier, explique plus de pourcentages : ce total est un hasard
+  const luck = wholeA !== wholeB && (wholeA ? !numberFirst && b.length > a.length : numberFirst && a.length > b.length);
+  const useA = wholeA === wholeB || luck ? numberFirst : wholeA;
   const pairs = useA ? a : b;
   const exact = blocksOf(pairs);
   const linings = [...clean.matchAll(LINING)].map((m) => m.index ?? 0);
@@ -342,6 +413,8 @@ const OTHER_ORIGIN = /\b(?:fabrique (?:en|au|aux)|confectionne (?:en|au)|fabrica
  * un nom long). null si rien de sûr.
  */
 export function madeIn(raw: string): string | null {
+  const chinese = isChinese(raw) ? chineseOrigin(raw) : null;
+  if (chinese) return chinese;
   for (const m of raw.matchAll(MADE_IN)) {
     const read = normalize(m[1]).replace(/[^a-z]/g, "");
     const exact = MAKERS.find((c) => read.startsWith(c));
@@ -387,7 +460,8 @@ export function labelLines(lines: ReadonlyArray<{ text: string; bbox: Rect }>): 
   let box: Rect | null = null;
   for (const line of lines) {
     const t = normalize(fixOcr(line.text));
-    if (!/\d\s*%/.test(t) && !materialIn(t) && !/made in|fabrique|hecho en|origin/.test(t)) continue;
+    const chinese = isChinese(line.text) && (tokensOf(line.text, latinWords).some((x) => x.kind === "material") || chineseOrigin(line.text) !== null);
+    if (!chinese && !/\d\s*%/.test(t) && !materialIn(t) && !/made in|fabrique|hecho en|origin/.test(t)) continue;
     const b = line.bbox;
     box = box ? { x0: Math.min(box.x0, b.x0), y0: Math.min(box.y0, b.y0), x1: Math.max(box.x1, b.x1), y1: Math.max(box.y1, b.y1) } : { ...b };
   }

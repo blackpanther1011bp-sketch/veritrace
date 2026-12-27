@@ -7,10 +7,8 @@ import { CATEGORIES } from "../lib/contribute";
 import { VERDICT } from "../lib/grades";
 import { identify } from "../lib/identify";
 import { t, tv } from "../lib/i18n";
-import { toSource, type PreparedLabel } from "../lib/labelCanvas";
 import { compositionInText, compositionLabel, compositionMemory, compositionPreview, labelLines, madeIn, originSeen, textForServer, type Part, type Rect } from "../lib/labelLive";
-import { createLabelPreparer } from "../lib/labelPrep";
-import { createOcrWorker, READ_LABEL } from "../lib/ocr";
+import { createLabelReader, type LabelReader } from "../lib/labelReader";
 import { readLabel, ServiceError } from "../lib/outils";
 import { goBack, navigate } from "../lib/router";
 import { addToHistory } from "../lib/storage";
@@ -80,11 +78,10 @@ function grabVisible(video: HTMLVideoElement, view: Size, canvas: HTMLCanvasElem
   return { canvas, sx, sy, k };
 }
 
-/** Lignes lues dans l'image redressée → cadre droit à l'écran, qui entoure l'étiquette même penchée. */
-function toScreen(r: Rect, ready: PreparedLabel, f: Frame, video: HTMLVideoElement, view: Size): Box {
-  const corners = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map(([x, y]) => toSource(ready.geometry, x, y));
+/** Lignes lues dans l'image analysée → cadre à l'écran, autour de l'étiquette. */
+function toScreen(r: Rect, f: Frame, video: HTMLVideoElement, view: Size): Box {
   const pts = mapToView(
-    corners.map((p) => ({ x: f.sx + p.x / f.k, y: f.sy + p.y / f.k })),
+    [[r.x0, r.y0], [r.x1, r.y1]].map(([x, y]) => ({ x: f.sx + x / f.k, y: f.sy + y / f.k })),
     { width: video.videoWidth, height: video.videoHeight },
     view,
   );
@@ -161,11 +158,8 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
     let timer = 0;
     // image arrêtée sur l'étiquette lue : une dernière lecture y place le cadre, puis plus aucun calcul
     let framed = false;
-    let worker: Awaited<ReturnType<typeof createOcrWorker>> | null = null;
+    let reader: LabelReader | null = null;
     const canvas = document.createElement("canvas");
-    const preparer = createLabelPreparer();
-    // sens de lecture : le dernier qui a donné du texte, sinon l'opposé de celui qui vient d'échouer
-    let turn = 0;
     let attempt = 0;
 
     const taille = suivreTaille(rootRef, viewRef, () => {
@@ -218,25 +212,21 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       const video = videoRef.current;
       const st = live.current;
       const still = st.phase === "sending" || st.phase === "result";
-      if (worker && video && video.readyState >= 2 && (st.phase === "scanning" || (still && !framed))) {
+      if (reader && video && video.readyState >= 2 && (st.phase === "scanning" || (still && !framed))) {
         const frame = grabVisible(video, viewRef.current, canvas);
         if (frame) {
           try {
-            const prepared = await preparer.prepare(frame.canvas, turn, still ? 0 : attempt);
+            const { text, lines } = await reader.read(frame.canvas, still ? 0 : attempt);
             if (cancelled) return;
-            const { data } = await worker.recognize(prepared.image as never, {}, { text: true, blocks: true });
-            if (cancelled) return;
-            const c = compositionInText(data.text ?? "");
-            turn = c.seen ? prepared.angle : prepared.angle + 180;
+            const c = compositionInText(text);
             // lecture incomplète : réglages un peu différents à l'image suivante
             attempt = c.complete && c.sure ? 0 : attempt + 1;
-            const lines = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
             const rect = labelLines(lines);
             if (still) framed = true;
             // image arrêtée illisible (bougé) : le dernier cadre reste
-            if (rect || !still) setBox(rect ? toScreen(rect, prepared, frame, video, viewRef.current) : null);
+            if (rect || !still) setBox(rect ? toScreen(rect, frame, video, viewRef.current) : null);
             if (!still && live.current.phase === "scanning") {
-              const made = madeIn(data.text ?? "") ?? (c.seen ? madeRef.current.country : null);
+              const made = madeIn(text) ?? (c.seen ? madeRef.current.country : null);
               madeRef.current.country = made;
               const together = memory.current.add(c.partial);
               // nombre corrigé d'après le total : il faut le relire sur une autre image, aux réglages différents
@@ -246,7 +236,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
                 const key = compositionPreview(parts);
                 setPreview(compositionLabel(parts));
                 const tooSoon = key === live.current.lastSent && Date.now() - live.current.lastSentAt < RETRY_AFTER_MS;
-                const noCountry = !made && !originSeen(data.text ?? "") && ++madeRef.current.waited <= WAIT_FOR_COUNTRY;
+                const noCountry = !made && !originSeen(text) && ++madeRef.current.waited <= WAIT_FOR_COUNTRY;
                 if (!tooSoon && !noCountry) {
                   madeRef.current.waited = 0;
                   // copie de l'image : le canvas est réutilisé pour l'image suivante
@@ -254,7 +244,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
                   copy.width = frame.canvas.width;
                   copy.height = frame.canvas.height;
                   copy.getContext("2d")!.drawImage(frame.canvas, 0, 0);
-                  const reading: Reading = { parts, text: data.text ?? "", photo: copy, country: made };
+                  const reading: Reading = { parts, text, photo: copy, country: made };
                   if (live.current.category) void send(reading);
                   else waiting.current = reading;
                 }
@@ -270,12 +260,9 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
 
     async function start() {
       // moteur de lecture préparé pendant que la caméra s'ouvre
-      const engine = createOcrWorker().then(async (w) => {
-        await w.setParameters(READ_LABEL as never);
-        return w;
-      });
+      const engine = createLabelReader();
       engine.catch(() => undefined);
-      const drop = () => void engine.then((w) => w.terminate()).catch(() => undefined);
+      const drop = () => void engine.then((r) => r.close()).catch(() => undefined);
       let stream: MediaStream;
       try {
         // la plus haute définition possible : les lettres d'une étiquette cousue font 1 à 2 mm
@@ -306,7 +293,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       setCamera("running");
       setTorchState({ available: torchAvailable(stream), on: false });
       try {
-        worker = await engine;
+        reader = await engine;
       } catch {
         if (!cancelled) {
           setMessage(t("live.engineFailed"));
@@ -315,7 +302,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
         return;
       }
       if (cancelled) {
-        void worker.terminate();
+        reader.close();
         return;
       }
       setEngineReady(true);
@@ -329,8 +316,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
       taille.arreter();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      preparer.close();
-      void worker?.terminate();
+      reader?.close();
     };
   }, [ean]);
 

@@ -6,11 +6,14 @@ Pour un vêtement absent de la base (ou sans code-barres), l'utilisateur photogr
 (composition, « Made in ») et choisit le type de vêtement.
 
 1. Le **texte est lu sur l'appareil**, gratuitement :
-   - version web : Tesseract (logiciel libre), servi par le site lui-même (`web/scripts/copy-ocr.mjs`) ;
-   - app Android : ML Kit de Google, intégré à l'app.
+   - version web : modèles PP-OCRv4 (PaddleOCR, licence Apache 2.0) exécutés par ONNX Runtime, servis par le site
+     lui-même (`web/src/ocr-modeles/`, `web/src/lib/ocrLignes.worker.ts`). Alphabet latin **et chinois**. Secours pour
+     les téléphones trop anciens (iOS avant 16.4) : Tesseract, alphabet latin seulement (`web/src/lib/labelReader.ts`) ;
+   - app Android : ML Kit de Google, intégré à l'app (alphabet latin seulement : le chinois n'y est pas encore lu).
 2. La fonction Supabase `outils` (action `lire_etiquette`) en tire la composition et le pays, dans les langues
    courantes des étiquettes (français, anglais, espagnol, italien, allemand, portugais, turc, arabe…),
-   puis calcule la note avec Ecobalyse.
+   puis calcule la note avec Ecobalyse. Le **chinois** est traduit avant l'envoi, sur l'appareil
+   (`web/src/lib/labelChinese.ts` : fibres de la norme GB/T 4146.1, 面料 tissu principal, 里料 doublure, 产地 origine).
 3. Avec un code-barres, le résultat est **publié aussitôt, marqué « non vérifié »** : la personne suivante
    qui scanne ce vêtement voit la note. Sans code-barres, il reste accessible par son code `L…`.
 
@@ -113,7 +116,7 @@ un QR de passeport VeriTrace ouvre la page du passeport.
 ## 4. Mise en ligne
 
 - Site web (Vercel), relié à GitHub (dossier racine `web`) : chaque envoi sur `main` met le site en ligne. Un
-  plugin Vite (`scripts/copy-ocr.mjs`) copie le moteur de lecture (Tesseract) et le modèle de langue dans `dist/ocr`,
+  plugin Vite (`scripts/copy-ocr.mjs`) copie le lecteur de secours (Tesseract) et son modèle de langue dans `dist/ocr`,
   que Vercel lance `vite build` ou `npm run build`.
 - Fonction serveur `outils` : déployée avec la vérification JWT désactivée (les apps l'appellent avec la clé
   publique). Les abus sont limités par les quotas de `app_settings`.

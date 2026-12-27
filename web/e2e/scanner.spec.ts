@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { EAN, type Ecriture, PRODUIT, simulerSupabase } from "./supabase";
 
@@ -127,6 +128,73 @@ test.describe("Étiquette cousue lue en direct", () => {
       expect(String(envois[0].text)).toMatch(/MADE IN MOROCCO/);
     });
   }
+});
+
+/** Étiquette en chinois (« 面料：棉60% 聚酯纤维40% », « 产地：广东东莞 »), photographiée de travers. */
+const ETIQUETTE_CHINOISE = readFileSync(new URL("./images/etiquette-chinoise.jpg", import.meta.url));
+
+async function serveurOutils(page: Page) {
+  const envois: Record<string, unknown>[] = [];
+  await page.route(/supabase\.co\/functions\/v1\/outils/, (route) => {
+    const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    envois.push(route.request().postDataJSON() as Record<string, unknown>);
+    const product = { ...PRODUIT, ean: "L39e9d9f7a514", name: "T-shirt", composition: "60 % coton, 40 % polyester" };
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, product, code: product.ean, method: "texte", published: true }) });
+  });
+  return envois;
+}
+
+// Étiquette d'un vêtement vendu en Chine : jamais lue avant le 27/12/2026 (le lecteur ne connaissait que l'alphabet latin).
+test.describe("Étiquette cousue en chinois", () => {
+  test("photo : composition et pays compris", async ({ page }) => {
+    test.setTimeout(90_000);
+    await simulerSupabase(page);
+    const envois = await serveurOutils(page);
+    await page.goto("/#/etiquette");
+    await page.locator('input[type="file"]').setInputFiles({ name: "etiquette.jpg", mimeType: "image/jpeg", buffer: ETIQUETTE_CHINOISE });
+    await page.getByLabel("Type de vêtement").selectOption("T-shirt");
+    await page.getByRole("button", { name: "Calculer la note" }).click();
+    await expect.poll(() => envois.length, { timeout: 60_000 }).toBe(1);
+    expect(String(envois[0].text)).toMatch(/^40% polyester\n60% cotton\n\nmade in china\n/);
+  });
+
+  test("en direct dans la caméra", async ({ page }) => {
+    test.setTimeout(90_000);
+    await simulerSupabase(page);
+    const envois = await serveurOutils(page);
+    await page.addInitScript((url) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1440;
+      canvas.height = 2560;
+      const ctx = canvas.getContext("2d")!;
+      const image = new Image();
+      image.src = url;
+      let n = 0;
+      setInterval(() => {
+        n++;
+        ctx.fillStyle = "#3d5578";
+        ctx.fillRect(0, 0, 1440, 2560);
+        if (image.complete && image.width) ctx.drawImage(image, 170 + Math.sin(n / 9) * 6, 560, 1100, (1100 * image.height) / image.width);
+      }, 40);
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => canvas.captureStream(25) } });
+    }, `data:image/jpeg;base64,${ETIQUETTE_CHINOISE.toString("base64")}`);
+    await page.goto("/#/etiquette-direct");
+    await expect(page.getByText("Composition lue : 60 % coton, 40 % polyester. Choisissez le type de vêtement.")).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("radio", { name: "T-shirt" }).click();
+    await expect(page.locator(".live-badge .grade-badge")).toHaveText("D", { timeout: 20_000 });
+    expect(envois).toHaveLength(1);
+    expect(String(envois[0].text)).toMatch(/^40% polyester\n60% cotton\n\nmade in china\n/);
+  });
+});
+
+test("téléphone sans le lecteur principal : le lecteur de secours lit les étiquettes en alphabet latin", async ({ page }) => {
+  test.setTimeout(90_000);
+  await simulerSupabase(page);
+  await page.addInitScript(() => Reflect.deleteProperty(window, "OffscreenCanvas"));
+  await cameraEtiquette(page, ["95% COTTON / COTON", "5% ELASTANE", "MADE IN MOROCCO"], -14);
+  await page.goto("/#/etiquette-direct");
+  await expect(page.getByText("Composition lue : 95 % coton, 5 % élasthanne. Choisissez le type de vêtement.")).toBeVisible({ timeout: 60_000 });
 });
 
 // iPhone tourné puis redressé : Safari annonce le changement avant la fin de la mise en page, et la mesure prise à ce

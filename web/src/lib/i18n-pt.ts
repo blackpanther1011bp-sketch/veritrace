@@ -324,7 +324,6 @@ export const pt: Dict = {
   "label.ecobalyse": "A calcular a nota com o Ecobalyse…",
   "ocr.prepare": "A preparar a leitura…",
   "ocr.reading": "A ler a etiqueta…",
-  "ocr.rotated": "A ler a etiqueta (fotografia rodada, tentativa {n}/4)…",
 
   // Etiqueta em direto
   "live.title": "Aponta para a etiqueta cosida",

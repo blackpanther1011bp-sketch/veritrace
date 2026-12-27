@@ -1,5 +1,6 @@
 // Préparation de l'image d'une étiquette cousue avant la lecture du texte.
-// Une étiquette est rarement droite : le moteur de lecture (Tesseract) ne lit plus rien au-delà d'une dizaine de degrés,
+// Utilisée par le lecteur de secours seulement (voir labelReader.ts).
+// Une étiquette est rarement droite : ce lecteur (Tesseract) ne lit plus rien au-delà d'une dizaine de degrés,
 // ni sur le côté. On cherche donc l'inclinaison des lignes de texte, puis on efface les ombres et le fond (papier
 // clair ou foncé) pour ne garder que l'encre.
 // Calculs sur des tableaux de pixels, sans dépendance au navigateur : testé avec Node (labelImage.test.ts).
