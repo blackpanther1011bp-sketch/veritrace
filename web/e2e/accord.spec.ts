@@ -11,6 +11,7 @@ test("première ouverture : rien n'est envoyé avant la réponse, puis tout part
   await page.goto(`/#/p/${EAN}`);
   const fenetre = page.getByRole("dialog", { name: question });
   await expect(fenetre).toBeVisible();
+  await expect(fenetre).toContainText("servent à des études anonymes.");
   await expect(fenetre).toContainText("Ce comptage ne contient aucune donnée personnelle.");
   await page.waitForTimeout(500);
   expect(evenements(ecritures)).toHaveLength(0);

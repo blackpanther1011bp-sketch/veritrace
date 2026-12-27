@@ -532,7 +532,7 @@ export const ar: Dict = {
 
   // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
   "consent.title": "هل يمكننا عدّ عمليات المسح؟",
-  "consent.body": "نعدّ الملابس الممسوحة وتقييمها وما تشاهده بعد ذلك. تساعد هذه المجاميع على تحسين VeriTrace.",
+  "consent.body": "نعدّ الملابس الممسوحة وتقييمها وما تشاهده بعد ذلك. تساعد هذه المجاميع على تحسين VeriTrace وتُستعمل في دراسات مجهولة الهوية.",
   "consent.anonymous": "لا يتضمّن هذا العدّ أي بيانات شخصية.",
   "consent.accept": "أوافق",
   "consent.refuse": "أرفض",

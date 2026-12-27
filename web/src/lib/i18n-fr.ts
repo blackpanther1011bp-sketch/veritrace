@@ -525,7 +525,7 @@ export const fr = {
 
   // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
   "consent.title": "Pouvons-nous compter vos scans ?",
-  "consent.body": "Nous comptons les vêtements scannés, leur note et ce que vous regardez ensuite. Ces totaux améliorent VeriTrace.",
+  "consent.body": "Nous comptons les vêtements scannés, leur note et ce que vous regardez ensuite. Ces totaux améliorent VeriTrace et servent à des études anonymes.",
   "consent.anonymous": "Ce comptage ne contient aucune donnée personnelle.",
   "consent.accept": "J'accepte",
   "consent.refuse": "Je refuse",
