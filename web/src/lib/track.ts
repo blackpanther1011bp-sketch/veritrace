@@ -1,3 +1,4 @@
+import { accord, surAccord } from "./accord";
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
 import { estExemple } from "./exemples";
 import type { Grade } from "./types";
@@ -55,13 +56,30 @@ interface EventData {
   grade?: Grade;
 }
 
+// Seuls les visiteurs qui ont donné leur accord sont comptés : l'événement le dit (colonne accord, migration 034).
 function payload(event: EventName, data: EventData) {
-  return { session_id: sessionId(), event, ean: data.ean ?? null, grade: data.grade ?? null };
+  return { session_id: sessionId(), event, ean: data.ean ?? null, grade: data.grade ?? null, accord: true };
 }
 
-/** Enregistre un événement d'usage sans bloquer l'interface. */
+// Avant la réponse, les événements attendent en mémoire : envoyés si le visiteur accepte, oubliés s'il refuse ou s'il
+// ferme la page.
+const EN_ATTENTE_MAX = 50;
+let enAttente: [EventName, EventData][] = [];
+surAccord(() => {
+  const lignes = enAttente;
+  enAttente = [];
+  if (accord() === "oui") for (const [event, data] of lignes) envoyer(event, data);
+});
+
+/** Enregistre un événement d'usage sans bloquer l'interface, si le visiteur a donné son accord. */
 export function track(event: EventName, data: EventData = {}): void {
   if (estExemple(data.ean)) return;
+  const choix = accord();
+  if (choix === "oui") envoyer(event, data);
+  else if (choix === null && enAttente.length < EN_ATTENTE_MAX) enAttente.push([event, data]);
+}
+
+function envoyer(event: EventName, data: EventData): void {
   supabase
     .from("events")
     .insert(payload(event, data))
@@ -72,7 +90,7 @@ export function track(event: EventName, data: EventData = {}): void {
 
 /** Variante utilisée quand la page se ferme : la requête survit à la fermeture. */
 export function trackOnExit(event: EventName, data: EventData = {}): void {
-  if (estExemple(data.ean)) return;
+  if (estExemple(data.ean) || accord() !== "oui") return;
   try {
     fetch(`${SUPABASE_URL}/rest/v1/events`, {
       method: "POST",

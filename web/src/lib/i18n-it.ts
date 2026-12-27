@@ -513,6 +513,17 @@ export const it: Dict = {
   "passport.legal": "Anteprima di un passaporto digitale di prodotto: il formato europeo ufficiale per l'abbigliamento (regolamento ESPR) non è ancora stato pubblicato. Dati dichiarati dal produttore; calcolo effettuato da VeriTrace con Ecobalyse.",
   "passport.create": "Area produttori: crea un passaporto",
 
+  // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
+  "consent.title": "Possiamo contare le sue scansioni?",
+  "consent.body": "Contiamo i capi scansionati, il loro voto e ciò che guarda dopo. Questi totali migliorano VeriTrace e potranno servire a studi per i professionisti della moda.",
+  "consent.anonymous": "Mai il suo nome né la sua e-mail. L'app funziona allo stesso modo se rifiuta.",
+  "consent.accept": "Accetto",
+  "consent.refuse": "Rifiuto",
+  "consent.more": "Per saperne di più",
+  "consent.choice": "La sua scelta sul conteggio delle scansioni",
+  "consent.statusYes": "Ha accettato: le sue scansioni vengono contate, senza il suo nome.",
+  "consent.statusNo": "Ha rifiutato: le sue scansioni non vengono contate.",
+  "consent.statusNone": "Non ha ancora scelto: le sue scansioni non vengono contate.",
   // Pagine legali
   "legal.privacy": "Privacy",
   "legal.notice": "Note legali",
@@ -520,7 +531,7 @@ export const it: Dict = {
   "legal.navAria": "Informazioni legali",
   "legal.otherAria": "Altre informazioni legali",
   "legal.updated": "Ultimo aggiornamento: {date}.",
-  "legal.updatedDate": "22 dicembre 2026",
+  "legal.updatedDate": "27 dicembre 2026",
   "legal.arNotice": "Questi testi legali sono in francese, la versione di riferimento.",
   "contact.title": "Contattaci",
   "contact.subject": "Oggetto",

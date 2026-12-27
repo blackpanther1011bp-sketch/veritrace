@@ -64,6 +64,7 @@ export type Route =
   | { name: "workshopFeedback" }
   | { name: "team" }
   | { name: "studies" }
+  | { name: "studyPro" }
   | { name: "passport"; id: string }
   | { name: "manage"; id: string; key: string }
   | { name: "legal"; page: "confidentialite" | "mentions-legales" | "conditions" };
@@ -91,6 +92,7 @@ export function parseRoute(fullPath: string): Route {
   if (parts[0] === "fabricants" && parts[1] === "exemple") return { name: "passportExample" };
   if (parts[0] === "fabricants") return { name: "makers" };
   if (parts[0] === "equipe" && parts[1] === "etudes") return { name: "studies" };
+  if (parts[0] === "equipe" && parts[1] === "etude-pro") return { name: "studyPro" };
   if (parts[0] === "equipe") return { name: "team" };
   // page de gestion d'un passeport privé : /passeport/<id>/gestion/<lien de gestion>
   if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean) && parts[2] === "gestion" && /^[0-9a-f]{32}$/.test(parts[3] ?? "")) {

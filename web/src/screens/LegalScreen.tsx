@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { ChoixAccord } from "../components/Accord";
 import { Header } from "../components/Header";
 import { navigate, useRoute } from "../lib/router";
 import { getLang, isRtl, t, tv, type Key } from "../lib/i18n";
@@ -50,6 +51,7 @@ export function LegalScreen({ page }: { page: LegalPage }) {
           {page === "mentions-legales" && <Notice />}
           {page === "conditions" && <Terms />}
         </div>
+        {page === "confidentialite" && <ChoixAccord />}
         {page === "confidentialite" && <ContactForm />}
         <p className="muted-sm">{t("legal.updated", { date: t("legal.updatedDate") })}</p>
         <nav className="legal-links" aria-label={t("legal.otherAria")}>
@@ -90,8 +92,11 @@ function Privacy() {
         </thead>
         <tbody>
           <tr>
-            <td>Mesure d'usage : identifiant de session tiré au hasard à chaque visite, écrans vus, codes-barres scannés, notes affichées</td>
-            <td>Améliorer l'application et mesurer son usage (étude de master)</td>
+            <td>
+              Mesure d'usage, seulement si vous l'acceptez : identifiant de session tiré au hasard à chaque visite, écrans vus, codes-barres scannés, notes
+              affichées
+            </td>
+            <td>Améliorer l'application, mesurer son usage (étude de master) et préparer des études statistiques anonymes</td>
             <td>13 mois</td>
           </tr>
           <tr>
@@ -155,6 +160,12 @@ function Privacy() {
         d'envoyer pour le calcul.
       </p>
 
+      <p>
+        La mesure d'usage dépend de votre accord, demandé à la première ouverture. Sans réponse ou après un refus, rien n'est compté, et l'application marche
+        de la même façon. Vous pouvez changer d'avis à tout moment, en bas de cette page. Des totaux anonymes, par exemple la part des visiteurs qui regardent
+        une alternative après une note D, pourront servir à des études payantes pour des professionnels. Aucune étude n'est vendue aujourd'hui.
+      </p>
+
       <h2>Destinataires et hébergement</h2>
       <ul>
         <li>Supabase (base de données et stockage), serveurs à Paris (France).</li>
@@ -169,7 +180,7 @@ function Privacy() {
           jamais de donnée sur vous.
         </li>
       </ul>
-      <p>Ces données sont donc hébergées hors du Maroc, dans l'Union européenne pour la base de données. Elles ne sont ni vendues ni louées.</p>
+      <p>Ces données sont donc hébergées hors du Maroc, dans l'Union européenne pour la base de données. Ces données, visite par visite, ne sont ni vendues ni louées.</p>
 
       <h2>Vos droits</h2>
       <p>

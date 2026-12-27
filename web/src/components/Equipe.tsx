@@ -1,4 +1,4 @@
-// Éléments communs aux pages de l'équipe (#/equipe et #/equipe/etudes) : formulaire du code et onglets.
+// Éléments communs aux pages de l'équipe (#/equipe, #/equipe/etudes et #/equipe/etude-pro) : formulaire du code et onglets.
 
 import { useState, type FormEvent } from "react";
 
@@ -33,11 +33,12 @@ export function TeamLogin({ onCode, error }: { onCode: (code: string, remember: 
   );
 }
 
-/** Onglets de l'espace équipe : vérifications et études. */
-export function TeamTabs({ current }: { current: "verifier" | "etudes" }) {
+/** Onglets de l'espace équipe : vérifications, études et démonstration pour les professionnels. */
+export function TeamTabs({ current }: { current: "verifier" | "etudes" | "etude-pro" }) {
   const tabs = [
     { id: "verifier", href: "#/equipe", label: "À vérifier" },
     { id: "etudes", href: "#/equipe/etudes", label: "Études" },
+    { id: "etude-pro", href: "#/equipe/etude-pro", label: "Étude pro" },
   ] as const;
   return (
     <nav className="segmented team-tabs" aria-label="Espace équipe">

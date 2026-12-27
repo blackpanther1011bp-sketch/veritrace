@@ -513,6 +513,17 @@ export const de: Dict = {
   "passport.legal": "Vorschau eines digitalen Produktpasses: Das offizielle europäische Format für Kleidung (ESPR-Verordnung) ist noch nicht veröffentlicht. Daten vom Hersteller angegeben; Berechnung durch VeriTrace mit Ecobalyse.",
   "passport.create": "Bereich für Hersteller: Produktpass erstellen",
 
+  // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
+  "consent.title": "Dürfen wir Ihre Scans zählen?",
+  "consent.body": "Wir zählen die gescannten Kleidungsstücke, ihre Note und was Sie danach ansehen. Diese Summen verbessern VeriTrace und können für Studien für Modeprofis dienen.",
+  "consent.anonymous": "Nie Ihren Namen oder Ihre E-Mail. Die App funktioniert genauso, wenn Sie ablehnen.",
+  "consent.accept": "Ich stimme zu",
+  "consent.refuse": "Ich lehne ab",
+  "consent.more": "Mehr erfahren",
+  "consent.choice": "Ihre Wahl zum Zählen der Scans",
+  "consent.statusYes": "Sie haben zugestimmt: Ihre Scans werden ohne Ihren Namen gezählt.",
+  "consent.statusNo": "Sie haben abgelehnt: Ihre Scans werden nicht gezählt.",
+  "consent.statusNone": "Sie haben noch nicht gewählt: Ihre Scans werden nicht gezählt.",
   // Rechtliche Seiten
   "legal.privacy": "Datenschutz",
   "legal.notice": "Impressum",
@@ -520,7 +531,7 @@ export const de: Dict = {
   "legal.navAria": "Rechtliche Informationen",
   "legal.otherAria": "Weitere rechtliche Informationen",
   "legal.updated": "Zuletzt aktualisiert: {date}.",
-  "legal.updatedDate": "22. Dezember 2026",
+  "legal.updatedDate": "27. Dezember 2026",
   "legal.arNotice": "Diese Rechtstexte sind auf Französisch, der maßgeblichen Fassung.",
   "contact.title": "Kontakt",
   "contact.subject": "Betreff",

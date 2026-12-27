@@ -2,6 +2,7 @@
 // (pourcentages, fiabilité d'un échantillon, marge d'erreur, libellés). Aucun import à l'exécution : testable avec
 // node --test (etudesCalc.test.ts).
 
+import type { Rayons } from "./rayons";
 import type { Grade } from "./types";
 
 export interface EtudesPoint {
@@ -50,6 +51,10 @@ export interface Etudes {
   codes_sans_fiche_differents: number;
   codes_sans_fiche_une_visite: number;
   archive: { jours: number; depuis: string | null };
+  /** fiches vues par marque, type et note (migration 034) ; absent tant que la base n'est pas à jour */
+  rayons?: Rayons;
+  /** les mêmes, pour les seules visites qui ont donné leur accord */
+  rayons_accord?: Rayons;
 }
 
 export type Periode = 0 | 7 | 30 | 90;

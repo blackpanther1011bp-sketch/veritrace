@@ -58,6 +58,8 @@ function etudes(jours: number, demo: boolean, extra: Record<string, unknown> = {
     codes_sans_fiche_differents: 1,
     codes_sans_fiche_une_visite: 1,
     archive: { jours: 0, depuis: null },
+    rayons: rayons(false),
+    rayons_accord: rayons(true),
     ...extra,
   };
 }
@@ -77,6 +79,16 @@ async function simulerOutils(page: Page, repondre: (body: Record<string, unknown
 
 /** Carte du tableau désignée par son titre. */
 const carte = (page: Page, titre: string) => page.locator(".et-carte").filter({ has: page.getByRole("heading", { name: titre, exact: true }) });
+
+/** Fiches vues par marque, type et note (etudes_rayons, migration 034, jointe à etudes_tableau) : chiffres de test. */
+function rayons(accord: boolean, extra: Record<string, unknown> = {}) {
+  const lignes = [
+    { marque: "Kiabi", type: "T-shirt / Polo", note: "D", vues: 40, alternatives: 22, detail: 10, quittent: 4 },
+    { marque: "Kiabi", type: "Jean", note: "B", vues: 12, alternatives: 1, detail: 2, quittent: 0 },
+    { marque: "Zeeman", type: "Jean", note: "E", vues: 5, alternatives: 5, detail: 1, quittent: 0 },
+  ];
+  return { genere_le: new Date().toISOString(), periode_jours: 0, demo_incluse: false, accord_seulement: accord, vues: accord ? 40 : 58, vues_accord: 40, vues_non_situees: 1, lignes: accord ? lignes.slice(0, 1) : lignes, ...extra };
+}
 
 const repondreEtudes = (extra: Record<string, unknown> = {}) => (b: Record<string, unknown>) =>
   b.op === "etudes"
@@ -233,5 +245,82 @@ test.describe("Tableau des études anonymes", () => {
     await page.getByRole("link", { name: "Études" }).click();
     await expect(page).toHaveURL(/#\/equipe\/etudes$/);
     await expect(page.locator(".et-hero-valeur")).toHaveText("29");
+  });
+
+  test("par marque et par type : regroupement, seuil de 30 vues, accord seulement", async ({ page }) => {
+    await ouvrir(page);
+    const rayon = page.getByRole("region", { name: "Par marque et par type", exact: true });
+    const lignes = rayon.locator("tbody tr");
+    await expect(lignes).toHaveCount(2);
+    await expect(lignes.first()).toContainText("T-shirt / Polo");
+    await expect(lignes.first()).toContainText("55 %");
+    // 17 jeans vus : trop peu pour un pourcentage
+    await expect(lignes.nth(1)).toContainText("Jean");
+    await expect(lignes.nth(1)).not.toContainText("%");
+
+    await rayon.getByRole("button", { name: "Par marque" }).click();
+    await expect(lignes.first()).toContainText("Kiabi");
+    await expect(lignes.first()).toContainText("52");
+    await rayon.getByLabel("Avec accord seulement").check();
+    await expect(lignes).toHaveCount(1);
+  });
+
+  test("base pas encore à jour : seule la carte par marque et par type le dit", async ({ page }) => {
+    await ouvrir(page, { rayons: undefined, rayons_accord: undefined });
+    await expect(page.locator(".et-hero-valeur")).toHaveText("29");
+    await expect(page.getByText("Cette partie demande la dernière version du serveur.")).toBeVisible();
+  });
+});
+
+test.describe("Étude pro (page privée de l'équipe)", () => {
+  async function ouvrirPro(page: Page) {
+    await simulerSupabase(page);
+    await simulerOutils(page, repondreEtudes());
+    await page.addInitScript((c) => localStorage.setItem("vt_equipe_code", c), CODE);
+    await page.goto("/#/equipe/etude-pro");
+    await expect(page.getByRole("heading", { name: "L'étude anonyme, vue par un professionnel" })).toBeVisible();
+  }
+
+  test("sans code : rien ne s'affiche, et aucune page publique n'y mène", async ({ page }) => {
+    await simulerSupabase(page);
+    await simulerOutils(page, () => ({ status: 401, body: { ok: false, error: "code", message: "Code de l'équipe incorrect." } }));
+    await page.goto("/#/equipe/etude-pro");
+    await expect(page.getByLabel("Code de l'équipe")).toBeVisible();
+    await expect(page.getByText("Karim")).toHaveCount(0);
+    for (const chemin of ["/", "/#/fabricants", "/#/confidentialite"]) {
+      await page.goto(chemin);
+      await expect(page.locator('a[href*="etude-pro"]')).toHaveCount(0);
+    }
+  });
+
+  test("place du vêtement, exemple simulé, faisabilité ; accessible", async ({ page }) => {
+    await ouvrirPro(page);
+    await expect(page.getByRole("link", { name: "Étude pro" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("À 640 points, votre vêtement fait mieux que 65 % du rayon.")).toBeVisible();
+    await page.getByLabel("Coût de votre vêtement").fill("860");
+    await expect(page.getByText("À 860 points, votre vêtement fait mieux que 24 % du rayon.")).toBeVisible();
+    await page.getByLabel("Type de vêtement").selectOption("Jean");
+    await expect(page.getByText(/votre vêtement fait mieux que 65 % du rayon/)).toBeVisible();
+
+    const gestes = page.getByRole("table", { name: "Gestes des acheteurs devant trois t-shirts, exemple simulé" });
+    await expect(gestes.getByRole("row").last()).toContainText("49 %");
+    await expect(carte(page, "Que font les acheteurs devant ma note ?")).toContainText("Simulé");
+
+    await expect(page.getByText(/92 marques sur 208 ont assez de vues/)).toBeVisible();
+    await page.getByRole("button", { name: "Fin 2027" }).click();
+    await page.getByRole("button", { name: "1 mois" }).click();
+    await expect(page.getByText(/17 marques sur 208 ont assez de vues/)).toBeVisible();
+
+    await expect(carte(page, "Où en sommes-nous ?")).toContainText("6");
+    expect(await violationsAxe(page)).toEqual([]);
+  });
+
+  test("données réelles : avec accord seulement, par marque, sans pourcentage sous 30 vues", async ({ page }) => {
+    await ouvrirPro(page);
+    await page.getByRole("button", { name: "Données réelles" }).click();
+    await expect(page.getByText("40 vues avec l'accord du visiteur, sur 385 pour une étude fiable.")).toBeVisible();
+    const reels = page.getByRole("table", { name: "Gestes des visiteurs selon la note, données réelles" });
+    await expect(reels.getByRole("row").last()).toContainText("Vêtements notés D");
+    await expect(reels.getByRole("row").last()).toContainText("55 %");
   });
 });

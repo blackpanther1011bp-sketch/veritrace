@@ -530,6 +530,17 @@ export const ar: Dict = {
     "نموذج أوّلي لجواز رقمي للمنتج: الصيغة الأوروبية الرسمية للملابس (لائحة ESPR) لم تُنشر بعد. بيانات مُصرَّح بها من المصنّع؛ والحساب أنجزته VeriTrace بواسطة Ecobalyse.",
   "passport.create": "فضاء المصنّعين: إنشاء جواز",
 
+  // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
+  "consent.title": "هل يمكننا عدّ عمليات المسح؟",
+  "consent.body": "نعدّ الملابس الممسوحة وتقييمها وما تشاهده بعد ذلك. تساعد هذه المجاميع على تحسين VeriTrace، وقد تُستعمل في دراسات موجّهة لمهنيي الموضة.",
+  "consent.anonymous": "لا نسجّل اسمك ولا بريدك الإلكتروني أبدًا. يعمل التطبيق بالطريقة نفسها إذا رفضت.",
+  "consent.accept": "أوافق",
+  "consent.refuse": "أرفض",
+  "consent.more": "معرفة المزيد",
+  "consent.choice": "اختيارك بشأن عدّ عمليات المسح",
+  "consent.statusYes": "لقد وافقت: تُعدّ عمليات المسح دون اسمك.",
+  "consent.statusNo": "لقد رفضت: لا تُعدّ عمليات المسح.",
+  "consent.statusNone": "لم تختر بعد: لا تُعدّ عمليات المسح.",
   // Pages légales
   "legal.privacy": "السرّية",
   "legal.notice": "الإشعارات القانونية",
@@ -537,7 +548,7 @@ export const ar: Dict = {
   "legal.navAria": "معلومات قانونية",
   "legal.otherAria": "معلومات قانونية أخرى",
   "legal.updated": "آخر تحديث: {date}.",
-  "legal.updatedDate": "22 دجنبر 2026",
+  "legal.updatedDate": "27 دجنبر 2026",
   "legal.arNotice":
     "النص القانوني أدناه متوفّر باللغة الفرنسية، وهي النسخة المعتمدة. إذا كان لديك سؤال حول بياناتك أو حول هذه الشروط، فاكتب إلينا عبر نموذج الاتصال، وسنجيبك بالعربية أو بالفرنسية.",
   "contact.title": "اتصل بنا",

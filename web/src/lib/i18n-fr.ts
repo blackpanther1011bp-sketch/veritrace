@@ -523,6 +523,17 @@ export const fr = {
     "Aperçu de passeport numérique produit : le format européen officiel pour les vêtements (règlement ESPR) n'est pas encore publié. Données déclarées par le fabricant ; calcul réalisé par VeriTrace avec Ecobalyse.",
   "passport.create": "Espace fabricants : créer un passeport",
 
+  // Accord sur la mesure d'usage (première ouverture, page Confidentialité)
+  "consent.title": "Pouvons-nous compter vos scans ?",
+  "consent.body": "Nous comptons les vêtements scannés, leur note et ce que vous regardez ensuite. Ces totaux améliorent VeriTrace et pourront servir à des études pour les professionnels de la mode.",
+  "consent.anonymous": "Jamais votre nom ni votre e-mail. L'appli marche de la même façon si vous refusez.",
+  "consent.accept": "J'accepte",
+  "consent.refuse": "Je refuse",
+  "consent.more": "En savoir plus",
+  "consent.choice": "Votre choix sur le comptage des scans",
+  "consent.statusYes": "Vous avez accepté : vos scans sont comptés, sans votre nom.",
+  "consent.statusNo": "Vous avez refusé : vos scans ne sont pas comptés.",
+  "consent.statusNone": "Vous n'avez pas encore choisi : vos scans ne sont pas comptés.",
   // Pages légales
   "legal.privacy": "Confidentialité",
   "legal.notice": "Mentions légales",
@@ -530,7 +541,7 @@ export const fr = {
   "legal.navAria": "Informations légales",
   "legal.otherAria": "Autres informations légales",
   "legal.updated": "Dernière mise à jour : {date}.",
-  "legal.updatedDate": "22 décembre 2026",
+  "legal.updatedDate": "27 décembre 2026",
   "legal.arNotice": "",
   "contact.title": "Nous contacter",
   "contact.subject": "Sujet",

@@ -73,12 +73,20 @@ export interface Ecriture {
 interface Options {
   /** Réponse de get_product : la fiche, null (introuvable) ou « panne » (erreur serveur). */
   produit?: Record<string, unknown> | null | "panne";
+  /** Réponse déjà donnée à la question de première ouverture ; null = visiteur qui n'a pas encore répondu. */
+  accord?: "oui" | "non" | null;
 }
 
 /** Intercepte tous les appels à Supabase ; renvoie la liste des écritures (insert) faites par la page. */
 export async function simulerSupabase(page: Page, options: Options = {}): Promise<Ecriture[]> {
   const ecritures: Ecriture[] = [];
   const produit = options.produit === undefined ? PRODUIT : options.produit;
+  const accord = options.accord === undefined ? "oui" : options.accord;
+  if (accord) {
+    await page.addInitScript((c) => {
+      if (!localStorage.getItem("vt_accord")) localStorage.setItem("vt_accord", JSON.stringify({ v: 1, choix: c, le: "2026-12-27" }));
+    }, accord);
+  }
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
 
   await page.route(/supabase\.co\//, async (route) => {
