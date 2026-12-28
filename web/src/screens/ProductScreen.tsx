@@ -8,7 +8,7 @@ import { fetchAlternatives, fetchProduct, getCachedProduct } from "../lib/api";
 import { formatEan } from "../lib/barcode";
 import { lienBoutique } from "../lib/boutiques";
 import { carbonSummary, GRADE_TINT, isBadGrade, STATUS_LABEL, VERDICT } from "../lib/grades";
-import { dateLocale, t, tn } from "../lib/i18n";
+import { dateLocale, t, td, tn } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { navigate } from "../lib/router";
@@ -200,7 +200,7 @@ export function ProductScreen({ ean }: { ean: string }) {
               <GradeBadge grade={product.carbon_grade} size={32} />
             </span>
             <GradeScale grade={product.carbon_grade} />
-            <span className="muted-sm">{carbonSummary(product.carbon_breakdown)}</span>
+            <span className="muted-sm">{td(carbonSummary(product.carbon_breakdown))}</span>
           </button>
           <button type="button" className="card tile" onClick={() => navigate(`/p/${product.ean}/details?onglet=social`)}>
             <span className="tile-head">
@@ -215,15 +215,15 @@ export function ProductScreen({ ean }: { ean: string }) {
         <section className="card info-list">
           <div className="info-row">
             <span className="muted">{t("product.country")}</span>
-            <span className="info-value">{product.origin_country}</span>
+            <span className="info-value">{td(product.origin_country)}</span>
           </div>
           <div className="info-row">
             <span className="muted">{t("common.composition")}</span>
-            <span className="info-value">{product.composition}</span>
+            <span className="info-value">{td(product.composition)}</span>
           </div>
           <div className="info-row">
             <span className="muted">{t("common.transport")}</span>
-            <span className="info-value">{product.transport}</span>
+            <span className="info-value">{td(product.transport)}</span>
           </div>
           <button type="button" className="info-row info-row-btn" onClick={() => navigate(`/p/${product.ean}/details?onglet=carbone`)}>
             <span className="muted">{t("common.reliability")}</span>

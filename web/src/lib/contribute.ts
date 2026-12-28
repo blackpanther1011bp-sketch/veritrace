@@ -1,5 +1,6 @@
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
 import { t } from "./i18n";
+import { compositionSaisie } from "./saisie";
 import { newId, sessionId } from "./track";
 
 /** Catégories proposées (reconnues par le calcul Ecobalyse). */
@@ -49,9 +50,9 @@ export const COUNTRIES = [
  * Une seule matière sans pourcentage (« coton ») est acceptée.
  */
 export function checkComposition(text: string): string | null {
-  const value = text.trim();
+  const value = compositionSaisie(text).trim();
   if (value.length < 3) return t("compo.copy");
-  if (!/[a-zA-ZÀ-ÿ]/.test(value)) return t("compo.materials");
+  if (!/\p{L}/u.test(value)) return t("compo.materials");
   const percents = [...value.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1].replace(",", ".")));
   if (percents.length === 0) {
     return /\d/.test(value) ? t("compo.percent") : null;

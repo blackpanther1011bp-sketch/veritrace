@@ -1,16 +1,18 @@
-// Langue de l'interface : français (par défaut), arabe standard (lecture de droite à gauche), anglais, espagnol.
+// Langue de l'interface : français (par défaut), arabe standard (lecture de droite à gauche), anglais, espagnol,
+// allemand, portugais, italien, turc et chinois simplifié.
 //
 // - Le dictionnaire français (i18n-fr.ts) fait partie du site ; les autres langues (i18n-xx.ts) et la police arabe ne
 //   sont chargées qu'à la demande, pour ne pas alourdir le premier chargement en français.
 // - TypeScript vérifie que chaque clé existe dans toutes les langues (type Dict).
 // - Ajouter une langue : un fichier i18n-xx.ts, une ligne dans LANGS et une dans LOADERS.
 // - t() est une simple fonction : l'application est redessinée entièrement quand la langue change (main.tsx).
-// - Les données venues de la base (matières, pays, étapes du calcul) restent en français.
+// - Les textes fixes de la base (étapes du calcul, matières, transport) sont traduits par td() : i18n-donnees.ts.
+//   Les textes libres (hypothèses du calcul, preuves sociales, noms donnés par les marques) restent en français.
 
 import { useSyncExternalStore } from "react";
 import { fr } from "./i18n-fr";
 
-export type Lang = "fr" | "ar" | "en" | "es" | "de" | "pt" | "it";
+export type Lang = "fr" | "ar" | "en" | "es" | "de" | "pt" | "it" | "tr" | "zh";
 
 /** Langues proposées, dans l'ordre du menu, avec leur nom dans la langue elle-même. */
 export const LANGS: readonly { code: Lang; name: string; locale: string }[] = [
@@ -21,6 +23,8 @@ export const LANGS: readonly { code: Lang; name: string; locale: string }[] = [
   { code: "de", name: "Deutsch", locale: "de-DE" },
   { code: "pt", name: "Português", locale: "pt-PT" },
   { code: "it", name: "Italiano", locale: "it-IT" },
+  { code: "tr", name: "Türkçe", locale: "tr-TR" },
+  { code: "zh", name: "中文", locale: "zh-CN" },
 ];
 const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.code === v);
 export type Key = keyof typeof fr;
@@ -54,7 +58,25 @@ export function tn(base: PluralKey, n: number, vars?: Vars): string {
 
 /** Libellé d'une valeur de liste envoyée en français au serveur (type de vêtement, pays, sujet…). */
 export function tv(value: string): string {
-  return values[value] ?? value;
+  // le registre réunit parfois deux types : « T-shirt / Polo », « Manteau / Veste »
+  return values[value] ?? value.split(" / ").map((v) => values[v] ?? v).join(" / ");
+}
+
+const pourcentage = (nombre: string) => (Number(nombre.replace(",", ".")) / 100).toLocaleString(dateLocale(), { style: "percent", maximumFractionDigits: 1 });
+
+/**
+ * Texte français de la base dans la langue choisie : valeur fixe (« Non publié »), composition (« 60 % coton, 40 %
+ * polyester ») ou part d'une étape (« Production des fibres : 42 % du coût environnemental »). Ce qui n'est pas reconnu
+ * reste en français.
+ */
+export function td(texte: string): string {
+  if (current === "fr" || !texte) return texte;
+  if (values[texte]) return values[texte];
+  const part = texte.match(/^(.+?) : (\d+) %(?: du coût environnemental| de l'impact climat)?$/);
+  if (part) return values[part[1]] ? `${values[part[1]]}${current === "zh" ? "：" : ": "}${pourcentage(part[2])}` : texte;
+  const matieres = texte.split(", ").map((m) => m.match(/^(\d+(?:[.,]\d+)?)\s*% (.+)$/));
+  if (!matieres.every((m) => m && values[m[2].toLowerCase()])) return tv(texte);
+  return matieres.map((m) => `${pourcentage(m![1])} ${values[m![2].toLowerCase()]}`).join(current === "zh" ? "，" : current === "ar" ? "، " : ", ");
 }
 
 /** Message d'erreur du serveur (code stable) : traduit en arabe, tel quel en français (plus précis). */
@@ -82,7 +104,8 @@ export function monthNames(): string[] {
 
 function applyToDocument(lang: Lang): void {
   const root = document.documentElement;
-  root.lang = lang;
+  // « zh-CN » : le navigateur choisit la forme simplifiée des caractères communs au chinois et au japonais
+  root.lang = lang === "zh" ? "zh-CN" : lang;
   root.dir = lang === "ar" ? "rtl" : "ltr";
 }
 
@@ -122,6 +145,21 @@ const LOADERS: Record<Exclude<Lang, "fr">, () => Promise<Loaded>> = {
     const mod = await import("./i18n-it");
     return { dict: mod.it, values: mod.itValues, server: mod.itServer };
   },
+  tr: async () => {
+    const [mod] = await Promise.all([
+      import("./i18n-tr"),
+      // ğ, ş, ı, İ : lettres absentes de la police latine de base, chargées seulement en turc
+      import("@fontsource/ibm-plex-sans/latin-ext-400.css"),
+      import("@fontsource/ibm-plex-sans/latin-ext-500.css"),
+      import("@fontsource/ibm-plex-sans/latin-ext-700.css"),
+    ]);
+    return { dict: mod.tr, values: mod.trValues, server: mod.trServer };
+  },
+  zh: async () => {
+    // caractères chinois : police du téléphone (une police chinoise pèse plusieurs Mo), voir styles.css
+    const mod = await import("./i18n-zh");
+    return { dict: mod.zh, values: mod.zhValues, server: mod.zhServer };
+  },
 };
 
 async function load(lang: Lang): Promise<void> {
@@ -131,9 +169,9 @@ async function load(lang: Lang): Promise<void> {
     serverMessages = {};
     return;
   }
-  const loaded = await LOADERS[lang]();
+  const [loaded, { donnees }] = await Promise.all([LOADERS[lang](), import("./i18n-donnees")]);
   dict = loaded.dict;
-  values = loaded.values;
+  values = { ...donnees(lang), ...loaded.values };
   serverMessages = loaded.server;
 }
 

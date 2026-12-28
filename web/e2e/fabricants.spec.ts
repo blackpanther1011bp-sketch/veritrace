@@ -147,11 +147,11 @@ test("exemple de passeport : annoncé comme exemple, rien n'est lu, compté ni p
 });
 
 for (const largeur of [360, 390, 960, 1440]) {
-  test(`noms des étapes et de la chaîne : rien ne déborde, dans les 7 langues (${largeur} px)`, async ({ page }) => {
+  test(`noms des étapes et de la chaîne : rien ne déborde, dans les 9 langues (${largeur} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 844 });
     await simulerSupabase(page);
     await page.goto("/#/fabricants");
-    for (const langue of ["fr", "ar", "en", "es", "de", "pt", "it"]) {
+    for (const langue of ["fr", "ar", "en", "es", "de", "pt", "it", "tr", "zh"]) {
       await page.evaluate((l) => localStorage.setItem("vt_lang", l), langue);
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("lang", new RegExp(`^${langue}`));

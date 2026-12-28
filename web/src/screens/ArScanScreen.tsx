@@ -8,7 +8,7 @@ import { cameraErrorMessage, createDetector, openBackCamera, setTorch, torchAvai
 import { compareProducts, nameWithBrand } from "../lib/compare";
 import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "../lib/grades";
 // « t » désigne ici l'article suivi par la caméra : la traduction s'appelle tr
-import { t as tr } from "../lib/i18n";
+import { dateLocale, t as tr, td } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { lectureStable } from "../lib/lectureStable";
 import { parseScannedCode } from "../lib/outils";
@@ -325,6 +325,7 @@ export default function ArScanScreen() {
   // comparateur : tous les articles reconnus pendant la visite, du mieux au moins bien noté
   const comparison = compareProducts(
     [...trackedRef.current.values()].filter((t) => t.lookup === "found" && t.product).map((t) => t.product!),
+    dateLocale(),
   );
   const bestEan = comparison?.best.ean ?? null;
   const cardTracked = cardEan ? trackedRef.current.get(cardEan) ?? null : null;
@@ -621,7 +622,7 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
       <div className="ar-card-bars">
         {bars.map((b, i) => (
           <div key={b.label} className="ar-card-bar" style={{ "--i": i } as React.CSSProperties}>
-            <span className="ar-card-bar-label">{b.label}</span>
+            <span className="ar-card-bar-label">{td(b.label)}</span>
             <span className="ar-card-track">
               <span style={{ width: `${Math.max(4, b.share)}%`, background: LEVEL_COLOR[b.level] }} />
             </span>
@@ -630,7 +631,7 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
         ))}
       </div>
       <p className="ar-card-facts">
-        {[p.origin_country && !/^non /i.test(p.origin_country) ? tr("ar.madeIn", { country: p.origin_country }) : null, p.composition && !/^non /i.test(p.composition) ? p.composition : null]
+        {[p.origin_country && !/^non /i.test(p.origin_country) ? tr("ar.madeIn", { country: td(p.origin_country) }) : null, p.composition && !/^non /i.test(p.composition) ? td(p.composition) : null]
           .filter(Boolean)
           .join(" · ") || tr("ar.noFacts")}
       </p>

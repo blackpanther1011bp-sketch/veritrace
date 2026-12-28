@@ -1,5 +1,5 @@
 import { localized } from "./grades";
-import { dateLocale } from "./i18n";
+import { dateLocale, isRtl } from "./i18n";
 import type { Confidence, DataSource } from "./types";
 
 export const SOURCE_LABEL: Record<DataSource, string> = localized({
@@ -38,7 +38,8 @@ export function formatDate(value: string | null): string | null {
 
 export function formatNumber(value: number | null, digits = 1): string | null {
   if (value == null || !Number.isFinite(Number(value))) return null;
-  return Number(value).toLocaleString("fr-FR", { maximumFractionDigits: digits });
+  // arabe : « 1 266 », l'écriture courante au Maroc, plutôt que « 1.266 »
+  return Number(value).toLocaleString(isRtl() ? "fr-FR" : dateLocale(), { maximumFractionDigits: digits });
 }
 
 /** Lien cliquable uniquement pour les adresses web. */

@@ -718,6 +718,10 @@ export const arValues: Readonly<Record<string, string>> = {
   "Maillot de bain": "لباس سباحة",
   Chaussettes: "جوارب",
   "Boxer / Slip": "سروال داخلي",
+  "Boxer / Slip (tricoté)": "سروال داخلي (محبوك)",
+  "Caleçon (tissé)": "سروال داخلي (منسوج)",
+  "Sous-vêtement": "ملابس داخلية",
+  "Lot de produits": "مجموعة منتجات",
   // Pays (listes de suggestions)
   Maroc: "المغرب",
   Turquie: "تركيا",

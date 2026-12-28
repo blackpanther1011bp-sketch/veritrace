@@ -7,6 +7,7 @@ import { t, tv } from "../lib/i18n";
 import { CATEGORIES, checkComposition, compressPhoto, COUNTRIES, submitContribution, uploadLabelPhoto } from "../lib/contribute";
 import { readLabel } from "../lib/outils";
 import { navigate } from "../lib/router";
+import { compositionSaisie, paysSaisi } from "../lib/saisie";
 import { track } from "../lib/track";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -80,13 +81,16 @@ export function ContributeScreen({ ean }: { ean: string }) {
     setTouched(true);
     if (!valid) return;
     setStatus("sending");
+    // le chinois et le turc sont remis dans une forme que le serveur comprend
+    const matieres = compositionSaisie(composition);
+    const pays = paysSaisi(country);
     // 1. La note est calculée tout de suite, avec le même calcul que la lecture d'étiquette (Ecobalyse) ;
     // 2. l'ajout part aussi pour vérification, pour enrichir la base commune.
     const [reading, contribution] = await Promise.allSettled([
-      readLabel({ photo, text: typedLabelText(composition, country), category, ean, brand }),
+      readLabel({ photo, text: typedLabelText(matieres, pays), category, ean, brand }),
       (async () => {
         const photoPath = photo ? await uploadLabelPhoto(photo) : null;
-        await submitContribution({ ean, brandName: brand, name, category, composition, countryMaking: country, photoPath });
+        await submitContribution({ ean, brandName: brand, name, category, composition: matieres, countryMaking: pays, photoPath });
       })(),
     ]);
     if (contribution.status === "fulfilled") track("contribution_sent", { ean });

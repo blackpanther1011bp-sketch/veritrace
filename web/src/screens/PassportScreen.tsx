@@ -4,7 +4,7 @@ import { Header } from "../components/Header";
 import { IconInfo } from "../components/Icons";
 import { SocialChecksList } from "../components/SocialChecks";
 import { formatEan } from "../lib/barcode";
-import { dateLocale, t } from "../lib/i18n";
+import { dateLocale, t, td } from "../lib/i18n";
 import { fetchPassport, fetchPassportSocial, passportJson, passportLink, passportShareLink } from "../lib/outils";
 import { CONFIDENCE_LABEL, CONFIDENCE_STYLE, formatDate, formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
@@ -140,7 +140,7 @@ export function PassportScreen({ id, exemple }: { id: string; exemple?: Passport
           <div className="stack-4">
             {/* passeport d'atelier : la marque du vêtement en tête, l'atelier dans « Fabricant » */}
             <span className="overline-brand">{p.client_brand ?? p.company}</span>
-            <span className="product-name">{p.product_name}</span>
+            <span className="product-name">{exemple ? td(p.product_name) : p.product_name}</span>
             <span className="muted-sm">
               {[p.reference && t("common.ref", { ref: p.reference }), p.gtin && t("common.ean", { code: formatEan(p.gtin) }), p.category].filter(Boolean).join(" · ")}
             </span>
@@ -182,7 +182,7 @@ export function PassportScreen({ id, exemple }: { id: string; exemple?: Passport
         <section className="card info-list" aria-label={t("passport.productAria")}>
           <div className="info-row">
             <span className="muted">{t("common.composition")}</span>
-            <span className="info-value">{p.composition}</span>
+            <span className="info-value">{td(p.composition)}</span>
           </div>
           <div className="info-row">
             <span className="muted">{t("passport.mass")}</span>
@@ -219,7 +219,7 @@ export function PassportScreen({ id, exemple }: { id: string; exemple?: Passport
             <li key={step}>
               <span className="chain-step">{step}</span>
               <span className="chain-place">
-                <span className={country ? "info-value" : "muted-sm"}>{country ?? t("passport.notFilled")}</span>
+                <span className={country ? "info-value" : "muted-sm"}>{country ? td(country) : t("passport.notFilled")}</span>
                 {atelier && (
                   <span className="muted-sm" dir="auto">
                     {atelier}
@@ -262,7 +262,7 @@ export function PassportScreen({ id, exemple }: { id: string; exemple?: Passport
           {p.stages.map((s) => (
             <div key={s.label} className="stack-8">
               <div className="split">
-                <span className="strong">{s.label}</span>
+                <span className="strong">{td(s.label)}</span>
                 <span className="muted-sm">{t("common.pts", { n: formatNumber(s.ecs, 0) ?? "" })}</span>
               </div>
               <div className="bar" aria-hidden="true">

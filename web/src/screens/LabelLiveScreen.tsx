@@ -6,7 +6,7 @@ import { cameraErrorMessage, openBackCamera, setTorch, torchAvailable, tuneForSm
 import { CATEGORIES } from "../lib/contribute";
 import { VERDICT } from "../lib/grades";
 import { identify } from "../lib/identify";
-import { t, tv } from "../lib/i18n";
+import { t, td, tv } from "../lib/i18n";
 import { compositionInText, compositionLabel, compositionMemory, compositionPreview, labelLines, madeIn, originSeen, textForServer, type Part, type Rect } from "../lib/labelLive";
 import { createLabelReader, type LabelReader } from "../lib/labelReader";
 import { readLabel, ServiceError } from "../lib/outils";
@@ -373,7 +373,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
   if (!engineReady) hint = t("live.preparing");
   else if (phase === "sending") hint = t("live.computing");
   else if (message) hint = message;
-  else if (preview && !category) hint = t("live.chooseType", { composition: preview });
+  else if (preview && !category) hint = t("live.chooseType", { composition: td(preview) });
   else if (seen) hint = t("live.readingProgress");
   else hint = t("live.aim");
 
@@ -417,7 +417,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
           {product ? <GradeBadge grade={product.global_grade} size={44} round /> : <span className="ar-spinner" aria-hidden="true" />}
           <span className="ar-badge-text">
             <span className="ar-badge-title">{product ? VERDICT[product.global_grade].title : t("live.computingGradeDots")}</span>
-            <span className="ar-badge-sub">{product ? product.composition : preview}</span>
+            <span className="ar-badge-sub">{product ? td(product.composition) : td(preview ?? "")}</span>
           </span>
           {product && <IconChevron size={20} className="row-chevron" />}
         </button>
@@ -462,7 +462,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
                 <span className="row-text">
                   <span className="row-title">{product.name}</span>
                   <span className="row-sub">
-                    {[product.origin_country !== "Non indiqué" ? product.origin_country : null, t("live.tapToOpen")].filter(Boolean).join(" · ")}
+                    {[product.origin_country !== "Non indiqué" ? td(product.origin_country) : null, t("live.tapToOpen")].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <IconChevron size={20} className="row-chevron" />

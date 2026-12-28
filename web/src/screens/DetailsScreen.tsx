@@ -4,7 +4,7 @@ import { IconArrow, IconInfo } from "../components/Icons";
 import { SocialChecksList } from "../components/SocialChecks";
 import { GradeMethodCard, SourcesCard } from "../components/Sources";
 import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT } from "../lib/grades";
-import { dateLocale, t } from "../lib/i18n";
+import { dateLocale, t, td } from "../lib/i18n";
 import { navigate } from "../lib/router";
 import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { track } from "../lib/track";
@@ -89,7 +89,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
               {product.carbon_breakdown.map((item) => (
                 <div key={item.label} className="stack-8">
                   <div className="split">
-                    <span className="strong">{item.label}</span>
+                    <span className="strong">{td(item.label)}</span>
                     <span className="strong" style={{ color: LEVEL_TEXT[item.level] }}>
                       {LEVEL_LABEL[item.level]}
                     </span>
@@ -97,7 +97,7 @@ export function DetailsScreen({ ean, initialTab }: { ean: string; initialTab: "c
                   <div className="bar" aria-hidden="true">
                     <div className="bar-fill" style={{ width: `${item.share}%`, background: LEVEL_COLOR[item.level] }} />
                   </div>
-                  <span className="muted-sm">{item.detail}</span>
+                  <span className="muted-sm">{td(item.detail)}</span>
                 </div>
               ))}
             </section>

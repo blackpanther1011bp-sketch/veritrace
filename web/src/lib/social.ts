@@ -82,5 +82,7 @@ export function formatPeriod(period: string | null | undefined, months: readonly
   if (!month) return year;
   const name = months[Number(month) - 1];
   if (!name) return year;
+  // chinois : de la plus grande unité à la plus petite, « 2025年11月5日 »
+  if (name.endsWith("月")) return `${year}年${name}${day ? `${Number(day)}日` : ""}`;
   return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { lienBoutique } from "../lib/boutiques";
 import { gain } from "../lib/gain";
 import { GRADE_COLOR } from "../lib/grades";
-import { t, tn, tv } from "../lib/i18n";
+import { t, td, tn, tv } from "../lib/i18n";
 import { nomMarque } from "../lib/marques";
 import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
@@ -17,7 +17,7 @@ const marqueDe = (p: Product) => lienBoutique(p)?.marque ?? nomMarque(p.brand.na
 
 /** « Jean · Désiré Chanvre » : le type et le modèle ; hors registre, le nom de l'article et son origine. */
 function modele(p: Product): string {
-  if (p.data_source !== "registre") return `${p.name} · ${p.brand.kind === "seconde_main" ? t("alt.thrift") : t("alt.madeIn", { country: p.origin_country })}`;
+  if (p.data_source !== "registre") return `${p.name} · ${p.brand.kind === "seconde_main" ? t("alt.thrift") : t("alt.madeIn", { country: td(p.origin_country) })}`;
   const reference = p.reference?.replace(/\s*\[AE\]$/, "").replace(/_/g, " ");
   return reference ? `${tv(p.name)} · ${reference}` : tv(p.name);
 }

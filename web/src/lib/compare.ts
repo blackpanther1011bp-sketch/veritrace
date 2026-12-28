@@ -28,7 +28,7 @@ export function nameWithBrand(p: Pick<Product, "name" | "brand">): string {
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 /** Classe les vêtements (note, puis coût environnemental) ; null s'il y en a moins de deux. */
-export function compareProducts(products: ReadonlyArray<Product>): Comparison | null {
+export function compareProducts(products: ReadonlyArray<Product>, locale = "fr-FR"): Comparison | null {
   const unique = [...new Map(products.map((p) => [p.ean, p])).values()];
   if (unique.length < 2) return null;
   const cost = (p: Product) => (typeof p.eco_cost === "number" && p.eco_cost > 0 ? p.eco_cost : Number.POSITIVE_INFINITY);
@@ -42,7 +42,7 @@ export function compareProducts(products: ReadonlyArray<Product>): Comparison | 
   let summary: string;
   let note: Comparison["note"];
   if (sameType && muchLess) {
-    const ratio = (cost(worst) / cost(best)).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+    const ratio = (cost(worst) / cost(best)).toLocaleString(locale, { maximumFractionDigits: 1 });
     summary = `${ratio} fois moins d'impact que le moins bon (${worst.global_grade})`;
     note = { key: "compare.ratio", vars: { ratio, grade: worst.global_grade } };
   } else if (best.global_grade === worst.global_grade) {

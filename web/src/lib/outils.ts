@@ -1,6 +1,7 @@
 import { rememberProduct } from "./api";
 import { normalizeGtin, isValidGtin } from "./barcode";
 import { serverMessage, t } from "./i18n";
+import { compositionSaisie, paysSaisi } from "./saisie";
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
 import type { Grade, Passport, Product, PublicWorkshop, SocialCheck, WorkshopStage } from "./types";
 
@@ -113,7 +114,17 @@ export async function createPassport(
   prive = false,
 ): Promise<{ passport: Passport; key: string | null }> {
   const filled = workshops.filter((w) => w.name.trim().length > 0).map((w) => ({ ...w, name: w.name.trim() }));
-  const r = await callOutils<{ passport: Passport; cle_gestion?: string }>({ action: "creer_passeport", ...form, workshops: filled, prive });
+  const r = await callOutils<{ passport: Passport; cle_gestion?: string }>({
+    action: "creer_passeport",
+    ...form,
+    composition: compositionSaisie(form.composition),
+    country_spinning: paysSaisi(form.country_spinning),
+    country_fabric: paysSaisi(form.country_fabric),
+    country_dyeing: paysSaisi(form.country_dyeing),
+    country_making: paysSaisi(form.country_making),
+    workshops: filled,
+    prive,
+  });
   return { passport: r.passport, key: r.cle_gestion ?? null };
 }
 

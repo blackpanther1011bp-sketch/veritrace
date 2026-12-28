@@ -920,12 +920,20 @@ textarea.input { min-height: 120px; resize: vertical; font: inherit; padding-top
   --font-body: "IBM Plex Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "IBM Plex Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+/* Chinois simplifié : police du téléphone ou de l'ordinateur ; les lettres latines et les chiffres restent en IBM Plex Sans */
+:root[lang="zh-CN"] {
+  --font-body: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+:root[lang="zh-CN"] :is(.vitrine-marque, .overline, .overline-brand, .form-section, .verdict-kicker) { letter-spacing: 0; }
 /* L'arabe est une écriture liée : pas d'espacement entre les lettres ni de majuscules */
 :root[lang="ar"] .overline,
 :root[lang="ar"] .overline-brand,
 :root[lang="ar"] .form-section,
 :root[lang="ar"] .verdict-kicker { letter-spacing: 0; text-transform: none; }
 :root[lang="ar"] body { line-height: 1.5; }
+/* Turc : en capitales, « i » devient « İ » ; le nom des marques et de VeriTrace garde son écriture */
+:root[lang="tr"] :is(.overline, .overline-brand, .form-section, .verdict-kicker) { text-transform: none; letter-spacing: 0; }
 /* Texte juridique gardé en français dans l'interface arabe */
 .legal-body { display: flex; flex-direction: column; gap: 14px; }
 /* Données de la base (en français) dans l'interface arabe : chaque texte garde son propre sens de lecture

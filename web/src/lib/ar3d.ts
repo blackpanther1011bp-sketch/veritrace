@@ -4,7 +4,7 @@
 // AR Quick Look sur iPhone (fichier USDZ créé à la volée), WebXR sur Android.
 
 import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "./grades";
-import { isRtl, t } from "./i18n";
+import { isRtl, t, td } from "./i18n";
 import { CONFIDENCE_LABEL, formatNumber, SOURCE_LABEL } from "./reliability";
 import type { Grade, Product } from "./types";
 
@@ -57,7 +57,7 @@ export function panelData(p: Product): PanelData {
     brand: p.brand.name,
     cost,
     climate,
-    bars: top.map((b) => ({ label: b.label, share: Math.max(0, Math.min(100, b.share)), color: LEVEL_COLOR[b.level] })),
+    bars: top.map((b) => ({ label: td(b.label), share: Math.max(0, Math.min(100, b.share)), color: LEVEL_COLOR[b.level] })),
     footer: [SOURCE_LABEL[p.data_source], reliability && t("panel.reliability", { level: reliability })].filter(Boolean).join(" · "),
     demo: p.data_source === "demo",
   };
