@@ -1,9 +1,21 @@
 import { compositionInText, compositionLabel } from "./labelLive.ts";
 import { isChinese } from "./labelChinese.ts";
 
-// Ce que le visiteur tape dans sa langue, remis dans une forme que le serveur comprend. Le serveur lit déjà les matières
-// en turc et les pays en français, anglais, espagnol, italien, allemand, portugais et arabe ; il manque les compositions
+// Ce que le visiteur tape dans sa langue, remis dans une forme que le serveur comprend. Le serveur lit déjà la plupart des
+// matières en turc et les pays en français, anglais, espagnol, italien, allemand, portugais et arabe ; il manque les compositions
 // en chinois, le « %95 » des étiquettes turques, et les pays en turc et en chinois.
+
+/** Mots des étiquettes turques que le serveur ne connaît pas encore ; le nom le plus long d'abord. */
+const TURC: [RegExp, string][] = [
+  ["geri dönüştürülmüş yün", "laine recyclée"],
+  ["geri dönüştürülmüş poliamid", "polyamide recyclé"],
+  ["viskon", "viscose"],
+  ["likra", "élasthanne"],
+  ["poliamid", "polyamide"],
+  ["polipropilen", "polypropylène"],
+  ["liyosel", "lyocell"],
+  ["jüt", "jute"],
+].map(([mot, francais]) => [new RegExp(`(?<!\\p{L})${mot.replace(/i/g, "[iİı]")}(?!\\p{L})`, "giu"), francais]);
 
 /** « 95% 有机棉，5% 氨纶 » → « 95 % coton bio, 5 % élasthanne » ; « %95 pamuk » → « 95 % pamuk » ; sinon, texte inchangé. */
 export function compositionSaisie(texte: string): string {
@@ -14,7 +26,8 @@ export function compositionSaisie(texte: string): string {
     const { parts } = compositionInText(/\d/.test(net) ? net : `100% ${net}`);
     return parts ? compositionLabel(parts) : net;
   }
-  return texte.replace(/(?<!\d\s?)%\s?(\d{1,3}(?:[.,]\d{1,2})?)/g, "$1 %");
+  const lisible = texte.replace(/(?<!\d\s?)%\s?(\d{1,3}(?:[.,]\d{1,2})?)/g, "$1 %");
+  return TURC.reduce((t, [motif, francais]) => t.replace(motif, francais), lisible);
 }
 
 const cle = (nom: string) =>

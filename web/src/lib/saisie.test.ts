@@ -14,6 +14,10 @@ test("composition tapée en chinois : matières et pourcentages en français", (
 test("composition turque : le signe % passe après le nombre, les autres langues ne changent pas", () => {
   assert.equal(compositionSaisie("%95 organik pamuk, %5 elastan"), "95 % organik pamuk, 5 % elastan");
   assert.equal(compositionSaisie("%33,3 pamuk"), "33,3 % pamuk");
+  assert.equal(compositionSaisie("%70 VİSKON, %30 poliamid"), "70 % viscose, 30 % polyamide");
+  assert.equal(compositionSaisie("%100 geri dönüştürülmüş yün"), "100 % laine recyclée");
+  assert.equal(compositionSaisie("%95 pamuk %5 likra"), "95 % pamuk 5 % élasthanne");
+  assert.equal(compositionSaisie("100 % poliamida"), "100 % poliamida");
   assert.equal(compositionSaisie("60 % coton, 40 % polyester"), "60 % coton, 40 % polyester");
   assert.equal(compositionSaisie("60% cotton 40% polyester"), "60% cotton 40% polyester");
 });

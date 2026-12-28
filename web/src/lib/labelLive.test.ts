@@ -177,3 +177,14 @@ test("pays lu sur une image précédente : gardé pour l'envoi", () => {
   assert.equal(originSeen("Fabriqué au Maroc"), true);
   assert.equal(originSeen("DRY BY AIRING"), false);
 });
+
+test("étiquettes turques : viskon, poliamid, likra, matières recyclées, « Türk malı »", () => {
+  const lue = (t: string) => { const { parts } = compositionInText(t); return parts ? compositionLabel(parts) : null; };
+  assert.equal(lue("%70 VİSKON %30 POLİAMİD"), "70 % viscose, 30 % polyamide");
+  assert.equal(lue("%95 PAMUK %5 LİKRA"), "95 % coton, 5 % élasthanne");
+  assert.equal(lue("%95 ORGANİK PAMUK %5 ELASTAN"), "95 % coton bio, 5 % élasthanne");
+  assert.equal(lue("%100 GERİ DÖNÜŞTÜRÜLMÜŞ POLYESTER"), "100 % polyester recyclé");
+  assert.equal(lue("%60 KENEVİR %40 PAMUK"), "60 % chanvre, 40 % coton");
+  assert.equal(madeIn("%100 PAMUK\nTÜRK MALI"), "turkey");
+  assert.equal(madeIn("Türkiye'de üretilmiştir"), "turkey");
+});

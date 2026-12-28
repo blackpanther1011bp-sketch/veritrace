@@ -59,7 +59,7 @@ const TEXTES: Readonly<Record<string, readonly [string, string, string, string, 
   acrylique: ["acrylic", "acrílico", "Acryl", "acrílico", "acrilico", "أكريليك", "akrilik", "腈纶"],
   polyamide: ["polyamide", "poliamida", "Polyamid", "poliamida", "poliammide", "بولي أميد", "poliamid", "聚酰胺纤维"],
   "polyamide recyclé": ["recycled polyamide", "poliamida reciclada", "recyceltes Polyamid", "poliamida reciclada", "poliammide riciclata", "بولي أميد معاد تدويره", "geri dönüştürülmüş poliamid", "再生聚酰胺纤维"],
-  chanvre: ["hemp", "cáñamo", "Hanf", "cânhamo", "canapa", "قنب", "kenevir", "大麻纤维"],
+  chanvre: ["hemp", "cáñamo", "Hanf", "cânhamo", "canapa", "قنب", "kenevir", "汉麻"],
   jute: ["jute", "yute", "Jute", "juta", "iuta", "جوت", "jüt", "黄麻"],
   polypropylène: ["polypropylene", "polipropileno", "Polypropylen", "polipropileno", "polipropilene", "بولي بروبيلين", "polipropilen", "聚丙烯纤维"],
 };

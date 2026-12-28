@@ -15,19 +15,19 @@ import { chineseGroups, chineseOrigin, isChinese, type LatinWords, tokensOf } fr
 const MATERIALS: Record<string, string> = {
   cotton: "cotton coton algodon cotone baumwolle katoen algodao pamuk bawelna bomull bomuld puuvilla",
   polyester: "polyester poliester poliestere polyesteri",
-  elastane: "elastane elasthanne elastano elasthan elastan spandex lycra elastodien",
-  viscose: "viscose viscosa viskose viskoz rayon rayonne",
-  modal: "modal lyocell tencel",
+  elastane: "elastane elasthanne elastano elasthan elastan spandex lycra elastodien likra",
+  viscose: "viscose viscosa viskose viskoz viskon rayon rayonne",
+  modal: "modal lyocell tencel liyosel",
   linen: "linen lin lino leinen linho keten linnen",
   wool: "wool laine lana wolle yun merino merinos",
   acrylic: "acrylic acrylique acrilico acryl akrilik",
-  polyamide: "polyamide nylon poliamida poliammide polyamid naylon",
-  hemp: "hemp chanvre canamo canapa hanf",
-  jute: "jute yute juta",
-  polypropylene: "polypropylene polipropileno polypropylen",
-  silk: "silk soie seda seta seide zijde",
-  cashmere: "cashmere cachemire cachemira kaschmir",
-  leather: "leather cuir cuero pelle leder couro",
+  polyamide: "polyamide nylon poliamida poliammide polyamid naylon poliamid",
+  hemp: "hemp chanvre canamo canapa hanf kenevir",
+  jute: "jute yute juta jut",
+  polypropylene: "polypropylene polipropileno polypropylen polipropilen",
+  silk: "silk soie seda seta seide zijde ipek",
+  cashmere: "cashmere cachemire cachemira kaschmir kasmir",
+  leather: "leather cuir cuero pelle leder couro deri",
 };
 const WORDS = new Map(Object.entries(MATERIALS).flatMap(([name, list]) => list.split(" ").map((w) => [w, name] as const)));
 
@@ -60,7 +60,7 @@ function materialWord(word: string): string | null {
 }
 
 const ORGANIC = /^(organic|organico|organik|bio|biologique|biologico|biologisch|ecologico)$/;
-const RECYCLED = /^(recycled|recyclee?|reciclad[oa]|riciclat[oa]|recyceltes?|recycelte|gerecycled)$/;
+const RECYCLED = /^(recycled|recyclee?|reciclad[oa]|riciclat[oa]|recyceltes?|recycelte|gerecycled|donusturulmus)$/;
 const GLUE = [...WORDS.keys(), "organic", "organico", "biologique", "biologico", "recycled", "recycle", "recyclee", "reciclado", "riciclato"]
   .filter((w) => w.length >= 4)
   .sort((a, b) => b.length - a.length);
@@ -393,7 +393,7 @@ export const compositionPreview = previewOf;
 
 const FRENCH: Record<string, string> = {
   cotton: "coton", elastane: "élasthanne", linen: "lin", wool: "laine", acrylic: "acrylique", hemp: "chanvre", polypropylene: "polypropylène",
-  silk: "soie", cashmere: "cachemire", leather: "cuir", "organic cotton": "coton bio",
+  silk: "soie", cashmere: "cachemire", leather: "cuir", "organic cotton": "coton bio", "recycled wool": "laine recyclée",
 };
 
 /** Composition affichée pendant la lecture, en français comme sur la fiche : « 95 % coton, 5 % élasthanne ». */
@@ -415,6 +415,8 @@ const OTHER_ORIGIN = /\b(?:fabrique (?:en|au|aux)|confectionne (?:en|au)|fabrica
 export function madeIn(raw: string): string | null {
   const chinese = isChinese(raw) ? chineseOrigin(raw) : null;
   if (chinese) return chinese;
+  // « TÜRK MALI », « Türkiye'de üretilmiştir »
+  if (/turk mal[iı]|turkiye.{0,3}de uretil/.test(normalize(raw))) return "turkey";
   for (const m of raw.matchAll(MADE_IN)) {
     const read = normalize(m[1]).replace(/[^a-z]/g, "");
     const exact = MAKERS.find((c) => read.startsWith(c));
