@@ -248,6 +248,10 @@ function Terms() {
         Aucune boutique ne paie VeriTrace aujourd'hui. Si une boutique paie un jour pour ces clics, ce sera écrit à côté du lien, et cela ne changera ni la
         note ni l'ordre des vêtements. L'adresse ouverte indique seulement que la visite vient de VeriTrace.
       </p>
+      <p>
+        Les vêtements mieux notés sont classés du moins polluant au plus polluant, à poids égal, avec deux vêtements au plus par marque pour laisser de la
+        place aux autres.
+      </p>
 
       <h2>Contributions des utilisateurs</h2>
       <p>
