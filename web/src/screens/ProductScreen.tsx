@@ -1,15 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { GradeBadge, GradeScale } from "../components/Grade";
 import { Header, SampleTag } from "../components/Header";
+import { LienBoutique } from "../components/Boutique";
 import { CategoryIcon, IconArrow, IconChevron, IconCube } from "../components/Icons";
 import { ConfidencePill } from "../components/Sources";
 import { fetchAlternatives, fetchProduct, getCachedProduct } from "../lib/api";
 import { formatEan } from "../lib/barcode";
+import { lienBoutique } from "../lib/boutiques";
 import { carbonSummary, GRADE_TINT, isBadGrade, STATUS_LABEL, VERDICT } from "../lib/grades";
 import { dateLocale, t, tn } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { navigate } from "../lib/router";
+import { dansLaSelection } from "../lib/selection";
 import { addToHistory } from "../lib/storage";
 import { track, trackOnExit } from "../lib/track";
 import type { Product } from "../lib/types";
@@ -168,6 +171,12 @@ export function ProductScreen({ ean }: { ean: string }) {
               {cost} <span className="cost-unit">{t("product.costUnit")}</span>
             </span>
             <span className="muted-sm">{product.data_source === "registre" ? t("product.costOfficial") : t("product.costEstimated")}</span>
+          </section>
+        )}
+        {/* Lien vers la boutique : seulement pour un vêtement bien noté (A ou B) */}
+        {dansLaSelection(product) && lienBoutique(product) && (
+          <section className="card">
+            <LienBoutique p={product} />
           </section>
         )}
         </div>

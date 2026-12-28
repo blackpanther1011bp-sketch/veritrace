@@ -72,7 +72,7 @@ function Privacy() {
   return (
     <>
       <p className="lead">
-        VeriTrace collecte le minimum : pas de compte, pas de nom, pas d'adresse e-mail obligatoire, pas de publicité ni de cookie de suivi.
+        VeriTrace collecte le minimum : pas de compte, pas de nom, pas d'adresse e-mail obligatoire, pas de cookie de suivi.
       </p>
 
       <h2>Responsable du traitement</h2>
@@ -94,7 +94,7 @@ function Privacy() {
           <tr>
             <td>
               Mesure d'usage, seulement si vous l'acceptez : identifiant de session tiré au hasard à chaque visite, écrans vus, codes-barres scannés, notes
-              affichées
+              affichées, liens vers une boutique ouverts
             </td>
             <td>Améliorer l'application, mesurer son usage (étude de master) et préparer des études statistiques anonymes</td>
             <td>13 mois</td>
@@ -241,6 +241,13 @@ function Terms() {
         </li>
         <li>Les informations sont données sans garantie : une donnée déclarée par une marque ou lue sur une étiquette peut être incomplète ou fausse.</li>
       </ul>
+
+      <h2>Liens vers les boutiques</h2>
+      <p>
+        VeriTrace ne vend aucun vêtement. Le bouton « Voir en boutique » ouvre le site du marchand : l'achat, la livraison et les retours dépendent de lui.
+        Aucune boutique ne paie VeriTrace aujourd'hui. Si une boutique paie un jour pour ces clics, ce sera écrit à côté du lien, et cela ne changera ni la
+        note ni l'ordre des vêtements. L'adresse ouverte indique seulement que la visite vient de VeriTrace.
+      </p>
 
       <h2>Contributions des utilisateurs</h2>
       <p>

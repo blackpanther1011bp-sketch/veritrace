@@ -1,7 +1,7 @@
 import { LegalLinks } from "./LegalScreen";
 import { useEffect, useState, type FormEvent } from "react";
 import { GradeBadge } from "../components/Grade";
-import { IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../components/Icons";
+import { IconBag, IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../components/Icons";
 import { TagIllustration } from "../components/TagIllustration";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
 import { getLang, LANGS, setLang, t, type Lang } from "../lib/i18n";
@@ -194,6 +194,15 @@ export function ScanScreen() {
             {t("scan.resetDemo")}
           </button>
         )}
+
+        <button type="button" className="row-card selection-link" onClick={() => navigate("/selection")}>
+          <IconBag className="selection-link-icon" />
+          <span className="row-text">
+            <span className="row-title">{t("title.selection")}</span>
+            <span className="row-sub">{t("selection.sub")}</span>
+          </span>
+          <IconChevron size={20} className="row-chevron" />
+        </button>
 
         <button type="button" className="row-card maker-link" onClick={() => navigate("/fabricants")}>
           <span className="row-text">

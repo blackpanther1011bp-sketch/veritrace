@@ -55,6 +55,14 @@ export const IconCube = (p: IconProps) => (
     <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
   </svg>
 );
+/** Sac : lien vers une boutique. */
+export const IconBag = (p: IconProps) => (
+  <svg {...base(p)}><path d="M5 8h14l1 12H4zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5" /></svg>
+);
+/** Lien qui ouvre un autre site. */
+export const IconExternal = (p: IconProps) => (
+  <svg {...base(p)} data-flip=""><path d="M8 6h10v10M18 6L6 18" /></svg>
+);
 export const IconUnknownTag = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M3 6a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6l6.8 6.8a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0L4.6 13.6A2 2 0 0 1 4 12.2z" />

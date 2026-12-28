@@ -25,7 +25,9 @@ export type EventName =
   | "label_live_start"
   | "label_live_read"
   | "compare_view"
-  | "ar_card_open";
+  | "ar_card_open"
+  /** lien vers une boutique ouvert depuis un vêtement (migration 035) */
+  | "shop_click";
 
 let memorySession: string | null = null;
 

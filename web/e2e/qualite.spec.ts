@@ -14,6 +14,7 @@ const PAGES = [
   `/#/p/${EAN}/details?onglet=social`,
   `/#/p/${EAN}/alternatives`,
   `/#/inconnu/${EAN_INCONNU}`,
+  "/#/selection",
   "/#/fabricants",
   "/#/fabricants/exemple",
   "/#/confidentialite",

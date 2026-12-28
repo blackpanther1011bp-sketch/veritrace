@@ -14,6 +14,7 @@ import { Anneaux, Colonnes, Compteur, Ruban, Trame } from "../components/Tableau
 import { rememberCode, savedCode, teamEtudes } from "../lib/equipe";
 import {
   avancement,
+  CLICS_PREVUS,
   compte,
   dateCourte,
   dateHeure,
@@ -264,6 +265,29 @@ function Fonctions({ e }: { e: Etudes }) {
   );
 }
 
+/** Preuve du paiement au clic : combien de scans mènent vers une boutique, et lesquelles. */
+function Boutiques({ e }: { e: Etudes }) {
+  const b = e.boutiques;
+  if (!b) return null;
+  const taux = pct(b.clics, b.scans);
+  return (
+    <Carte
+      large
+      titre="Clics vers une boutique"
+      sous={`${compte(b.clics, "clic", "clics")} sur « Voir en boutique » dans ${compte(b.visites, "visite", "visites")}, pour ${compte(b.scans, "scan", "scans")}${
+        taux !== null ? `, soit ${taux} clics pour 100 scans` : ""
+      }. Le plan financier en prévoit ${CLICS_PREVUS} pour 100.`}
+      n={b.scans}
+    >
+      {b.marques.length === 0 ? (
+        <p className="et-vide">Aucun clic vers une boutique sur cette période.</p>
+      ) : (
+        <Barres etiquette="Clics par marque" lignes={b.marques.map((m) => ({ cle: m.marque, nom: m.marque, valeur: m.clics, bulle: compte(m.clics, "clic", "clics") }))} />
+      )}
+    </Carte>
+  );
+}
+
 function CodesSansFiche({ e }: { e: Etudes }) {
   const isoles = e.codes_sans_fiche_une_visite;
   return (
@@ -467,6 +491,7 @@ export default function EtudesScreen() {
               <EffetNote e={data} />
               <Fonctions e={data} />
               <CodesSansFiche e={data} />
+              <Boutiques e={data} />
               <ParRayon e={data} />
               <Methode e={data} />
             </div>

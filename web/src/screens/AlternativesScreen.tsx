@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { CarteVetement, Occasion } from "../components/Boutique";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
-import { IconChevron } from "../components/Icons";
 import { fetchAlternatives } from "../lib/api";
+import { lienBoutique } from "../lib/boutiques";
 import { t } from "../lib/i18n";
 import { navigate } from "../lib/router";
 import { track } from "../lib/track";
@@ -12,40 +13,6 @@ import { ErrorState } from "./States";
 
 // Toutes les alternatives mieux notées sont gratuites : ce qui informe n'est jamais payant.
 // L'abonnement VeriTrace+ (à venir) portera sur ce qui fait économiser : bons plans, revente, entretien.
-
-function tags(p: Product): string[] {
-  const out: string[] = [];
-  const comp = p.composition.toLowerCase();
-  if (p.brand.kind === "seconde_main") out.push(t("alt.tagSecondHand"));
-  if (comp.includes("bio")) out.push(t("alt.tagOrganic"));
-  if (comp.includes("recyclé")) out.push(t("alt.tagRecycled"));
-  if (comp.includes("lin")) out.push(t("alt.tagLinen"));
-  if (p.origin_country === "Maroc" && p.brand.kind !== "seconde_main") out.push(t("alt.tagMorocco"));
-  return out.slice(0, 3);
-}
-
-function AlternativeCard({ p }: { p: Product }) {
-  return (
-    <button type="button" className="card alt-card" onClick={() => navigate(`/p/${p.ean}`)}>
-      <GradeBadge grade={p.global_grade} />
-      <span className="row-text">
-        <span className="row-title">{p.name}</span>
-        <span className="row-sub">
-          {p.brand.name} ·{" "}
-          {p.brand.kind === "seconde_main" ? t("alt.thrift") : p.data_source === "registre" ? t("alt.registry") : t("alt.madeIn", { country: p.origin_country })}
-        </span>
-        <span className="tags">
-          {tags(p).map((tag) => (
-            <span key={tag} className="tag">
-              {tag}
-            </span>
-          ))}
-        </span>
-      </span>
-      <IconChevron size={20} className="row-chevron" />
-    </button>
-  );
-}
 
 export function AlternativesScreen({ ean }: { ean: string }) {
   const { product } = useProduct(ean);
@@ -106,8 +73,10 @@ export function AlternativesScreen({ ean }: { ean: string }) {
           <>
             <p className="lead">{t("alt.lead")}</p>
             {list.map((p) => (
-              <AlternativeCard key={p.ean} p={p} />
+              <CarteVetement key={p.ean} p={p} />
             ))}
+            <Occasion category={product?.category ?? list[0].category} />
+            {list.some((p) => lienBoutique(p)) && <p className="muted-sm">{t("shop.note")}</p>}
           </>
         )}
       </main>

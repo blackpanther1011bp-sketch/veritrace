@@ -17,6 +17,7 @@ import { ManageScreen } from "./screens/ManageScreen";
 import { PassportScreen } from "./screens/PassportScreen";
 import { ProductScreen } from "./screens/ProductScreen";
 import { ScanScreen } from "./screens/ScanScreen";
+import { SelectionScreen } from "./screens/SelectionScreen";
 import { SocialProofsScreen } from "./screens/SocialProofsScreen";
 // styles de la réalité augmentée (écran caméra et aperçu de l'accueil)
 import "./ar.css";
@@ -46,6 +47,7 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   product: "title.product",
   details: "title.details",
   alternatives: "title.alternatives",
+  selection: "title.selection",
   notFound: "title.notFound",
   contribute: "title.contribute",
   label: "title.label",
@@ -97,6 +99,8 @@ function Ecran({ path }: { path: string }) {
       return <DetailsScreen key={path} ean={route.ean} initialTab={route.tab} />;
     case "alternatives":
       return <AlternativesScreen key={route.ean} ean={route.ean} />;
+    case "selection":
+      return <SelectionScreen />;
     case "notFound":
       return <NotFoundScreen key={route.ean} ean={route.ean} />;
     case "contribute":

@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+import { ecritureDans, PRODUIT, simulerSupabase } from "./supabase";
+
+// « Voir en boutique » et « La sélection VeriTrace » : liens vers les boutiques, comptage, règle des notes A et B.
+// Les vêtements sont de vraies lignes du registre (28 décembre 2026) ; la base reste simulée.
+
+const LIGNES: [ean: string, id: number, marque: string, reference: string, nom: string, category: string, cout: number][] = [
+  ["3770026961056", 102, "PangoLin", "HPO-MC-BO-BM", "T-shirt / Polo", "T-shirt", 855.3],
+  ["3665010018017", 9, "Atelier Tuffery", "Polo Homme droit lin Écru", "T-shirt / Polo", "T-shirt", 440.2],
+  ["3379583007483", 60, "H. LEMAHIEU", "12278", "T-shirt / Polo", "T-shirt", 410.7],
+  ["3701593504247", 80, "Loom", "Le t-shirt manches longues homme 1", "T-shirt / Polo", "T-shirt", 737.3],
+  ["3665010003525", 9, "Atelier Tuffery", "Alphonse Ecru [AE]", "Jean", "Jean", 1466.2],
+  ["3608291931057", 8, "American Vintage", "pus11ae26-casc", "Jean", "Jean", 1235.3],
+  ["3663791132878", 1, "1083", "209hx00-fd3x-bb0bb1_noir", "Jean", "Jean", 1217.5],
+  ["3701593518329", 80, "Loom", "Le jean droit homme 2", "Jean", "Jean", 1532.1],
+];
+const FICHES = new Map(
+  LIGNES.map(([ean, id, marque, reference, name, category, eco_cost]) => [
+    ean,
+    {
+      ...PRODUIT, ean, name, category, reference, eco_cost,
+      composition: "Non publiée par le registre", origin_country: "Non publié", transport: "Non publié",
+      carbon_grade: "A", env_grade: "A", global_grade: "A", social_grade: null,
+      brand: { id: `registre-${id}`, name: marque, kind: "non_classee", country: "", social_checks: [] },
+    },
+  ]),
+);
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" };
+
+async function registre(page: Page, notes: Record<string, string> = {}) {
+  await page.route(/rpc\/get_product$/, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const { p_ean } = route.request().postDataJSON() as { p_ean: string };
+    const f = FICHES.get(p_ean) ?? { ...PRODUIT, ean: p_ean };
+    return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(notes[p_ean] ? { ...f, global_grade: notes[p_ean] } : f) });
+  });
+}
+async function alternatives(page: Page, eans: string[]) {
+  await page.route(/rpc\/get_alternatives_json$/, (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({ status: 200, headers: cors, body: JSON.stringify(eans.map((e) => FICHES.get(e))) }),
+  );
+}
+
+test("alternatives : le lien ouvre la page du vêtement chez le marchand, et le clic est compté", async ({ page, context }) => {
+  const ecritures = await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593518329", "3663791132878"]);
+  await context.route(/loom\.fr/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Loom</title>" }));
+  await page.goto("/#/p/3616820052587/alternatives");
+
+  const lien = page.getByRole("link", { name: /Voir en boutique.*loom\.fr.*nouvel onglet/ });
+  await expect(lien).toHaveAttribute("href", "https://www.loom.fr/fr-fr/products/jean-droit-homme?utm_source=veritrace&utm_medium=appli");
+  // boutique sans page d'article connue : annoncée comme la boutique de la marque
+  await expect(page.getByRole("link", { name: /Voir la boutique 1083/ })).toHaveAttribute("href", /^https:\/\/www\.1083\.fr\/femme\/jeans\.html\?/);
+  await expect(page.getByText("VeriTrace ne vend rien")).toBeVisible();
+
+  const [onglet] = await Promise.all([context.waitForEvent("page"), lien.click()]);
+  await expect(onglet).toHaveTitle("Loom");
+  await expect(page).toHaveURL(/alternatives$/);
+  await expect.poll(() => ecritures.filter((e) => e.body.event === "shop_click").length).toBe(1);
+  expect(ecritures.find((e) => e.body.event === "shop_click")!.body).toMatchObject({ ean: "3701593518329", grade: "A", accord: true });
+});
+
+test("refus de la mesure d'usage : le lien marche, rien n'est compté", async ({ page, context }) => {
+  const ecritures = await simulerSupabase(page, { accord: "non" });
+  await registre(page);
+  await alternatives(page, ["3701593518329"]);
+  await context.route(/loom\.fr/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Loom</title>" }));
+  await page.goto("/#/p/3616820052587/alternatives");
+  const [onglet] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: /Voir en boutique/ }).click()]);
+  await expect(onglet).toHaveTitle("Loom");
+  await page.waitForTimeout(400);
+  expect(ecritures.filter((e) => e.table === "events")).toEqual([]);
+});
+
+test("accueil → sélection : un vêtement par marque, le type se change, la fiche s'ouvre", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: /La sélection VeriTrace/ }).click();
+  await expect(page).toHaveTitle("La sélection VeriTrace · VeriTrace");
+  await expect(page.getByRole("link", { name: /en boutique|la boutique/ })).toHaveCount(4);
+  await expect(page.getByRole("link", { name: /Voir la boutique PangoLin/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Jean", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Jean", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Alphonse Ecru")).toBeVisible();
+  await expect(page.getByText("HPO-MC-BO-BM")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Chercher d'occasion/ })).toHaveAttribute("href", /label-emmaus\.co\/fr\/catalogue\/mode\/\?q=jean&/);
+
+  await page.getByText("Le jean droit homme 2").click();
+  await expect(page).toHaveURL(/#\/p\/3701593518329$/);
+  await expect(page.getByRole("link", { name: /Voir en boutique/ })).toBeVisible();
+});
+
+test("sélection : un vêtement qui n'est plus noté A ou B disparaît", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page, { "3770026961056": "C", "3665010018017": "B" });
+  await page.goto("/#/selection");
+  await expect(page.getByText("Polo Homme droit lin Écru")).toBeVisible();
+  await expect(page.getByText("HPO-MC-BO-BM")).toHaveCount(0);
+});
+
+test("fiche d'un vêtement mal noté : pas de lien vers sa boutique", async ({ page }) => {
+  const ecritures = await simulerSupabase(page);
+  await registre(page, { "3701593518329": "D" });
+  await page.goto("/#/p/3701593518329");
+  await ecritureDans(page, ecritures, "events");
+  await expect(page.getByText("Note VeriTrace", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /boutique/ })).toHaveCount(0);
+});
+
+for (const [langue, sens] of [["ar", "rtl"], ["de", "ltr"]]) {
+  test(`sélection en ${langue} : aucun débordement`, async ({ page }) => {
+    await page.addInitScript((c) => localStorage.setItem("vt_lang", c), langue);
+    await simulerSupabase(page);
+    await registre(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/#/selection");
+    await expect(page.locator("html")).toHaveAttribute("dir", sens);
+    await expect(page.locator(".lien-boutique")).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  });
+}

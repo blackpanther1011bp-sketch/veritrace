@@ -55,7 +55,12 @@ export interface Etudes {
   rayons?: Rayons;
   /** les mêmes, pour les seules visites qui ont donné leur accord */
   rayons_accord?: Rayons;
+  /** clics « Voir en boutique » (migration 035) ; absent tant que la base n'est pas à jour */
+  boutiques?: { clics: number; visites: number; scans: number; marques: { marque: string; clics: number }[] };
 }
+
+/** Clics vers une boutique pour 100 scans prévus dans le plan financier : à comparer au pilote. */
+export const CLICS_PREVUS = 6;
 
 export type Periode = 0 | 7 | 30 | 90;
 export const PERIODES: { jours: Periode; court: string; long: string }[] = [

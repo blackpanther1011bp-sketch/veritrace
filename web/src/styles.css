@@ -460,7 +460,46 @@ summary,
   color: var(--muted);
 }
 .context-chip strong { color: var(--ink); }
-.alt-card { padding: 16px; display: flex; gap: 14px; align-items: center; cursor: pointer; width: 100%; }
+.alt-carte { overflow: hidden; position: relative; }
+.alt-card { padding: 16px; display: flex; gap: 14px; align-items: center; cursor: pointer; width: 100%; background: none; border: none; text-align: start; }
+/* lien vers la boutique : bas de la carte, sur toute sa largeur */
+.lien-boutique {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  color: var(--green);
+  text-decoration: none;
+}
+.alt-carte .lien-boutique { border-top: 1px solid var(--line); }
+.lien-boutique > svg { flex: none; }
+.lien-boutique-texte { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.lien-boutique-titre { font-weight: 700; font-size: var(--text-sm); }
+/* texte lu par les lecteurs d'écran seulement */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.occasion { color: var(--ink); text-decoration: none; padding: 14px 16px; }
+@media (hover: hover) {
+  .lien-boutique:hover .lien-boutique-titre, .occasion:hover .row-title { text-decoration: underline; }
+}
+/* la sélection : choix du type de vêtement */
+.types { display: flex; flex-wrap: wrap; gap: 8px; }
+.type {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.type[aria-pressed="true"] { background: var(--green); color: #fff; font-weight: 700; }
+.vitrine { display: flex; flex-direction: column; gap: 14px; }
+.selection-link { margin-top: 4px; }
+.selection-link-icon { flex: none; color: var(--green); margin-inline: 6px 0; }
 .alt-locked { cursor: default; color: #8a968e; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tag { font-size: var(--text-xs); font-weight: 500; color: var(--green); background: var(--mint-tint); border-radius: 999px; padding: 4px 10px; }
