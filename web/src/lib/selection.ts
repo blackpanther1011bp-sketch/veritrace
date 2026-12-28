@@ -8,8 +8,8 @@ import type { Product } from "./types";
 // qui n'est plus noté A ou B disparaît de la page.
 export const SELECTION: readonly { category: string; eans: readonly string[] }[] = [
   { category: "T-shirt", eans: ["3770026961056", "3665010018017", "3379583007483", "3701593504247"] },
-  { category: "Jean", eans: ["3665010003525", "3608291931057", "3663791132878", "3701593518329"] },
-  { category: "Chemise", eans: ["3665010019946", "8721101204853", "3760295715924"] },
+  { category: "Jean", eans: ["3665010003525", "3608291931057", "3701593518329", "3663791021738"] },
+  { category: "Chemise", eans: ["3665010019946", "8720874774051", "3760295715924"] },
   { category: "Pull", eans: ["3608291932108", "3379583024251", "3701593506029"] },
   { category: "Robe", eans: ["3665010017850", "3379583024558", "3608291932344"] },
   { category: "Veste", eans: ["3617450797885", "3665010016785"] },

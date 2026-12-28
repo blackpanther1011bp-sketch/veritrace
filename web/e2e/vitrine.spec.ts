@@ -12,6 +12,7 @@ const LIGNES: [ean: string, id: number, marque: string, reference: string, nom: 
   ["3665010003525", 9, "Atelier Tuffery", "Alphonse Ecru [AE]", "Jean", "Jean", 1466.2],
   ["3608291931057", 8, "American Vintage", "pus11ae26-casc", "Jean", "Jean", 1235.3],
   ["3663791132878", 1, "1083", "209hx00-fd3x-bb0bb1_noir", "Jean", "Jean", 1217.5],
+  ["3663791021738", 1, "1083", "201nx00-do0x-bb0bba_bleu", "Jean", "Jean", 1200],
   ["3701593518329", 80, "Loom", "Le jean droit homme 2", "Jean", "Jean", 1532.1],
 ];
 const FICHES = new Map(

@@ -61,9 +61,8 @@ const TUFFERY_ALIAS: Record<string, string> = {
   "alphonse-ecru": "jean-homme-droit-ajuste-ecru",
 };
 
-/** Chemises en lin MR MARVIS : le registre donne « The Linen Shirt - Limoncellos ». */
+/** Chemises en lin MR MARVIS : le registre donne « The Linen Shirt - Felsons ». Les coloris retirés de la vente n'y sont pas. */
 const MARVIS: Record<string, string> = {
-  limoncellos: "limoncellos-the-linen-shirt",
   felsons: "felsons-the-linen-shirt",
   blackjacks: "blackjacks-the-linen-shirt",
   mavericks: "mavericks-the-linen-shirt",
@@ -71,6 +70,14 @@ const MARVIS: Record<string, string> = {
   baristas: "baristas-the-linen-shirts",
   avenues: "avenues-the-linen-shirts",
 };
+
+/** Jeans 1083 : articles vus en vente, puis modèles femme qui ont encore des articles (la boutique a une page par modèle). */
+const J1083: Record<string, string> = {
+  "201nx00-do0x-bb0bba_bleu": "201n-denimoriginal-coton-bio-bleu-201nx00-do0x-bb0bba-bleu",
+  "201nx00-sd0x-bbcbb0_indigobrut": "201n-superdenim-coton-bio-carde-indigo-brut-201nx00-sd0x-bbcbb0-indigobrut",
+  "206hx00-sd0x-bbcbb0_indigobrut": "206h-superdenim-coton-bio-carde-indigo-brut-206hx00-sd0x-bbcbb0-indigobrut",
+};
+const J1083_FEMME = new Set("201 202 203 204 206 208 211 214 217 223".split(" "));
 
 /** Clé : identifiant de la marque dans le registre (« registre-80 »), stable d'un mois à l'autre. */
 const BOUTIQUES: Record<string, Boutique> = {
@@ -116,12 +123,17 @@ const BOUTIQUES: Record<string, Boutique> = {
     article: (ref) => {
       const m = ref.match(/^The Linen Shirt - (.+)$/i);
       const page = m && MARVIS[enAdresse(m[1])];
-      return page ? `https://www.mrmarvis.com/fr/products/${page}` : null;
+      return page ? `https://www.mrmarvis.com/fr-fr/products/${page}` : null;
     },
     rayon: (p) => (p.category === "Chemise" ? "https://www.mrmarvis.com/fr/collections/all-shirts" : "https://www.mrmarvis.com/fr-fr"),
   },
   "registre-1": {
     marque: "1083",
+    article: (ref, p) => {
+      if (J1083[ref]) return `https://www.1083.fr/${J1083[ref]}.html`;
+      const modele = ref.slice(0, 3);
+      return p.category === "Jean" && J1083_FEMME.has(modele) ? `https://www.1083.fr/femme/jeans/filtre/modele-${modele}.html` : null;
+    },
     // modèles 1xx : homme ; 2xx : femme
     rayon: (p) =>
       p.category !== "Jean" ? "https://www.1083.fr/" : /^2/.test(p.reference ?? "") ? "https://www.1083.fr/femme/jeans.html" : "https://www.1083.fr/homme/jeans.html",
