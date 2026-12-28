@@ -36,7 +36,7 @@ const NOMMEES: [RegExp, Teinte][] = [
   [/stone|clair|light|bleach/, T.delave],
   [/brut|raw/, T.brut],
   [/bleu|blue|indigo/, T.indigo],
-  [/rouge|\bred\b|brique|bordeaux/, T.garance],
+  [/rouge|\bred\b|brique|bordeaux|rouille|rust/, T.garance],
   [/jaune|yellow|moutarde|ocre/, T.gaude],
   [/vert|green|kaki|khaki|olive/, T.sauge],
 ];

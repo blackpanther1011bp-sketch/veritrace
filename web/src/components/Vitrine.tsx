@@ -3,6 +3,7 @@ import { lienBoutique } from "../lib/boutiques";
 import { gain } from "../lib/gain";
 import { GRADE_COLOR } from "../lib/grades";
 import { t, tn, tv } from "../lib/i18n";
+import { nomMarque } from "../lib/marques";
 import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { basculerGarde, getGardes } from "../lib/storage";
@@ -12,12 +13,7 @@ import { etiquettesDe, LienBoutique } from "./Boutique";
 import { IconHeart } from "./Icons";
 import { Portant, type Suspendu } from "./Portant";
 
-/** Le registre écrit beaucoup de marques en capitales : « BONNETERIE CEVENOLE » se lit « Bonneterie Cevenole », « IRO » reste tel quel. */
-const enTitre = (nom: string) => {
-  const propre = nom.replace(/\s+/g, " ").trim();
-  return propre === propre.toUpperCase() ? propre.replace(/\p{L}{4,}/gu, (mot) => mot[0] + mot.slice(1).toLowerCase()) : propre;
-};
-const marqueDe = (p: Product) => lienBoutique(p)?.marque ?? enTitre(p.brand.name);
+const marqueDe = (p: Product) => lienBoutique(p)?.marque ?? nomMarque(p.brand.name);
 
 /** « Jean · Désiré Chanvre » : le type et le modèle ; hors registre, le nom de l'article et son origine. */
 function modele(p: Product): string {

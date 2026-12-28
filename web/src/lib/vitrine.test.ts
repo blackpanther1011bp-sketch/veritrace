@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gain } from "./gain.ts";
+import { nomMarque } from "./marques.ts";
 import { teintes } from "./teintes.ts";
 
 test("gain : part du coût et kg de CO₂e en moins (jean Levi's et jean Tuffery du registre)", () => {
@@ -24,4 +25,18 @@ test("teintes : la couleur nommée par la marque est reprise, deux voisins ne se
   assert.equal(noir.tissu, "#3a3c42");
   const suite = teintes(Array.from({ length: 12 }, () => jean(null)));
   suite.slice(1).forEach((t, i) => assert.notEqual(t, suite[i]));
+});
+
+test("marques du registre : les capitales deviennent lisibles, les noms courts et les sigles restent", () => {
+  const attendus: [string, string][] = [
+    ["SIX ET SEPT", "Six et Sept"],
+    ["LE BON MARCHE  MAISON ARISTIDE BOUCICAUT", "Le Bon Marche Maison Aristide Boucicaut"],
+    ["L'IMPERTINENTE", "L'Impertinente"],
+    ["TAPE A L'OEIL", "Tape a l'Oeil"],
+    ["TRB INTERNATIONAL SA", "TRB International SA"],
+    ["IRO", "IRO"],
+    ["BA&SH", "BA&SH"],
+    ["Atelier Tuffery", "Atelier Tuffery"],
+  ];
+  for (const [brut, affiche] of attendus) assert.equal(nomMarque(brut), affiche);
 });
