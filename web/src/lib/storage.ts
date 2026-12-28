@@ -66,3 +66,20 @@ export function timeAgo(at: number): string {
   const days = Math.round(hours / 24);
   return days === 1 ? t("time.yesterday") : t("time.days", { n: days });
 }
+
+/** Vêtement gardé par le visiteur, sur son appareil seulement : la fiche est relue dans la base à chaque ouverture. */
+const GARDES_KEY = "vt_gardes";
+const GARDES_MAX = 30;
+
+export function getGardes(): string[] {
+  const liste = read<unknown>(GARDES_KEY, []);
+  return Array.isArray(liste) ? liste.filter((e): e is string => typeof e === "string") : [];
+}
+
+/** Garde ou retire un vêtement ; renvoie la nouvelle liste, le plus récent d'abord. */
+export function basculerGarde(ean: string): string[] {
+  const avant = getGardes();
+  const apres = avant.includes(ean) ? avant.filter((e) => e !== ean) : [ean, ...avant].slice(0, GARDES_MAX);
+  write(GARDES_KEY, apres);
+  return apres;
+}

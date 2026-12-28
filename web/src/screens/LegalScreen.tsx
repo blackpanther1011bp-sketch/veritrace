@@ -150,8 +150,9 @@ function Privacy() {
         </tbody>
       </table>
       <p>
-        Sur votre appareil seulement : l'historique de vos derniers scans, vos préférences (type de vêtement) et le brouillon d'un passeport que vous
+        Sur votre appareil seulement : l'historique de vos derniers scans, les vêtements que vous gardez, vos préférences (type de vêtement) et le brouillon d'un passeport que vous
         remplissez dans l'espace fabricants, dans le stockage local du navigateur ou de l'application. « Effacer mes derniers scans » efface l'historique ;
+        toucher « Gardé » retire un vêtement gardé, dont la fiche est relue dans notre base quand vous ouvrez cette liste ;
         « Tout effacer », sous le formulaire, efface le brouillon. Sans action de votre part, il s'efface à la création du passeport, ou à votre prochaine
         visite après 30 jours. Rien de tout cela n'est envoyé, sauf le formulaire quand vous créez le passeport.
       </p>

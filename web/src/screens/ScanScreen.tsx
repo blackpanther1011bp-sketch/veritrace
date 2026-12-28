@@ -1,8 +1,9 @@
 import { LegalLinks } from "./LegalScreen";
 import { useEffect, useState, type FormEvent } from "react";
 import { GradeBadge } from "../components/Grade";
-import { IconBag, IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../components/Icons";
+import { IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../components/Icons";
 import { TagIllustration } from "../components/TagIllustration";
+import { DefsVetements, Vetement } from "../components/Vetement";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
 import { getLang, LANGS, setLang, t, type Lang } from "../lib/i18n";
 import { savedCode } from "../lib/equipe";
@@ -10,6 +11,7 @@ import { EXEMPLES } from "../lib/exemples";
 import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { getHistory, resetDemo, timeAgo, type HistoryEntry } from "../lib/storage";
+import { teintes } from "../lib/teintes";
 import { track } from "../lib/track";
 
 /** Choix de la langue (mémorisé) : menu avec le nom de chaque langue dans la langue elle-même. */
@@ -43,6 +45,10 @@ function IconGlobe() {
     </svg>
   );
 }
+
+/** Entrée de la sélection : trois vêtements sur la barre. */
+const AFFICHE = ["Pull", "Jean", "Chemise"];
+const AFFICHE_TEINTES = teintes(AFFICHE.map((category) => ({ category, name: category, reference: null })));
 
 export function ScanScreen() {
   // « ?saisie=1 » : retour depuis la caméra indisponible, on ouvre directement la saisie
@@ -195,8 +201,13 @@ export function ScanScreen() {
           </button>
         )}
 
-        <button type="button" className="row-card selection-link" onClick={() => navigate("/selection")}>
-          <IconBag className="selection-link-icon" />
+        <button type="button" className="affiche" onClick={() => navigate("/selection")}>
+          <span className="affiche-portant" aria-hidden="true">
+            <DefsVetements />
+            {AFFICHE.map((category, i) => (
+              <Vetement key={category} category={category} teinte={AFFICHE_TEINTES[i]} />
+            ))}
+          </span>
           <span className="row-text">
             <span className="row-title">{t("title.selection")}</span>
             <span className="row-sub">{t("selection.sub")}</span>

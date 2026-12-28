@@ -1,12 +1,11 @@
 import { lienBoutique, lienOccasion } from "../lib/boutiques";
-import { t, tv } from "../lib/i18n";
-import { navigate } from "../lib/router";
+import { t } from "../lib/i18n";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
-import { GradeBadge } from "./Grade";
-import { IconBag, IconChevron, IconExternal } from "./Icons";
+import { IconBag, IconExternal } from "./Icons";
 
-function tags(p: Product): string[] {
+/** Matière, origine ou seconde main, quand la fiche les publie. */
+export function etiquettesDe(p: Product): string[] {
   const out: string[] = [];
   const comp = p.composition.toLowerCase();
   if (p.brand.kind === "seconde_main") out.push(t("alt.tagSecondHand"));
@@ -39,38 +38,6 @@ export function LienBoutique({ p }: { p: Product }) {
       </span>
       <IconExternal size={18} />
     </a>
-  );
-}
-
-/** Carte d'un vêtement mieux noté : la fiche VeriTrace, puis le lien vers sa boutique. */
-export function CarteVetement({ p }: { p: Product }) {
-  const marque = lienBoutique(p)?.marque ?? p.brand.name;
-  // registre : tous les noms sont le type (« Jean »), la marque et le modèle distinguent mieux les cartes
-  const registre = p.data_source === "registre";
-  const etiquettes = tags(p);
-  return (
-    <div className="card alt-carte">
-      <button type="button" className="alt-card" onClick={() => navigate(`/p/${p.ean}`)}>
-        <GradeBadge grade={p.global_grade} />
-        <span className="row-text">
-          <span className="row-title">{registre ? marque : p.name}</span>
-          <span className="row-sub">
-            {registre ? `${tv(p.name)} · ${p.reference?.replace(/\s*\[AE\]$/, "") ?? t("alt.registry")}` : `${marque} · ${p.brand.kind === "seconde_main" ? t("alt.thrift") : t("alt.madeIn", { country: p.origin_country })}`}
-          </span>
-          {etiquettes.length > 0 && (
-            <span className="tags">
-              {etiquettes.map((tag) => (
-                <span key={tag} className="tag">
-                  {tag}
-                </span>
-              ))}
-            </span>
-          )}
-        </span>
-        <IconChevron size={20} className="row-chevron" />
-      </button>
-      <LienBoutique p={p} />
-    </div>
   );
 }
 

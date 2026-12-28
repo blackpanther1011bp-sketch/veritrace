@@ -59,6 +59,10 @@ export const IconCube = (p: IconProps) => (
 export const IconBag = (p: IconProps) => (
   <svg {...base(p)}><path d="M5 8h14l1 12H4zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5" /></svg>
 );
+/** Vêtement gardé. */
+export const IconHeart = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z" /></svg>
+);
 /** Lien qui ouvre un autre site. */
 export const IconExternal = (p: IconProps) => (
   <svg {...base(p)} data-flip=""><path d="M8 6h10v10M18 6L6 18" /></svg>

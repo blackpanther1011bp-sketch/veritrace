@@ -53,8 +53,6 @@ test("alternatives : le lien ouvre la page du vêtement chez le marchand, et le 
 
   const lien = page.getByRole("link", { name: /Voir en boutique.*loom\.fr.*nouvel onglet/ });
   await expect(lien).toHaveAttribute("href", "https://www.loom.fr/fr-fr/products/jean-droit-homme?utm_source=veritrace&utm_medium=appli");
-  // boutique sans page d'article connue : annoncée comme la boutique de la marque
-  await expect(page.getByRole("link", { name: /Voir la boutique 1083/ })).toHaveAttribute("href", /^https:\/\/www\.1083\.fr\/femme\/jeans\.html\?/);
   await expect(page.getByText("VeriTrace ne vend rien")).toBeVisible();
 
   const [onglet] = await Promise.all([context.waitForEvent("page"), lien.click()]);
@@ -62,6 +60,84 @@ test("alternatives : le lien ouvre la page du vêtement chez le marchand, et le 
   await expect(page).toHaveURL(/alternatives$/);
   await expect.poll(() => ecritures.filter((e) => e.body.event === "shop_click").length).toBe(1);
   expect(ecritures.find((e) => e.body.event === "shop_click")!.body).toMatchObject({ ean: "3701593518329", grade: "A", accord: true });
+
+  // boutique sans page d'article connue : annoncée comme la boutique de la marque
+  await page.getByRole("button", { name: "Vêtement suivant" }).click();
+  await expect(page.getByRole("link", { name: /Voir la boutique 1083/ })).toHaveAttribute("href", /^https:\/\/www\.1083\.fr\/femme\/jeans\.html\?/);
+});
+
+test("portant : le vêtement scanné d'abord, puis la première alternative et ce qu'elle fait gagner", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593504247", "3379583007483"]);
+  await page.goto("/#/p/3616820052587/alternatives");
+  await expect(page.locator(".cintre")).toHaveCount(3);
+  // la barre glisse seule jusqu'à la première alternative : 737 points au lieu de 1 266
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await expect(page.getByText("42 % d'impact en moins")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vêtement suivant" })).toBeEnabled();
+
+  await page.getByRole("button", { name: /Maison Lemahieu, T-shirt \/ Polo · 12278, Note A/ }).click();
+  await expect(page.getByRole("heading", { name: "Maison Lemahieu" })).toBeVisible();
+  await expect(page.getByText("68 % d'impact en moins")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vêtement suivant" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Vêtement précédent" }).click();
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "Vêtement précédent" }).click();
+  await expect(page.getByText("Faites glisser : 2 vêtements mieux notés vous attendent.")).toBeVisible();
+});
+
+test("animations réduites : la première alternative est là tout de suite, rien ne se balance", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593504247", "3379583007483"]);
+  await page.goto("/#/p/3616820052587/alternatives");
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.getByRole("button", { name: "Vêtement suivant" }).click();
+  await expect(page.getByRole("heading", { name: "Maison Lemahieu" })).toBeVisible();
+  expect(await page.locator(".portant-piste").evaluate((e) => Number((e as HTMLElement).style.getPropertyValue("--balance")))).toBe(0);
+});
+
+test("portant : le doigt fait glisser la barre jusqu'au vêtement suivant", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593504247", "3379583007483"]);
+  await page.goto("/#/p/3616820052587/alternatives");
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.waitForTimeout(1200);
+  const doigt = await page.context().newCDPSession(page);
+  const envoyer = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+    doigt.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: 300 }] });
+  await envoyer("touchStart", 270);
+  for (let x = 270; x >= 100; x -= 10) {
+    await envoyer("touchMove", x);
+    await page.waitForTimeout(16);
+  }
+  await envoyer("touchEnd");
+  await expect(page.getByRole("heading", { name: "Maison Lemahieu" })).toBeVisible();
+});
+
+test("garder un vêtement : retrouvé dans la sélection après rechargement, puis retiré", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593504247"]);
+  await page.goto("/#/p/3616820052587/alternatives");
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.getByRole("button", { name: "Garder" }).click();
+  await expect(page.getByRole("button", { name: "Gardé" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/#/selection");
+  await page.reload();
+  await page.getByRole("button", { name: "Gardés", exact: true }).click();
+  await expect(page.locator(".cintre")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.getByRole("button", { name: "Gardé", exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Jean", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gardés", exact: true })).toHaveCount(0);
 });
 
 test("refus de la mesure d'usage : le lien marche, rien n'est compté", async ({ page, context }) => {
@@ -82,16 +158,21 @@ test("accueil → sélection : un vêtement par marque, le type se change, la fi
   await page.goto("/");
   await page.getByRole("button", { name: /La sélection VeriTrace/ }).click();
   await expect(page).toHaveTitle("La sélection VeriTrace · VeriTrace");
-  await expect(page.getByRole("link", { name: /en boutique|la boutique/ })).toHaveCount(4);
+  await expect(page.locator(".cintre")).toHaveCount(4);
   await expect(page.getByRole("link", { name: /Voir la boutique PangoLin/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Jean", exact: true }).click();
   await expect(page.getByRole("button", { name: "Jean", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Alphonse Ecru")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atelier Tuffery" })).toBeVisible();
+  await expect(page.locator(".vitrine-modele")).toHaveText("Jean · Alphonse Ecru");
   await expect(page.getByText("HPO-MC-BO-BM")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Chercher d'occasion/ })).toHaveAttribute("href", /label-emmaus\.co\/fr\/catalogue\/mode\/\?q=jean&/);
 
-  await page.getByText("Le jean droit homme 2").click();
+  await page.getByRole("button", { name: /Loom, Jean · Le jean droit homme 2/ }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
+  await page.getByRole("button", { name: "Voir la fiche" }).click();
   await expect(page).toHaveURL(/#\/p\/3701593518329$/);
   await expect(page.getByRole("link", { name: /Voir en boutique/ })).toBeVisible();
 });
@@ -100,7 +181,8 @@ test("sélection : un vêtement qui n'est plus noté A ou B disparaît", async (
   await simulerSupabase(page);
   await registre(page, { "3770026961056": "C", "3665010018017": "B" });
   await page.goto("/#/selection");
-  await expect(page.getByText("Polo Homme droit lin Écru")).toBeVisible();
+  await expect(page.locator(".vitrine-modele")).toHaveText(/Polo Homme droit lin Écru/);
+  await expect(page.locator(".cintre")).toHaveCount(3);
   await expect(page.getByText("HPO-MC-BO-BM")).toHaveCount(0);
 });
 
@@ -121,7 +203,8 @@ for (const [langue, sens] of [["ar", "rtl"], ["de", "ltr"]]) {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/#/selection");
     await expect(page.locator("html")).toHaveAttribute("dir", sens);
-    await expect(page.locator(".lien-boutique")).toHaveCount(4);
+    await expect(page.locator(".cintre")).toHaveCount(4);
+    await expect(page.locator(".lien-boutique")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 }

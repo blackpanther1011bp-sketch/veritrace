@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { CarteVetement, Occasion } from "../components/Boutique";
+import { Occasion } from "../components/Boutique";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
+import { Vitrine, VitrineEnAttente } from "../components/Vitrine";
 import { fetchAlternatives } from "../lib/api";
 import { lienBoutique } from "../lib/boutiques";
 import { t } from "../lib/i18n";
@@ -15,7 +16,7 @@ import { ErrorState } from "./States";
 // L'abonnement VeriTrace+ (à venir) portera sur ce qui fait économiser : bons plans, revente, entretien.
 
 export function AlternativesScreen({ ean }: { ean: string }) {
-  const { product } = useProduct(ean);
+  const { product, failed: sansFiche } = useProduct(ean);
   const [list, setList] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -50,33 +51,21 @@ export function AlternativesScreen({ ean }: { ean: string }) {
     <div className="screen screen-medium">
       {header}
       <main className="content">
-        {product && (
-          <div className="context-chip">
-            <GradeBadge grade={product.global_grade} size={28} />
-            <span>
-              {t("alt.insteadOf")} <strong>{product.name} · {product.brand.name}</strong>
-            </span>
-          </div>
-        )}
-
-        {!list ? (
-          <>
-            <div className="card skeleton" style={{ height: 110 }} />
-            <div className="card skeleton" style={{ height: 110 }} />
-          </>
+        {!list || (product === undefined && !sansFiche) ? (
+          <VitrineEnAttente />
         ) : list.length === 0 ? (
           <section className="card center-state">
+            {product && <GradeBadge grade={product.global_grade} />}
             <p className="state-title">{t("alt.bestTitle")}</p>
             <p className="muted">{t("alt.bestText")}</p>
           </section>
         ) : (
           <>
-            <p className="lead">{t("alt.lead")}</p>
-            {list.map((p) => (
-              <CarteVetement key={p.ean} p={p} />
-            ))}
+            <Vitrine produits={list} actuel={product ?? null} />
             <Occasion category={product?.category ?? list[0].category} />
-            {list.some((p) => lienBoutique(p)) && <p className="muted-sm">{t("shop.note")}</p>}
+            <p className="muted-sm">
+              {t("rack.drawing")} {list.some((p) => lienBoutique(p)) && t("shop.note")}
+            </p>
           </>
         )}
       </main>
