@@ -738,8 +738,16 @@ summary,
   border-radius: 50%;
   background: var(--forme);
 }
-.encart-dessin { position: absolute; z-index: -1; inset-inline-end: -18px; top: clamp(8px, 34px - 7cqi, 30px); width: min(214px, 61cqi); filter: drop-shadow(0 14px 14px rgb(40 24 0 / 0.28)); }
-.encart-dessin .vetement { display: block; width: 100%; height: auto; transform: rotate(-7deg); }
+.encart-photo {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -16px;
+  top: 16px;
+  width: min(224px, 62cqi);
+  height: auto;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 10px 12px rgb(60 34 0 / 0.34));
+}
 .encart-visuel p { margin: 0; max-width: 52%; }
 .encart-marque { font-size: var(--text-md); font-weight: 600; }
 .encart-titre { font-size: clamp(21px, 7.1cqi, 26px); line-height: 1.08; font-weight: 600; text-wrap: balance; }

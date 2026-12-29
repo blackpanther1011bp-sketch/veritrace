@@ -1,6 +1,5 @@
 import { Encart } from "../components/Encart";
 import { Header } from "../components/Header";
-import { DefsVetements } from "../components/Vetement";
 import { encartDuMoment } from "../lib/encarts";
 import { t, type Key } from "../lib/i18n";
 import { navigate } from "../lib/router";
@@ -23,7 +22,6 @@ export function PubliciteScreen() {
         <p className="lead">{t("ads.lead")}</p>
         {encart?.exemple && (
           <>
-            <DefsVetements />
             <Encart encart={encart} apercu />
             <p className="muted">{t("ads.today", { brand: encart.marque })}</p>
           </>

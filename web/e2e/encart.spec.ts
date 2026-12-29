@@ -11,6 +11,7 @@ test("accueil : l'encart est signalé, noté, et mène à l'explication", async 
   await expect(encart.getByText("Sponsorisé", { exact: true })).toBeVisible();
   await expect(encart.getByText("Exemple", { exact: true })).toBeVisible();
   await expect(encart.locator(".grade-badge")).toHaveText("B");
+  await expect.poll(() => encart.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(640);
   // le scan passe avant la publicité
   const scan = await page.getByRole("button", { name: "Scanner l'article" }).boundingBox();
   expect(scan!.y).toBeLessThan((await encart.boundingBox())!.y);

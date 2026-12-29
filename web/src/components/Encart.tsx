@@ -4,7 +4,6 @@ import { t } from "../lib/i18n";
 import { navigate } from "../lib/router";
 import { GradeBadge } from "./Grade";
 import { IconChevron } from "./Icons";
-import { Vetement } from "./Vetement";
 
 const EXPLICATION = "/publicite";
 
@@ -43,9 +42,7 @@ export function Encart({ encart, apercu = false }: { encart: Campagne; apercu?: 
         )}
       </div>
       <div className="encart-visuel" style={{ "--fond": encart.fond, "--forme": encart.forme, "--encre": encart.encre } as CSSProperties}>
-        <span className="encart-dessin" aria-hidden="true">
-          <Vetement category={encart.category} teinte={encart.teinte} sansCintre />
-        </span>
+        <img className="encart-photo" src={encart.photo.src} width={encart.photo.largeur} height={encart.photo.hauteur} alt="" decoding="async" />
         <p className="encart-marque">
           <bdi>{encart.marque}</bdi>
         </p>

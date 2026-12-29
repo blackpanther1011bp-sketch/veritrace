@@ -1,5 +1,4 @@
 import type { Key } from "./i18n";
-import type { Teinte } from "./teintes";
 import type { Grade } from "./types";
 
 // Encarts « Sponsorisé » de l'accueil. Une marque achète la place, jamais la note :
@@ -11,12 +10,12 @@ export interface Encart {
   id: string;
   marque: string;
   titre: Key;
-  category: string;
+  /** Photo du vêtement, détourée (fond transparent), fournie par la marque avec le droit de l'utiliser. */
+  photo: { src: string; largeur: number; hauteur: number };
   /** Couleurs choisies par la marque : fond, forme derrière le vêtement, texte. */
   fond: string;
   forme: string;
   encre: string;
-  teinte: Teinte;
   /** Note VeriTrace du vêtement montré. */
   grade: Grade;
   /** Premier et dernier jour, compris (AAAA-MM-JJ) ; null : sans limite. */
@@ -33,11 +32,11 @@ export const ENCARTS: readonly Encart[] = [
     id: "exemple",
     marque: "Atelier Exemple",
     titre: "ad.demo",
-    category: "T-shirt",
+    // Photo d'un vrai t-shirt, sans marque visible : « Clothing dataset » d'Alexey Grigorev, licence CC0 (tout usage permis)
+    photo: { src: "/encarts/atelier-exemple.webp", largeur: 640, hauteur: 646 },
     fond: "#e2ac34",
     forme: "#efc868",
     encre: "#1c2a40",
-    teinte: { tissu: "#2a3f63", ombre: "#142036", fil: "#e9c77e", bouton: "#e9c77e" },
     grade: "B",
     debut: null,
     fin: null,
