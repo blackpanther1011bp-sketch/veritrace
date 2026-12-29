@@ -150,3 +150,12 @@ for (const [code, attendu] of [["zh", "牛仔裤"], ["tr", "Kot pantolon"]] as c
     await expect(page.locator(".row-title").first()).toHaveText(attendu);
   });
 }
+
+test("français : aucun « : » ni « % » seul au début d'une ligne", async ({ page }) => {
+  await simulerSupabase(page);
+  for (const chemin of ["details", "details?onglet=social"]) {
+    await page.goto(`/#/p/${EAN}/${chemin}`);
+    await expect(page.locator("main")).toContainText(chemin === "details" ? "Matière première" : "Engagements sociaux");
+    expect(await page.locator("main").evaluate((e) => e.textContent!.match(/.{0,20} [:%]/)?.[0] ?? null), chemin).toBeNull();
+  }
+});

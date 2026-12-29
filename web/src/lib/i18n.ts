@@ -46,9 +46,12 @@ function fill(text: string, vars?: Vars): string {
   return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : text;
 }
 
+/** Ponctuation française : « : », « ? », « % » ou « » » restent collés au mot d'avant, jamais seuls au début d'une ligne. */
+const soude = (texte: string) => (current === "fr" ? texte.replace(/ (?=[:;!?%»€])/g, "\u00a0").replace(/« /g, "«\u00a0") : texte);
+
 /** Texte de l'interface dans la langue choisie ; {nom} est remplacé par vars.nom. */
 export function t(key: Key, vars?: Vars): string {
-  return fill(dict[key] ?? fr[key], vars);
+  return soude(fill(dict[key] ?? fr[key], vars));
 }
 
 /** Texte au pluriel : base_one si n vaut 1, base_other sinon ; {n} est remplacé par le nombre. */
@@ -70,7 +73,7 @@ const pourcentage = (nombre: string) => (Number(nombre.replace(",", ".")) / 100)
  * reste en français.
  */
 export function td(texte: string): string {
-  if (current === "fr" || !texte) return texte;
+  if (current === "fr" || !texte) return soude(texte);
   if (values[texte]) return values[texte];
   const part = texte.match(/^(.+?) : (\d+) %(?: du coût environnemental| de l'impact climat)?$/);
   if (part) return values[part[1]] ? `${values[part[1]]}${current === "zh" ? "：" : ": "}${pourcentage(part[2])}` : texte;
