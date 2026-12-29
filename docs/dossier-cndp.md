@@ -12,7 +12,7 @@ Une fois le récépissé reçu, remplacer « Déclaration auprès de la CNDP : e
 - Nom : Bangaly Kanté (personne physique), éditeur du projet VeriTrace.
 - Adresse : à compléter (Casablanca).
 - Contact pour les personnes concernées : formulaire de contact de la page Confidentialité du site.
-- Cadre : projet de master (Marketing et Transformation Digitale, HESTIM), service gratuit, sans publicité.
+- Cadre : projet de master (Marketing et Transformation Digitale, HESTIM), service gratuit. Publicité prévue : un encart « Sponsorisé » sur l'accueil, le même pour tous, sans profil ni donnée personnelle ; aujourd'hui, seulement un exemple pour une marque inventée.
 
 ## 2. Finalités
 

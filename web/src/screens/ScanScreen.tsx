@@ -2,11 +2,13 @@ import { LegalLinks } from "./LegalScreen";
 import { useEffect, useState, type FormEvent } from "react";
 import { GradeBadge } from "../components/Grade";
 import { IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../components/Icons";
+import { Encart } from "../components/Encart";
 import { TagIllustration } from "../components/TagIllustration";
 import { DefsVetements, Vetement } from "../components/Vetement";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
 import { getLang, LANGS, setLang, t, tv, type Lang } from "../lib/i18n";
 import { savedCode } from "../lib/equipe";
+import { encartDuMoment } from "../lib/encarts";
 import { EXEMPLES } from "../lib/exemples";
 import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
@@ -56,6 +58,7 @@ export function ScanScreen() {
   const [manualCode, setManualCode] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>(getHistory);
+  const [encart] = useState(() => encartDuMoment());
 
   useEffect(() => {
     // préchargement en arrière-plan de l'écran caméra et du décodeur, pour un premier scan rapide
@@ -165,6 +168,8 @@ export function ScanScreen() {
             {t("scan.enterByHand")}
           </button>
         )}
+
+        {encart && <Encart encart={encart} />}
 
         <div className="list">
           <h2 className="scan-liste-titre">{history.length > 0 ? t("scan.recent") : t("scan.examples")}</h2>

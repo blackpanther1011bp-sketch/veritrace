@@ -254,6 +254,13 @@ function Terms() {
         place aux autres.
       </p>
 
+      <h2>Publicité</h2>
+      <p>
+        Un encart signalé « Sponsorisé » peut apparaître sur l'accueil. Seul un vêtement noté A ou B peut y être montré, et jamais sur la fiche d'un vêtement
+        d'une autre marque. Payer ne change ni une note, ni l'ordre des vêtements. Tout le monde voit le même encart : pas de profil publicitaire, et la
+        marque ne reçoit aucune donnée sur les visiteurs. Aujourd'hui, aucune marque ne paie : l'encart visible est un exemple, pour une marque inventée.
+      </p>
+
       <h2>Contributions des utilisateurs</h2>
       <p>
         Une étiquette lue ou un vêtement ajouté reste visible par son auteur seul jusqu'à vérification. En envoyant une photo, vous confirmez qu'elle ne
@@ -288,10 +295,11 @@ function Terms() {
   );
 }
 
-const SUBJECTS = ["Mes données personnelles", "Erreur sur un vêtement", "Espace fabricants", "Autre"];
+const SUBJECTS = ["Mes données personnelles", "Erreur sur un vêtement", "Espace fabricants", "Publicité", "Autre"];
 
 function ContactForm() {
-  const [subject, setSubject] = useState(SUBJECTS[0]);
+  // « Nous écrire » de la page Publicité ouvre le formulaire avec le bon sujet
+  const [subject, setSubject] = useState(() => (/[?&]sujet=publicite\b/.test(window.location.hash) ? "Publicité" : SUBJECTS[0]));
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");

@@ -16,6 +16,7 @@ import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { ManageScreen } from "./screens/ManageScreen";
 import { PassportScreen } from "./screens/PassportScreen";
 import { ProductScreen } from "./screens/ProductScreen";
+import { PubliciteScreen } from "./screens/PubliciteScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SelectionScreen } from "./screens/SelectionScreen";
 import { SocialProofsScreen } from "./screens/SocialProofsScreen";
@@ -48,6 +49,7 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   details: "title.details",
   alternatives: "title.alternatives",
   selection: "title.selection",
+  ads: "title.ads",
   notFound: "title.notFound",
   contribute: "title.contribute",
   label: "title.label",
@@ -99,6 +101,8 @@ function Ecran({ path }: { path: string }) {
       return <DetailsScreen key={path} ean={route.ean} initialTab={route.tab} />;
     case "alternatives":
       return <AlternativesScreen key={route.ean} ean={route.ean} />;
+    case "ads":
+      return <PubliciteScreen />;
     case "selection":
       return <SelectionScreen />;
     case "notFound":

@@ -147,7 +147,7 @@ for (const [code, attendu] of [["zh", "牛仔裤"], ["tr", "Kot pantolon"]] as c
     await page.goto(`/#/p/${EAN}`);
     await expect(page.locator(".product-name")).toHaveText(attendu);
     await page.goto("/#/");
-    await expect(page.locator(".row-title").first()).toHaveText(attendu);
+    await expect(page.locator(".list .row-title").first()).toHaveText(attendu);
   });
 }
 

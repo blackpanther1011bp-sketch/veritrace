@@ -54,6 +54,7 @@ export type Route =
   | { name: "details"; ean: string; tab: "carbone" | "social" }
   | { name: "alternatives"; ean: string }
   | { name: "selection" }
+  | { name: "ads" }
   | { name: "notFound"; ean: string }
   | { name: "contribute"; ean: string }
   | { name: "label"; ean: string | null }
@@ -84,6 +85,7 @@ export function parseRoute(fullPath: string): Route {
     return { name: "product", ean };
   }
   if (parts[0] === "selection") return { name: "selection" };
+  if (parts[0] === "publicite") return { name: "ads" };
   if (parts[0] === "inconnu" && /^\d{8,14}$/.test(ean)) return { name: "notFound", ean };
   if (parts[0] === "ajouter" && /^\d{8,14}$/.test(ean)) return { name: "contribute", ean };
   if (parts[0] === "etiquette-direct") return { name: "labelLive", ean: /^\d{8,14}$/.test(ean) ? ean : null };

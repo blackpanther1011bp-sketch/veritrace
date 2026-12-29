@@ -689,6 +689,96 @@ summary,
 }
 .affiche-portant .vetement { flex: 1; min-width: 0; margin-inline: -3px; }
 .affiche .row-text { padding-block: 12px; }
+/* ---------- Encart « Sponsorisé » ----------
+   Au milieu, l'image de la marque (fond coloré, police à empattements) ; autour, le cadre de VeriTrace.
+   Le fond pâle et le filet le distinguent des cartes de l'application, toutes blanches et sans bord. */
+.encart {
+  container-type: inline-size;
+  margin-top: 4px;
+  border: 1px solid #cfd8d1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #eaeeea;
+}
+.encart-tete { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 14px 4px; }
+.encart-mot { font-size: var(--text-xs); font-weight: 700; color: var(--ink); }
+.encart-exemple { font-size: var(--text-xs); font-weight: 500; color: var(--muted); border: 1px solid #b6c2b9; border-radius: 999px; padding: 1px 9px; }
+.encart-pourquoi {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: 10px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-underline-offset: 3px;
+}
+.encart-visuel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 212px;
+  padding: 18px 16px 18px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+.encart-visuel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -34px;
+  top: 14px;
+  width: min(250px, 72cqi);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--forme);
+}
+.encart-dessin { position: absolute; z-index: -1; inset-inline-end: -18px; top: clamp(8px, 34px - 7cqi, 30px); width: min(214px, 61cqi); filter: drop-shadow(0 14px 14px rgb(40 24 0 / 0.28)); }
+.encart-dessin .vetement { display: block; width: 100%; height: auto; transform: rotate(-7deg); }
+.encart-visuel p { margin: 0; max-width: 52%; }
+.encart-marque { font-size: var(--text-md); font-weight: 600; }
+.encart-titre { font-size: clamp(21px, 7.1cqi, 26px); line-height: 1.08; font-weight: 600; text-wrap: balance; }
+.encart-pied { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); }
+.encart-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 44px;
+  padding-inline: 16px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .encart-bouton:hover { background: var(--green-dark); }
+  .encart-pourquoi:hover { color: var(--ink); }
+}
+/* petits téléphones (320 px) : le bouton laisse sa place à la note */
+@container (max-width: 300px) {
+  .encart-pied { gap: 10px; padding-inline: 12px; }
+  .encart-bouton { padding-inline: 14px; }
+  .encart-bouton svg { display: none; }
+}
+.publicite { padding-bottom: 28px; }
+.publicite .encart { margin-top: 0; }
+.regles { margin: 0; padding: 4px 18px; }
+.regles > div { padding-block: 14px; }
+.regles > div + div { border-top: 1px solid var(--line); }
+.regles dt { font-weight: 700; font-size: var(--text-sm); }
+.regles dd { margin: 3px 0 0; font-size: var(--text-sm); line-height: 1.45; color: var(--muted); }
+.annoncer { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.annoncer h2 { margin: 0; font-size: var(--text-lg); }
 @media (prefers-reduced-motion: reduce) {
   .vitrine-fiche, .garder[aria-pressed="true"] svg { animation: none; }
 }
