@@ -4,7 +4,7 @@
 // AR Quick Look sur iPhone (fichier USDZ créé à la volée), WebXR sur Android.
 
 import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "./grades";
-import { isRtl, t, td } from "./i18n";
+import { isRtl, t, td, tv } from "./i18n";
 import { CONFIDENCE_LABEL, formatNumber, SOURCE_LABEL } from "./reliability";
 import type { Grade, Product } from "./types";
 
@@ -53,7 +53,7 @@ export function panelData(p: Product): PanelData {
   return {
     grade,
     title: VERDICT[grade].title,
-    name: p.name,
+    name: tv(p.name),
     brand: p.brand.name,
     cost,
     climate,

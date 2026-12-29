@@ -460,7 +460,7 @@ export default function LabelLiveScreen({ ean }: { ean: string | null }) {
               <button type="button" className="row-card ar-focus" onClick={() => navigate(`/p/${product.ean}`)}>
                 <GradeBadge grade={product.global_grade} />
                 <span className="row-text">
-                  <span className="row-title">{product.name}</span>
+                  <span className="row-title">{tv(product.name)}</span>
                   <span className="row-sub">
                     {[product.origin_country !== "Non indiqué" ? td(product.origin_country) : null, t("live.tapToOpen")].filter(Boolean).join(" · ")}
                   </span>

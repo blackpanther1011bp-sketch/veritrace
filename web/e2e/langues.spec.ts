@@ -7,7 +7,7 @@ import { it } from "../src/lib/i18n-it";
 import { pt } from "../src/lib/i18n-pt";
 import { tr } from "../src/lib/i18n-tr";
 import { zh } from "../src/lib/i18n-zh";
-import { EAN, simulerSupabase } from "./supabase";
+import { PRODUIT, EAN, simulerSupabase } from "./supabase";
 
 // Anglais, espagnol, allemand, portugais, italien, turc et chinois : choix dans le menu, mémorisation, fiche produit traduite, aucun débordement à 390 px.
 
@@ -136,5 +136,17 @@ for (const [code, attendus] of [
     await page.goto(`/#/p/${EAN}/details`);
     await expect(page.locator(".breakdown")).toBeVisible();
     await expect(page.locator(".breakdown")).not.toContainText(/Matière|Fabrication|Teinture|fin de vie|Production des fibres/);
+  });
+}
+
+// Le registre officiel ne donne que le type (« Jean ») : il doit être traduit dans la fiche et dans l'historique
+for (const [code, attendu] of [["zh", "牛仔裤"], ["tr", "Kot pantolon"]] as const) {
+  test(`nom du vêtement en ${code} : traduit dans la fiche et les scans récents`, async ({ page }) => {
+    await page.addInitScript((c) => localStorage.setItem("vt_lang", c), code);
+    await simulerSupabase(page, { produit: { ...PRODUIT, name: "Jean", category: "Jean" } });
+    await page.goto(`/#/p/${EAN}`);
+    await expect(page.locator(".product-name")).toHaveText(attendu);
+    await page.goto("/#/");
+    await expect(page.locator(".row-title").first()).toHaveText(attendu);
   });
 }

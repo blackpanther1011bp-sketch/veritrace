@@ -5,7 +5,7 @@ import { IconCamera, IconChevron, IconKeyboard, IconScan, Logo } from "../compon
 import { TagIllustration } from "../components/TagIllustration";
 import { DefsVetements, Vetement } from "../components/Vetement";
 import { digitsOnly, formatEan, isValidGtin, normalizeGtin } from "../lib/barcode";
-import { getLang, LANGS, setLang, t, type Lang } from "../lib/i18n";
+import { getLang, LANGS, setLang, t, tv, type Lang } from "../lib/i18n";
 import { savedCode } from "../lib/equipe";
 import { EXEMPLES } from "../lib/exemples";
 import { formatNumber } from "../lib/reliability";
@@ -173,7 +173,7 @@ export function ScanScreen() {
                 <button key={h.ean} type="button" className="row-card" onClick={() => navigate(h.grade ? `/p/${h.ean}` : `/inconnu/${h.ean}`)}>
                   <GradeBadge grade={h.grade} />
                   <span className="row-text">
-                    <span className="row-title">{h.name ?? (h.ean.startsWith("L") ? t("scan.labelRead") : t("common.ean", { code: formatEan(h.ean) }))}</span>
+                    <span className="row-title">{h.name ? tv(h.name) : (h.ean.startsWith("L") ? t("scan.labelRead") : t("common.ean", { code: formatEan(h.ean) }))}</span>
                     <span className="row-sub">
                       {h.brand ?? t("scan.notListed")} · {timeAgo(h.at)}
                     </span>

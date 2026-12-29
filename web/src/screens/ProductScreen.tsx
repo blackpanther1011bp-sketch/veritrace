@@ -8,7 +8,7 @@ import { fetchAlternatives, fetchProduct, getCachedProduct } from "../lib/api";
 import { formatEan } from "../lib/barcode";
 import { lienBoutique } from "../lib/boutiques";
 import { carbonSummary, GRADE_TINT, isBadGrade, STATUS_LABEL, VERDICT } from "../lib/grades";
-import { dateLocale, t, td, tn } from "../lib/i18n";
+import { dateLocale, t, td, tn, tv } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { navigate } from "../lib/router";
@@ -147,7 +147,7 @@ export function ProductScreen({ ean }: { ean: string }) {
           </div>
           <div className="stack-2">
             <span className="overline-brand">{product.brand.name}</span>
-            <span className="product-name">{product.name}</span>
+            <span className="product-name">{tv(product.name)}</span>
             <span className="muted-sm">
               {product.reference ? `${t("common.ref", { ref: product.reference })} · ` : ""}
               {product.ean.startsWith("L") ? t("product.noBarcode") : t("common.ean", { code: formatEan(product.ean) })}

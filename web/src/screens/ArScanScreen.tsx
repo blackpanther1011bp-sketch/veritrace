@@ -8,7 +8,7 @@ import { cameraErrorMessage, createDetector, openBackCamera, setTorch, torchAvai
 import { compareProducts, nameWithBrand } from "../lib/compare";
 import { GRADE_COLOR, LEVEL_COLOR, VERDICT } from "../lib/grades";
 // « t » désigne ici l'article suivi par la caméra : la traduction s'appelle tr
-import { dateLocale, t as tr, td } from "../lib/i18n";
+import { dateLocale, t as tr, td, tv } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { lectureStable } from "../lib/lectureStable";
 import { parseScannedCode } from "../lib/outils";
@@ -496,7 +496,7 @@ export default function ArScanScreen() {
             >
               <Crown size={22} />
               <span className="row-text">
-                <span className="compare-title">{tr("ar.best", { name: nameWithBrand(comparison.best), grade: comparison.best.global_grade })}</span>
+                <span className="compare-title">{tr("ar.best", { name: nomAffiche(comparison.best), grade: comparison.best.global_grade })}</span>
                 <span className="compare-sub">{tr(comparison.note.key, comparison.note.vars)}</span>
               </span>
               <span className="compare-count">{tr("ar.compare", { n: comparison.ranked.length })}</span>
@@ -545,7 +545,7 @@ export default function ArScanScreen() {
                     <span className="compare-rank">{i === 0 ? <Crown size={18} /> : i + 1}</span>
                     <GradeBadge grade={p.global_grade} />
                     <span className="row-text">
-                      <span className="row-title">{p.name}</span>
+                      <span className="row-title">{tv(p.name)}</span>
                       <span className="row-sub">
                         {[p.brand.name, formatNumber(p.eco_cost, 0) && tr("common.pts", { n: formatNumber(p.eco_cost, 0)! })].filter(Boolean).join(" · ")}
                       </span>
@@ -600,7 +600,7 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
     <section
       className="ar-card"
       style={{ transform: `translate(${Math.round(origin.x)}px, ${Math.round(origin.y)}px)${tilt}`, "--hue": GRADE_COLOR[p.global_grade] } as React.CSSProperties}
-      aria-label={tr("ar.cardAria", { name: p.name, grade: p.global_grade })}
+      aria-label={tr("ar.cardAria", { name: tv(p.name), grade: p.global_grade })}
     >
       <div className="ar-card-head">
         <span className="ar-card-grade">
@@ -642,8 +642,8 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
             : alts.length === 0
               ? tr("ar.noAlt")
               : alts.length > 1
-                ? tr("ar.betterMany", { name: nameWithBrand(alts[0]), grade: alts[0].global_grade, n: alts.length })
-                : tr("ar.betterOne", { name: nameWithBrand(alts[0]), grade: alts[0].global_grade })}
+                ? tr("ar.betterMany", { name: nomAffiche(alts[0]), grade: alts[0].global_grade, n: alts.length })
+                : tr("ar.betterOne", { name: nomAffiche(alts[0]), grade: alts[0].global_grade })}
         </button>
       )}
       <button type="button" className="ar-card-more" onClick={() => navigate(`/p/${p.ean}`)}>
@@ -653,6 +653,9 @@ function ArCard({ tracked, best, origin, tilt, onClose }: { tracked: Tracked; be
   );
 }
 
+/** « Jean ARMEDANGELS » dans la langue choisie : « Kot pantolon ARMEDANGELS ». */
+const nomAffiche = (p: Product) => nameWithBrand({ ...p, name: tv(p.name) });
+
 function describe(t: Tracked): { title: string; subtitle: string } {
   const p = t.product;
   switch (t.lookup) {
@@ -661,7 +664,7 @@ function describe(t: Tracked): { title: string; subtitle: string } {
     case "found":
       // Coût environnemental (points) affiché avec la note dès qu'il est connu (règles françaises du 1er octobre 2026)
       return {
-        title: p!.name,
+        title: tv(p!.name),
         subtitle:
           p!.eco_cost != null
             ? tr("ar.costGrade", { n: formatNumber(p!.eco_cost, 0)!, grade: p!.global_grade })

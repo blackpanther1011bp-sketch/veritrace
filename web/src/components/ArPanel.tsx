@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { buildPanelModels, type PanelModels } from "../lib/ar3d";
 import { GRADE_COLOR } from "../lib/grades";
-import { t } from "../lib/i18n";
+import { t, tv } from "../lib/i18n";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 
@@ -46,7 +46,7 @@ export default function ArPanel({ product, onClose }: { product: Product; onClos
           src: models.glb,
           // iPhone : notre fichier animé remplace la conversion automatique (qui donne un panneau fixe)
           ...(models.usdz ? { "ios-src": models.usdz } : {}),
-          alt: t("ar3d.alt", { grade: product.global_grade, name: product.name }),
+          alt: t("ar3d.alt", { grade: product.global_grade, name: tv(product.name) }),
           // consigne lue par les lecteurs d'écran (sinon en anglais : « Use mouse, touch or arrow keys to move »)
           a11y: JSON.stringify({ "interaction-prompt": t("ar3d.controls") }),
           ar: "",
