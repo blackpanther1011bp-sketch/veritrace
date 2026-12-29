@@ -751,6 +751,7 @@ summary,
 .encart-visuel p { margin: 0; max-width: 52%; }
 .encart-marque { font-size: var(--text-md); font-weight: 600; }
 .encart-titre { font-size: clamp(21px, 7.1cqi, 26px); line-height: 1.08; font-weight: 600; text-wrap: balance; }
+[dir="rtl"] .encart-titre { max-width: 45%; }
 .encart-pied { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); }
 .encart-bouton {
   display: inline-flex;

@@ -32,11 +32,13 @@ export const ENCARTS: readonly Encart[] = [
     id: "exemple",
     marque: "Atelier Exemple",
     titre: "ad.demo",
-    // Photo d'un vrai t-shirt, sans marque visible : « Clothing dataset » d'Alexey Grigorev, licence CC0 (tout usage permis)
+    // Photo d'un vrai t-shirt, sans marque visible : « Clothing dataset » d'Alexey Grigorev, licence CC0 (tout usage permis).
+    // Teint en vert, sur fond sable : les couleurs du bouton et de l'étiquette de l'accueil. Pas de jaune, d'orange ni de rouge :
+    // ce sont les couleurs des notes C, D et E.
     photo: { src: "/encarts/atelier-exemple.webp", largeur: 640, hauteur: 646 },
-    fond: "#e2ac34",
-    forme: "#efc868",
-    encre: "#1c2a40",
+    fond: "#e9dfcf",
+    forme: "#f6f0e5",
+    encre: "#17301f",
     grade: "B",
     debut: null,
     fin: null,
