@@ -560,13 +560,14 @@ summary,
 .cintre-terne { --souplesse: 0.7; }
 .portant-etiquette {
   position: absolute;
-  top: 46px;
-  left: 58%;
-  width: 55px;
-  transform: rotate(calc(-5deg + var(--balance, 0) * 1.8deg));
-  transform-origin: 13% 2%;
-  filter: drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.35));
+  inset: 0 0 auto;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(calc(-7deg + var(--balance, 0) * 1.5deg));
 }
+.portant-papier { filter: drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.38)); }
+.portant-lettre { font: 700 22px var(--font-display); fill: var(--ink); }
 .portant-nav {
   position: absolute;
   inset: auto 0 34px;
@@ -626,7 +627,7 @@ summary,
 .vitrine-moins { margin: 0; font-size: var(--text-xl); font-weight: 700; color: var(--green); }
 .vitrine-kg { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 /* une couture par vêtement : plus elle est longue, plus il pèse sur l'environnement */
-.couture { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 10px; font-size: var(--text-sm); }
+.couture { display: grid; grid-template-columns: 74px auto 1fr auto; align-items: center; gap: 10px; font-size: var(--text-sm); }
 .couture-ligne span {
   display: block;
   height: 5px;

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GRADE_COLOR } from "../lib/grades";
+import { GRADE_COLOR, GRADES } from "../lib/grades";
 import { t } from "../lib/i18n";
 import type { Teinte } from "../lib/teintes";
 import type { Grade } from "../lib/types";
 import { IconChevron } from "./Icons";
-import { DefsVetements, enPhoto, Vetement } from "./Vetement";
+import { type Accroche, accroche, DefsVetements, enPhoto, Vetement } from "./Vetement";
 
 export interface Suspendu {
   cle: string;
@@ -18,17 +18,39 @@ export interface Suspendu {
 
 const calme = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Étiquette en carton, au bout de sa ficelle : la note du vêtement. */
-function EtiquetteNote({ grade }: { grade: Grade }) {
+/** Où la ficelle est nouée sur la tige du cintre, et où tombe l'œillet : repère 240 × 320 du vêtement. */
+const FICELLE: Record<Accroche, { noeud: number; oeillet: number }> = {
+  cintre: { noeud: 42, oeillet: 88 },
+  pinces: { noeud: 52, oeillet: 98 },
+  capuche: { noeud: 24, oeillet: 104 },
+};
+
+/**
+ * L'étiquette de l'accueil en petit : même papier, même œillet, et la pastille ronde de la fiche avec son échelle de A à E.
+ * Elle est nouée à la tige du cintre et se balance autour de ce nœud.
+ */
+function EtiquetteNote({ grade, category }: { grade: Grade; category: string }) {
+  const { noeud: n, oeillet: o } = FICELLE[accroche(category)];
   return (
-    <svg className="portant-etiquette" viewBox="0 0 60 104" aria-hidden="true">
-      <path d="M8 2c14 6 22 16 24 32" fill="none" stroke="#efe6d0" strokeWidth="1.6" />
-      <path d="M22 30h20l10 12v52c0 3-2 5-5 5H17c-3 0-5-2-5-5V42z" fill="#f7f1e3" />
-      <circle cx="32" cy="39" r="3.4" fill="#3a3327" />
-      <rect x="17" y="50" width="30" height="42" rx="3" fill={GRADE_COLOR[grade]} />
-      <text x="32" y="80" textAnchor="middle" fontSize="27" fontWeight="700" fill="#0f1a14">
+    <svg className="portant-etiquette" viewBox="0 0 240 320" aria-hidden="true" style={{ transformOrigin: `50% ${(n / 320) * 100}%` }}>
+      <g fill="none" strokeLinecap="round">
+        <path d={`M117 ${n + 1}C113 ${n + 18} 117 ${o - 16} 120 ${o}M123 ${n + 1}C128 ${n + 16} 124 ${o - 18} 120 ${o}`} stroke="#000" strokeOpacity=".3" strokeWidth="1.4" transform="translate(1.6 2)" />
+        <path d={`M123 ${n + 1}C128 ${n + 16} 124 ${o - 18} 120 ${o}`} stroke="#cdbf9f" strokeWidth="1.3" />
+      </g>
+      <g className="portant-papier">
+        <path fillRule="evenodd" d={`M96 ${o + 3}l17-11h14l17 11v63a4 4 0 0 1-4 4h-40a4 4 0 0 1-4-4ZM120 ${o - 3.2}a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 1 0 0-6.4Z`} fill="url(#vt-papier)" />
+        <path d={`M96.4 ${o + 3.2}l16.7-10.8h13.8l16.7 10.8`} fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth=".8" />
+        <circle cx="120" cy={o} r="4.3" fill="none" stroke="#b9b29f" strokeWidth="1.7" />
+      </g>
+      <path d={`M117 ${n + 1}C113 ${n + 18} 117 ${o - 16} 120 ${o}`} fill="none" stroke="#efe5cb" strokeWidth="1.4" strokeLinecap="round" />
+      <path d={`M116 ${n - 1.5}q4 3 8 0M116 ${n + 1}q4 3 8 0`} fill="none" stroke="#efe5cb" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="120" cy={o + 28} r="17.5" fill={GRADE_COLOR[grade]} />
+      <text x="120" y={o + 35.8} textAnchor="middle" className="portant-lettre">
         {grade}
       </text>
+      {GRADES.map((g, i) => (
+        <rect key={g} x={101.6 + i * 7.6} y={o + (g === grade ? 53.5 : 55)} width="6.4" height={g === grade ? 8 : 5} rx="1.6" fill={GRADE_COLOR[g]} opacity={g === grade ? 1 : 0.42} />
+      ))}
     </svg>
   );
 }
@@ -166,7 +188,7 @@ export function Portant({
               </span>
               <span className="cintre-pend">
                 <Vetement category={a.category} teinte={a.teinte} />
-                <EtiquetteNote grade={a.grade} />
+                <EtiquetteNote grade={a.grade} category={a.category} />
               </span>
               <span className="sr-only">{a.nom}</span>
             </button>

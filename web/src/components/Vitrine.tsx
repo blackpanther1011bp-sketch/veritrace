@@ -10,6 +10,7 @@ import { basculerGarde, getGardes } from "../lib/storage";
 import { TERNE, teintes } from "../lib/teintes";
 import type { Product } from "../lib/types";
 import { etiquettesDe, LienBoutique } from "./Boutique";
+import { GradeBadge } from "./Grade";
 import { IconHeart } from "./Icons";
 import { Portant, type Suspendu } from "./Portant";
 
@@ -27,6 +28,7 @@ function Couture({ nom, p, max }: { nom: string; p: Product; max: number }) {
   return (
     <div className="couture">
       <span className="couture-nom">{nom}</span>
+      <GradeBadge grade={p.global_grade} size={24} round />
       <span className="couture-ligne" aria-hidden="true">
         <span style={{ width: `${Math.max(4, ((p.eco_cost ?? 0) / max) * 100)}%`, "--fil-note": GRADE_COLOR[p.global_grade] } as React.CSSProperties} />
       </span>

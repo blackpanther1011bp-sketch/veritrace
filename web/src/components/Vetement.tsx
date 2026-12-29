@@ -34,6 +34,10 @@ export function DefsVetements() {
           <stop offset=".45" stopColor="#f3eedd" />
           <stop offset="1" stopColor="#7c7768" />
         </linearGradient>
+        <linearGradient id="vt-papier" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#fbf8f0" />
+          <stop offset="1" stopColor="#ddd8ca" />
+        </linearGradient>
         <pattern id="vt-maille" width="10" height="9" patternUnits="userSpaceOnUse">
           <path d="M0 0l5 6 5-6" fill="none" stroke="#000" strokeOpacity=".16" strokeWidth="1.6" />
           <path d="M0 3l5 6 5-6" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.6" />
@@ -122,6 +126,13 @@ const DESSINEES = "Chaussettes";
 
 /** Vrai si ce type est montré par la photo d'un vrai vêtement (jamais le modèle exact), faux s'il est dessiné. */
 export const enPhoto = (category: string) => category !== DESSINEES;
+
+export type Accroche = "cintre" | "pinces" | "capuche";
+/** Comment ce type de vêtement est pendu : l'étiquette en a besoin pour nouer sa ficelle au bon endroit. */
+export const accroche = (category: string): Accroche => {
+  if (category === DESSINEES || PHOTOS[category]?.pinces) return "pinces";
+  return PHOTOS[category]?.capuche ? "capuche" : "cintre";
+};
 
 /** Un vêtement sur son cintre. Décoratif : le nom et la note sont écrits à côté. */
 export function Vetement({ category, teinte, sansCintre }: { category: string; teinte: Teinte; sansCintre?: boolean }) {
