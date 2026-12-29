@@ -265,6 +265,8 @@ export const pt: Dict = {
   "rack.kept": "Guardada",
   "rack.keptTab": "Guardadas",
   "rack.drawing": "Desenhos VeriTrace: a cor e o corte reais estão no site da loja.",
+  "rack.photo": "Foto ilustrativa",
+  "rack.photos": "Fotos ilustrativas: peças reais do mesmo tipo, não o modelo exato. A cor e o corte reais estão no site da loja.",
   "selection.sub": "Peças com nota A ou B, com uma ligação para a loja",
   "selection.lead": "As peças menos poluentes de cada tipo, só uma por marca.",
   "selection.types": "Tipo de peça",

@@ -576,6 +576,8 @@ summary,
   padding-inline: 12px;
   pointer-events: none;
 }
+.portant-centre { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.portant-mention { margin: 0; font-size: var(--text-xs); line-height: 1.2; text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
 .portant-fleche {
   display: grid;
   place-items: center;
@@ -687,7 +689,7 @@ summary,
   padding: 9px 4px 0;
   background: linear-gradient(transparent 13px, #c79f5c 13px 17px, transparent 17px), radial-gradient(ellipse at 50% 45%, #5c8d72, #1c3f2e 85%);
 }
-.affiche-portant .vetement { flex: 1; min-width: 0; margin-inline: -3px; }
+.affiche-portant .vetement { flex: 1; min-width: 0; }
 .affiche .row-text { padding-block: 12px; }
 /* ---------- Encart « Sponsorisé » ----------
    Au milieu, l'image de la marque (fond coloré, police à empattements) ; autour, le cadre de VeriTrace.

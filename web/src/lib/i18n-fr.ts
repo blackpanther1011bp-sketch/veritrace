@@ -265,6 +265,8 @@ export const fr = {
   "rack.kept": "Gardé",
   "rack.keptTab": "Gardés",
   "rack.drawing": "Dessins VeriTrace : la vraie couleur et la vraie coupe sont sur le site de la boutique.",
+  "rack.photo": "Photo d'illustration",
+  "rack.photos": "Photos d'illustration : de vrais vêtements du même type, pas le modèle exact. La vraie couleur et la vraie coupe sont sur le site de la boutique.",
   "selection.sub": "Des vêtements notés A ou B, avec un lien vers la boutique",
   "selection.lead": "Les vêtements les moins polluants de chaque type, un seul par marque.",
   "selection.types": "Type de vêtement",

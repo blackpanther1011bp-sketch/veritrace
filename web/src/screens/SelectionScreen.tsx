@@ -72,7 +72,7 @@ export function SelectionScreen() {
         </div>
         <Occasion category={type} />
         <p className="muted-sm">
-          {type !== GARDES && t("selection.lead")} {t("rack.drawing")} {t("shop.note")}
+          {type !== GARDES && t("selection.lead")} {t("rack.photos")} {t("shop.note")}
         </p>
       </main>
     </div>

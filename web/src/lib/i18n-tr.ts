@@ -266,6 +266,8 @@ export const tr: Dict = {
   "rack.kept": "Kaydedildi",
   "rack.keptTab": "Kaydettiklerim",
   "rack.drawing": "VeriTrace çizimleri: gerçek renk ve kesim mağazanın sitesindedir.",
+  "rack.photo": "Temsili fotoğraf",
+  "rack.photos": "Temsili fotoğraflar: aynı türden gerçek giysiler, modelin kendisi değil. Gerçek renk ve kesim mağazanın sitesindedir.",
   "selection.sub": "A veya B notlu giysiler, mağaza bağlantısıyla",
   "selection.lead": "Her türde en az kirleten giysiler, her markadan yalnızca bir tane.",
   "selection.types": "Giysi türü",

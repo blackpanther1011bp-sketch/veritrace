@@ -265,6 +265,8 @@ export const en: Dict = {
   "rack.kept": "Saved",
   "rack.keptTab": "Saved",
   "rack.drawing": "VeriTrace drawings: the real colour and cut are on the shop's website.",
+  "rack.photo": "Illustrative photo",
+  "rack.photos": "Illustrative photos: real garments of the same type, not the exact model. The real colour and cut are on the shop's website.",
   "selection.sub": "Garments rated A or B, with a link to the shop",
   "selection.lead": "The least polluting garments of each type, only one per brand.",
   "selection.types": "Type of garment",

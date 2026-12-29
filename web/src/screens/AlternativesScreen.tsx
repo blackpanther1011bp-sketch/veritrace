@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Occasion } from "../components/Boutique";
 import { GradeBadge } from "../components/Grade";
 import { Header } from "../components/Header";
+import { enPhoto } from "../components/Vetement";
 import { Vitrine, VitrineEnAttente } from "../components/Vitrine";
 import { fetchAlternatives } from "../lib/api";
 import { lienBoutique } from "../lib/boutiques";
@@ -64,7 +65,7 @@ export function AlternativesScreen({ ean }: { ean: string }) {
             <Vitrine produits={list} actuel={product ?? null} />
             <Occasion category={product?.category ?? list[0].category} />
             <p className="muted-sm">
-              {t("rack.drawing")} {list.some((p) => lienBoutique(p)) && t("shop.note")}
+              {t(enPhoto(list[0].category) ? "rack.photos" : "rack.drawing")} {list.some((p) => lienBoutique(p)) && t("shop.note")}
             </p>
           </>
         )}

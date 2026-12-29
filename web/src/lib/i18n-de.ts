@@ -265,6 +265,8 @@ export const de: Dict = {
   "rack.kept": "Gemerkt",
   "rack.keptTab": "Gemerkt",
   "rack.drawing": "VeriTrace-Zeichnungen: Farbe und Schnitt sehen Sie auf der Website des Shops.",
+  "rack.photo": "Beispielfoto",
+  "rack.photos": "Beispielfotos: echte Kleidungsstücke der gleichen Art, nicht das genaue Modell. Die echte Farbe und den echten Schnitt siehst du auf der Website des Shops.",
   "selection.sub": "Kleidung mit Note A oder B, mit Link zum Shop",
   "selection.lead": "Die umweltfreundlichsten Kleidungsstücke jeder Art, nur eines pro Marke.",
   "selection.types": "Art der Kleidung",

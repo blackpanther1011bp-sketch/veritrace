@@ -264,6 +264,8 @@ export const zh: Dict = {
   "rack.kept": "已收藏",
   "rack.keptTab": "我的收藏",
   "rack.drawing": "图片为 VeriTrace 手绘：真实颜色和版型请见店铺网站。",
+  "rack.photo": "示意图片",
+  "rack.photos": "图片仅为示意：同类型的真实服装，并非该款式本身。真实颜色和版型请见店铺网站。",
   "selection.sub": "评级为 A 或 B 的服装，附店铺链接",
   "selection.lead": "每类服装中污染最少的款式，每个品牌只选一件。",
   "selection.types": "服装类型",

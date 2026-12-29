@@ -208,3 +208,29 @@ for (const [langue, sens] of [["ar", "rtl"], ["de", "ltr"]]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+test("portant : une vraie photo pour chaque vêtement, annoncée comme illustration ; les chaussettes restent dessinées", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await alternatives(page, ["3701593518329", "3663791132878"]);
+  await page.goto("/#/p/3616820052587/alternatives");
+  await expect(page.locator(".portant-mention")).toHaveText("Photo d'illustration");
+  await expect(page.getByText(/pas le modèle exact/)).toBeVisible();
+  // la même photo sert au vêtement et à son ombre : on compte les fichiers différents
+  const photos = [...new Set(await page.locator(".cintre image").evaluateAll((l) => l.map((i) => i.getAttribute("href")!)))];
+  expect(photos).toHaveLength(3);
+  for (const p of photos) {
+    const r = await page.request.get(p);
+    expect(r.headers()["content-type"], p).toBe("image/webp");
+  }
+
+  await registre(page);
+  await page.route(/rpc\/get_alternatives_json$/, (route) =>
+    route.fulfill({ status: 200, headers: cors, body: JSON.stringify([{ ...FICHES.get("3701593504247"), category: "Chaussettes" }]) }),
+  );
+  await page.reload();
+  await expect(page.locator(".cintre")).toHaveCount(2);
+  await expect(page.locator(".cintre").nth(1).locator("image")).toHaveCount(0);
+  await expect(page.locator(".portant-mention")).toHaveCount(0);
+  await expect(page.getByText(/Dessins VeriTrace/)).toBeVisible();
+});

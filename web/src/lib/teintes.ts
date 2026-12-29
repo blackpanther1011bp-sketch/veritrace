@@ -1,9 +1,11 @@
 import type { Product } from "./types";
 
-// Couleurs des vêtements dessinés : celles des teintures végétales. Quand la référence de la marque nomme une couleur
-// (« Alphonse Écru », « 209hx00_noir »), le dessin la reprend ; sinon la couleur est seulement décorative.
+// Couleurs des vêtements du portant : celles des teintures végétales. Quand la référence de la marque nomme une couleur
+// (« Alphonse Écru », « 209hx00_noir »), la photo la reprend ; sinon la couleur est seulement décorative.
 
 export interface Teinte {
+  /** nom de la couleur, repris dans le nom des photos (public/vetements) */
+  nom: string;
   tissu: string;
   ombre: string;
   fil: string;
@@ -11,19 +13,19 @@ export interface Teinte {
 }
 
 const T = {
-  ecru: { tissu: "#e9dfc9", ombre: "#a99a7c", fil: "#b98a4d", bouton: "#8a6a44" },
-  blanc: { tissu: "#f3f1ea", ombre: "#b3b0a5", fil: "#c9c4b4", bouton: "#cfc9b8" },
-  indigo: { tissu: "#33508a", ombre: "#1b2c50", fil: "#e0a456", bouton: "#d9c08e" },
-  brut: { tissu: "#2b3a5e", ombre: "#161f36", fil: "#dc9b4c", bouton: "#d9c08e" },
-  delave: { tissu: "#7d9bbf", ombre: "#435a78", fil: "#f0d9ae", bouton: "#c9a36a" },
-  noir: { tissu: "#3a3c42", ombre: "#1c1d21", fil: "#8d8f96", bouton: "#b9b6aa" },
-  gris: { tissu: "#9aa19f", ombre: "#5b6160", fil: "#dfe3e0", bouton: "#e9e6da" },
-  garance: { tissu: "#b5493c", ombre: "#6c2620", fil: "#f0c9a4", bouton: "#f0dcc0" },
-  gaude: { tissu: "#d9a93a", ombre: "#8e681a", fil: "#fbeec4", bouton: "#5c4320" },
-  sauge: { tissu: "#8fa884", ombre: "#536a4b", fil: "#e4eedb", bouton: "#4c3a26" },
-  noix: { tissu: "#875d3f", ombre: "#4d3220", fil: "#e6c79c", bouton: "#ead9b8" },
-  marine: { tissu: "#2c4059", ombre: "#152131", fil: "#c6d2de", bouton: "#d8cfb8" },
-  pastel: { tissu: "#8fb0c9", ombre: "#4d6a80", fil: "#eef4f8", bouton: "#5a4630" },
+  ecru: { nom: "ecru", tissu: "#e9dfc9", ombre: "#a99a7c", fil: "#b98a4d", bouton: "#8a6a44" },
+  blanc: { nom: "blanc", tissu: "#f3f1ea", ombre: "#b3b0a5", fil: "#c9c4b4", bouton: "#cfc9b8" },
+  indigo: { nom: "indigo", tissu: "#33508a", ombre: "#1b2c50", fil: "#e0a456", bouton: "#d9c08e" },
+  brut: { nom: "brut", tissu: "#2b3a5e", ombre: "#161f36", fil: "#dc9b4c", bouton: "#d9c08e" },
+  delave: { nom: "delave", tissu: "#7d9bbf", ombre: "#435a78", fil: "#f0d9ae", bouton: "#c9a36a" },
+  noir: { nom: "noir", tissu: "#3a3c42", ombre: "#1c1d21", fil: "#8d8f96", bouton: "#b9b6aa" },
+  gris: { nom: "gris", tissu: "#9aa19f", ombre: "#5b6160", fil: "#dfe3e0", bouton: "#e9e6da" },
+  garance: { nom: "garance", tissu: "#b5493c", ombre: "#6c2620", fil: "#f0c9a4", bouton: "#f0dcc0" },
+  gaude: { nom: "gaude", tissu: "#d9a93a", ombre: "#8e681a", fil: "#fbeec4", bouton: "#5c4320" },
+  sauge: { nom: "sauge", tissu: "#8fa884", ombre: "#536a4b", fil: "#e4eedb", bouton: "#4c3a26" },
+  noix: { nom: "noix", tissu: "#875d3f", ombre: "#4d3220", fil: "#e6c79c", bouton: "#ead9b8" },
+  marine: { nom: "marine", tissu: "#2c4059", ombre: "#152131", fil: "#c6d2de", bouton: "#d8cfb8" },
+  pastel: { nom: "pastel", tissu: "#8fb0c9", ombre: "#4d6a80", fil: "#eef4f8", bouton: "#5a4630" },
 } satisfies Record<string, Teinte>;
 
 const NOMMEES: [RegExp, Teinte][] = [
@@ -49,7 +51,7 @@ const PALETTES: Record<string, Teinte[]> = {
 const PALETTE = [T.garance, T.pastel, T.gaude, T.ecru, T.sauge, T.marine];
 
 /** Le vêtement scanné, sans éclat à côté des autres. */
-export const TERNE: Teinte = { tissu: "#7c8580", ombre: "#454c48", fil: "#a7aeaa", bouton: "#5a615d" };
+export const TERNE: Teinte = { nom: "terne", tissu: "#7c8580", ombre: "#454c48", fil: "#a7aeaa", bouton: "#5a615d" };
 
 /** Une teinte par vêtement ; deux voisins sans couleur connue n'ont jamais la même. */
 export function teintes(produits: readonly Pick<Product, "category" | "reference" | "name">[]): Teinte[] {

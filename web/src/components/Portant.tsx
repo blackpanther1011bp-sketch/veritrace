@@ -4,7 +4,7 @@ import { t } from "../lib/i18n";
 import type { Teinte } from "../lib/teintes";
 import type { Grade } from "../lib/types";
 import { IconChevron } from "./Icons";
-import { DefsVetements, Vetement } from "./Vetement";
+import { DefsVetements, enPhoto, Vetement } from "./Vetement";
 
 export interface Suspendu {
   cle: string;
@@ -173,21 +173,29 @@ export function Portant({
           </li>
         ))}
       </ul>
-      {articles.length > 1 && (
-        <div className="portant-nav">
+      <div className="portant-nav">
+        {articles.length > 1 && (
           <button type="button" className="portant-fleche" aria-label={t("rack.previous")} disabled={actif === 0} onClick={() => aller(actif - 1)}>
             <IconChevron size={22} className="fleche-avant" />
           </button>
-          <span className="portant-compte" aria-hidden="true">
-            {articles.map((a, i) => (
-              <span key={a.cle} className={i === actif ? "point point-actif" : "point"} />
-            ))}
-          </span>
+        )}
+        <div className="portant-centre">
+          {/* dit sous le vêtement, pas seulement en bas de page : ce n'est pas le modèle exact */}
+          {articles[actif] && enPhoto(articles[actif].category) && <p className="portant-mention">{t("rack.photo")}</p>}
+          {articles.length > 1 && (
+            <span className="portant-compte" aria-hidden="true">
+              {articles.map((a, i) => (
+                <span key={a.cle} className={i === actif ? "point point-actif" : "point"} />
+              ))}
+            </span>
+          )}
+        </div>
+        {articles.length > 1 && (
           <button type="button" className="portant-fleche" aria-label={t("rack.next")} disabled={actif === articles.length - 1} onClick={() => aller(actif + 1)}>
             <IconChevron size={22} />
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
