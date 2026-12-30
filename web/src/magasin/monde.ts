@@ -105,9 +105,7 @@ export class Magasin {
     m.poserVetements(types, new Map(photos.map((n, i) => [n, habits[i]])));
     m.taille();
     m.camera.position.set(0, 2, 0);
-    // tout compiler avant d'ouvrir : sinon la première image se fige
-    m.image(0);
-    m.image(0);
+    m.chauffer();
     return m;
   }
 
@@ -296,6 +294,19 @@ export class Magasin {
         this.scene.add(groupe);
       });
     });
+  }
+
+  /** Tout envoyer à la carte graphique avant d'ouvrir, même ce qui n'est pas encore à l'image : sinon les premiers pas saccadent. */
+  private chauffer() {
+    const caches: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (o.frustumCulled) caches.push(o);
+      o.frustumCulled = false;
+    });
+    for (let i = 0; i < 3; i++) this.image(0);
+    caches.forEach((o) => (o.frustumCulled = true));
+    const gl = this.rendu.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // attend que ce soit fini
   }
 
   /** À appeler quand la fenêtre change de taille. */
