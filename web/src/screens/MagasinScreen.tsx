@@ -188,10 +188,11 @@ export default function MagasinScreen() {
         const dt = (maintenant - avant) / 1000;
         avant = maintenant;
         m.image(Math.min(0.05, Math.max(0, dt)));
-        // appareil lent : le décor s'allège, la visite reste fluide (les pauses d'un onglet caché ne comptent pas)
+        // appareil lent, moins de 24 images par seconde : le décor s'allège. Un navigateur qui économise la batterie se
+        // limite à 30 : l'alléger ne servirait à rien. Les pauses d'un onglet caché ne comptent pas.
         if (dt < 0.25 && ++images > 30) somme += dt;
         if (images === 120) {
-          if (somme / 90 > 0.03) m.alleger();
+          if (somme / 90 > 0.042) m.alleger();
           [images, somme] = [0, 0];
         }
         const e = carte.current;
