@@ -33,7 +33,7 @@ const bulle = (page: Page) => page.locator(".magasin-bulle");
 const [LAGOPED, HALLE] = ["3701541805709", "3616565184887"];
 
 async function entrer(page: Page) {
-  test.setTimeout(120_000);
+  test.setTimeout(200_000);
   const erreurs: string[] = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
   await simulerSupabase(page);
@@ -87,47 +87,76 @@ test("on lui écrit : il décroche, compare, explique, puis raccroche à la mêm
   expect(erreurs).toEqual([]);
 });
 
-test("on lui parle : le micro ne s'ouvre que sur appui, il comprend et il propose", async ({ page }) => {
-  // la dictée du navigateur est remplacée : aucun vrai micro
+/** La dictée du navigateur est remplacée : aucun vrai micro. */
+async function fausseDictee(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { SpeechRecognition: unknown; __dictees: { onresult: (e: unknown) => void; onend: () => void }[] };
-    w.__dictees = [];
+    const w = window as unknown as { SpeechRecognition: unknown; __dictee: unknown; __ouvertures: number };
+    w.__ouvertures = 0;
     w.SpeechRecognition = class {
-      onresult = () => undefined;
+      onstart = () => undefined;
       onend = () => undefined;
       start() {
-        w.__dictees.push(this);
+        w.__dictee = this;
+        w.__ouvertures++;
+        setTimeout(() => this.onstart(), 5);
       }
       abort() {
-        this.onend();
+        setTimeout(() => this.onend(), 5);
       }
     };
   });
-  const erreurs = await entrer(page);
-  const dictees = () => page.evaluate(() => (window as unknown as { __dictees: unknown[] }).__dictees.length);
-  const parler = (texte: string) =>
-    page.evaluate((t) => {
-      const d = (window as unknown as { __dictees: { onresult: (e: unknown) => void; onend: () => void }[] }).__dictees.at(-1)!;
-      d.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
-      d.onend();
-    }, texte);
-  await page.waitForTimeout(500);
-  expect(await dictees()).toBe(0);
-  await page.getByRole("button", { name: "Parler" }).click();
-  await expect(page.getByRole("button", { name: "Je t'écoute" })).toBeVisible();
-  await expect(page.getByText("transcrite par le service vocal de ton navigateur")).toBeVisible();
-  await expect.poll(dictees).toBeGreaterThan(0);
+  return {
+    ouvertures: () => page.evaluate(() => (window as unknown as { __ouvertures: number }).__ouvertures),
+    /** Quelqu'un parle : la dictée propose une ou plusieurs lectures. */
+    parler: async (...lectures: string[]) => {
+      await expect(page.getByRole("button", { name: "Je t'écoute" })).toBeVisible({ timeout: 20_000 });
+      await page.evaluate((l) => {
+        const d = (window as unknown as { __dictee: { onresult: (e: unknown) => void } }).__dictee;
+        d.onresult({ resultIndex: 0, results: [Object.assign(l.map((transcript) => ({ transcript })), { isFinal: true })] });
+      }, lectures);
+    },
+  };
+}
 
-  await parler("emmène-moi aux jeans");
+test("on lui parle : micro sur appui seulement, mots mal entendus redressés, « oui » suffit", async ({ page }) => {
+  const { ouvertures, parler } = await fausseDictee(page);
+  const erreurs = await entrer(page);
+  await page.waitForTimeout(500);
+  expect(await ouvertures()).toBe(0);
+  await page.getByRole("button", { name: "Parler" }).click();
+  await expect(page.getByText("transcrite par le service vocal de ton navigateur")).toBeVisible();
+
+  // la dictée a écrit « gens », puis la phrase arrive en deux morceaux
+  await parler("emmène-moi aux gens");
   await expect(bulle(page)).toContainText("emmène-moi aux jeans");
   await finir(page);
-  // il propose le mieux noté : « oui » suffit
-  await expect(page.getByRole("button", { name: "Oui, vas-y" })).toBeVisible();
   await page.getByRole("button", { name: "Oui, vas-y" }).click();
   await finir(page);
   expect((await etat(page)).mains.D).toBe("3663791021738");
-  await page.getByRole("button", { name: "Je t'écoute" }).click();
-  await expect(page.getByRole("button", { name: "Parler" })).toBeVisible();
+  await parler("montre-moi les");
+  await parler("robes");
+  await expect(bulle(page)).toContainText("montre-moi les robes");
+  await finir(page);
+
+  // un doute : il redemande, puis il s'en souvient
+  await parler("décroche les vaches");
+  await expect(bulle(page)).toContainText("Tu parles des vestes");
+  await parler("oui");
+  await finir(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("vt_voix")!) as unknown)).toEqual({ vaches: "Veste" });
+  expect(erreurs).toEqual([]);
+});
+
+test("il apprend une voix en sept phrases", async ({ page }) => {
+  const { parler } = await fausseDictee(page);
+  const erreurs = await entrer(page);
+  await page.getByRole("button", { name: "Parler" }).click();
+  await page.getByRole("button", { name: "Apprends-lui ta voix" }).click();
+  await expect(bulle(page)).toContainText("Répète après moi : montre-moi les T‑shirts");
+  for (const mot of ["tichettes", "chemises", "poules", "zones", "pantalons", "ondes", "listes"]) await parler(`montre-moi les ${mot}`);
+  await expect(bulle(page)).toContainText("je reconnais mieux ta voix");
+  await parler("emmène-moi aux zones");
+  await expect(bulle(page)).toContainText("emmène-moi aux jeans");
   expect(erreurs).toEqual([]);
 });
 

@@ -16,6 +16,9 @@ export class Voix {
   private enCours: { fin: () => void; minuteur: number } | null = null;
   /** ce qui se passe quand il commence et quand il a tout dit */
   onParle: (oui: boolean) => void = () => undefined;
+  /** il commence cette phrase, puis il en est à ce caractère : les lèvres suivent */
+  onPhrase: (texte: string) => void = () => undefined;
+  onMot: (caractere: number) => void = () => undefined;
 
   constructor() {
     // certaines voix n'arrivent qu'après un premier appel
@@ -60,7 +63,7 @@ export class Voix {
     this.enCours = { fin, minuteur: window.setTimeout(fin, voix ? duree * 2.2 + 3000 : duree) };
     x.debut();
     this.onParle(true);
-    if (!voix) return;
+    if (!voix) return this.onPhrase(lu);
     // certains navigateurs annoncent des voix mais ne disent rien : la phrase « finit » sans avoir commencé.
     // On garde alors la bulle et les lèvres le temps de la lire.
     let entendue = false;
@@ -69,6 +72,7 @@ export class Voix {
       if (clos || this.enCours?.fin !== fin) return;
       window.clearTimeout(this.enCours.minuteur);
       this.enCours.minuteur = window.setTimeout(fin, duree);
+      this.onPhrase(lu);
     };
     // une phrase à la fois : les longs textes sont parfois coupés par le navigateur
     const phrases = lu.match(/[^.!?…]+[.!?…]*/g) ?? [lu];
@@ -78,7 +82,11 @@ export class Voix {
       u.lang = voix.lang;
       u.rate = 1.06;
       u.pitch = 0.96;
-      u.onstart = () => (entendue = true);
+      u.onstart = () => {
+        entendue = true;
+        this.onPhrase(p.trim());
+      };
+      u.onboundary = (e) => e.name === "word" && this.onMot(e.charIndex);
       if (i === phrases.length - 1) u.onend = u.onerror = finie;
       window.speechSynthesis.speak(u);
     });
@@ -92,11 +100,13 @@ interface Reconnaissance extends EventTarget {
   continuous: boolean;
   maxAlternatives: number;
   processLocally?: boolean;
+  phrases?: unknown[];
   start(): void;
   abort(): void;
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onstart: (() => void) | null;
 }
 interface Fabrique {
   new (): Reconnaissance;
@@ -116,6 +126,9 @@ const ERREURS: Record<string, string> = {
   "language-not-supported": "La dictée en français n'est pas disponible ici. Écris-moi.",
 };
 
+/** Les mots du magasin : quand la dictée se fait sur l'appareil, elle les attend. */
+const MOTS = ["T-shirt", "T-shirts", "chemise", "chemises", "pull", "pulls", "jean", "jeans", "pantalon", "pantalons", "robe", "robes", "veste", "vestes", "décroche", "raccroche", "compare", "le mieux noté", "le moins bon", "VeriTrace"];
+
 export class Oreille {
   /** conversation ouverte : on réécoute après chaque réponse */
   active = false;
@@ -123,7 +136,19 @@ export class Oreille {
   surPlace = false;
   private r: Reconnaissance | null = null;
   private pause = false;
-  constructor(private on: { entendu: (texte: string, fini: boolean) => void; etat: (active: boolean) => void; erreur: (message: string) => void }) {}
+  private sansMots = false;
+  constructor(
+    private on: {
+      /** ce qui s'entend pour l'instant */
+      pendant: (texte: string) => void;
+      /** une phrase finie, avec ses autres lectures possibles */
+      phrase: (lectures: string[]) => void;
+      etat: (active: boolean) => void;
+      /** le micro écoute vraiment, à cet instant */
+      pret: (oui: boolean) => void;
+      erreur: (message: string) => void;
+    },
+  ) {}
 
   async ouvrir() {
     const F = fabrique();
@@ -132,21 +157,28 @@ export class Oreille {
     this.on.etat(true);
     // si le français est déjà installé dans le navigateur, la voix reste sur l'appareil
     this.surPlace = (await F.available?.({ langs: ["fr-FR"], processLocally: true }).catch(() => "")) === "available";
-    if (this.active) this.ecouter();
+    if (this.active) {
+      this.on.etat(true);
+      this.ecouter();
+    }
   }
   fermer() {
     this.active = false;
-    this.r?.abort();
-    this.r = null;
+    this.couper();
     this.on.etat(false);
   }
   /** Il parle : on ferme l'oreille, sinon il s'entendrait lui-même. */
   suspendre(oui: boolean) {
     this.pause = oui;
-    if (oui) {
-      this.r?.abort();
-      this.r = null;
-    } else if (this.active) this.ecouter();
+    if (oui) this.couper();
+    // le temps que le haut-parleur se taise
+    else if (this.active) window.setTimeout(() => this.ecouter(), 180);
+  }
+  private couper() {
+    const { r } = this;
+    this.r = null;
+    r?.abort();
+    this.on.pret(false);
   }
   private ecouter() {
     const F = fabrique();
@@ -154,25 +186,48 @@ export class Oreille {
     const r = new F();
     r.lang = "fr-FR";
     r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
+    // sur ordinateur, l'écoute continue à travers les silences : le début de la phrase suivante n'est pas perdu
+    r.continuous = !window.matchMedia("(pointer: coarse)").matches;
+    r.maxAlternatives = 6;
     if (this.surPlace) r.processLocally = true;
+    const Mot = (window as unknown as { SpeechRecognitionPhrase?: new (t: string, force: number) => unknown }).SpeechRecognitionPhrase;
+    if (Mot && "phrases" in r && !this.sansMots) {
+      try {
+        r.phrases = MOTS.map((m) => new Mot(m, 4));
+      } catch {
+        this.sansMots = true;
+      }
+    }
+    r.onstart = () => this.r === r && this.on.pret(true);
     r.onresult = (e) => {
-      const x = e.results[e.results.length - 1];
-      const texte = Array.from({ length: e.results.length }, (_, i) => e.results[i][0].transcript).join(" ").trim();
-      this.on.entendu(texte, x.isFinal);
+      if (this.r !== r) return;
+      let pendant = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const x = e.results[i];
+        const lectures = Array.from({ length: x.length }, (_, j) => x[j].transcript.trim()).filter(Boolean);
+        if (x.isFinal && lectures.length) this.on.phrase(lectures);
+        else pendant += ` ${lectures[0] ?? ""}`;
+        if (this.r !== r) return; // il répond déjà
+      }
+      this.on.pendant(pendant.trim());
     };
     r.onerror = (e) => {
+      if (this.r !== r) return;
+      // la dictée en ligne ne prend pas de liste de mots ; celle de l'appareil peut manquer : on recommence sans
+      if (e.error === "phrases-not-supported") return void (this.sansMots = true);
+      if (e.error === "language-not-supported" && this.surPlace) return void (this.surPlace = false);
       const m = ERREURS[e.error];
-      if (!m) return; // silence, ou coupé par nous : on continue
+      if (!m) return; // silence : on continue
       this.active = false;
       this.on.etat(false);
       this.on.erreur(m);
     };
     r.onend = () => {
-      if (this.r === r) this.r = null;
-      // un silence ferme l'écoute : on la rouvre tant que la conversation est ouverte
-      if (this.active && !this.pause) window.setTimeout(() => this.ecouter(), 150);
+      if (this.r !== r) return;
+      this.r = null;
+      this.on.pret(false);
+      // un long silence ferme l'écoute : on la rouvre tant que la conversation est ouverte
+      if (this.active && !this.pause) window.setTimeout(() => this.ecouter(), 60);
     };
     this.r = r;
     try {

@@ -500,8 +500,19 @@ export class Magasin {
     v.y += TIGE * p.rayon.haut;
     return v;
   }
+  parle(): boolean {
+    return this.corps.parle;
+  }
+  /** il commence cette phrase ; puis il en est à ce caractère */
+  levres(texte: string) {
+    this.corps.dire(texte);
+  }
+  mot(caractere: number) {
+    this.corps.caler(caractere);
+  }
   parler(actif: boolean, geste?: Geste) {
     this.corps.parle = actif;
+    if (!actif) this.corps.dire("");
     if (geste && !this.occupe) this.corps.jouer(geste);
   }
   /** Tourner la tête : la souris glisse, en part de l'écran. */

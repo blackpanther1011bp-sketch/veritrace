@@ -2,6 +2,7 @@
 // cintre, la main qui se ferme, la tête qui suit ce qu'il regarde, les lèvres quand il parle, les yeux qui clignent.
 import * as THREE from "three";
 import { ecart } from "./chemin";
+import { sons } from "./ouie";
 import type { Geste, Main } from "./parole";
 
 type Clip = "attente" | "regarder" | "marche" | "parler" | Geste;
@@ -20,6 +21,11 @@ export interface Bras {
 const [V1, V2, V3, V4, V5] = Array.from({ length: 5 }, () => new THREE.Vector3());
 const [Q1, Q2, Q3] = Array.from({ length: 3 }, () => new THREE.Quaternion());
 const HAUT = new THREE.Vector3(0, 1, 0);
+/** pour chaque son (voir ouie.ts) : bouche ouverte, arrondie (négatif : étirée), durée */
+const BOUCHE: Record<string, [number, number, number]> = {
+  a: [1, 0, 0.1], "@": [0.95, 0.15, 0.12], e: [0.6, -0.3, 0.09], "9": [0.5, 0.35, 0.09], "5": [0.75, -0.2, 0.12], o: [0.55, 0.8, 0.1], "3": [0.55, 0.85, 0.12], i: [0.28, -0.5, 0.085], y: [0.22, 1, 0.09], u: [0.25, 1, 0.09],
+  p: [0, 0, 0.07], b: [0, 0, 0.07], m: [0, 0, 0.075], f: [0.08, 0, 0.075], v: [0.1, 0, 0.065], S: [0.25, 0.7, 0.08], Z: [0.25, 0.7, 0.07],
+};
 
 export class Corps {
   readonly groupe = new THREE.Group();
@@ -45,6 +51,8 @@ export class Corps {
   private poids: Partial<Record<Clip, number>> = {};
   private tete = { cote: 0, haut: 0 };
   private levres = 0;
+  private ronde = 0;
+  private phrase: { sons: { debut: number; duree: number; ouverte: number; ronde: number; lettre: number }[]; t: number; i: number } = { sons: [], t: 0, i: 0 };
   private sourire = 0;
   private temps = 0;
   private cligne = 2;
@@ -83,6 +91,32 @@ export class Corps {
     const a = this.clips[nom];
     a.time = 0;
     this.geste = { clip: nom, reste: Math.min(nom === "expliquer" || nom === "reflechir" ? 4 : 9, a.getClip().duration - 0.35), boucle: false };
+  }
+
+  /** Prépare la bouche pour cette phrase : un mouvement par son, au rythme d'une voix normale. */
+  dire(texte: string) {
+    const suite: (typeof this.phrase)["sons"] = [];
+    let t = 0;
+    for (const m of texte.matchAll(/[\p{L}\p{N}'’-]+|[,;:.!?…]/gu)) {
+      if (/^[,;:.!?…]/.test(m[0])) {
+        t += /[,;:]/.test(m[0]) ? 0.16 : 0.32;
+        continue;
+      }
+      // un nombre écrit en chiffres se dit en plusieurs mots
+      const mots = /^\d+$/.test(m[0]) ? "a@i9".repeat(Math.min(3, m[0].length)).slice(0, m[0].length * 2) : sons(m[0]);
+      for (const x of mots) {
+        const [ouverte, ronde, duree] = BOUCHE[x] ?? [0.22, 0, 0.055];
+        suite.push({ debut: t, duree, ouverte, ronde, lettre: m.index });
+        t += duree;
+      }
+      t += 0.015;
+    }
+    this.phrase = { sons: suite, t: 0, i: 0 };
+  }
+  /** La voix en est à ce caractère : la bouche la rattrape. */
+  caler(lettre: number) {
+    const i = this.phrase.sons.findIndex((x) => x.lettre >= lettre - 1);
+    if (i >= 0) Object.assign(this.phrase, { t: this.phrase.sons[i].debut, i });
   }
 
   /** Le milieu du poing, là où passe le cintre. */
@@ -227,14 +261,22 @@ export class Corps {
   private visage(dt: number) {
     // les mouvements enregistrés ne remettent pas ces os à leur place : on repart du visage au repos
     for (const [n, v] of this.repos) this.os[n].position.copy(v);
-    // les lèvres suivent un rythme de syllabes, avec de petites pauses
     const t = this.temps;
-    const syllabe = Math.abs(Math.sin(t * 10.3) * 0.65 + Math.sin(t * 16.7 + 1) * 0.35) * (Math.sin(t * 2.1) > -0.86 ? 1 : 0.1);
-    this.levres += ((this.parle ? syllabe : 0) - this.levres) * Math.min(1, dt * 22);
+    // la bouche suit les sons de la phrase : ouverte sur « a », fermée sur « p », « b », « m », ronde sur « o » et « ou »
+    let [ouverte, ronde] = [0, 0];
+    if (this.phrase.sons.length) {
+      this.phrase.t += dt;
+      const { sons: s, t: ou } = this.phrase;
+      while (this.phrase.i < s.length - 1 && s[this.phrase.i + 1].debut <= ou) this.phrase.i++;
+      const x = s[this.phrase.i];
+      if (ou < x.debut + x.duree) [ouverte, ronde] = [x.ouverte, x.ronde];
+    }
+    this.levres += (ouverte - this.levres) * Math.min(1, dt * 24);
+    this.ronde += (ronde - this.ronde) * Math.min(1, dt * 18);
     this.os.Head.getWorldQuaternion(Q3);
     // l'axe d'une oreille à l'autre, dans la direction du visage
     const axe = V3.set(1, 0, 0).applyAxisAngle(HAUT, this.cap + this.tete.cote);
-    if (this.levres > 0.01) this.pivoter(this.os.MJaw, Q1.setFromAxisAngle(axe, this.levres * 0.2));
+    if (this.levres > 0.01) this.pivoter(this.os.MJaw, Q1.setFromAxisAngle(axe, this.levres * 0.15));
     this.cligne -= dt;
     if (this.cligne < -0.16) this.cligne = 2 + ((t * 13.7) % 3.4);
     if (this.cligne < 0) {
@@ -243,7 +285,7 @@ export class Corps {
     }
     // un léger sourire quand il nous fait face
     this.sourire += ((this.aimable ? 1 : 0) - this.sourire) * Math.min(1, dt * 2.5);
-    if (this.sourire > 0.01)
-      for (const [n, c] of [["LMouthCorner", 1], ["RMouthCorner", -1]] as const) this.deplacer(this.os[n], V4.copy(axe).multiplyScalar(c * 0.0035 * this.sourire).add(V5.set(0, 0.0045 * this.sourire, 0)));
+    if (this.sourire > 0.01 || Math.abs(this.ronde) > 0.02)
+      for (const [n, c] of [["LMouthCorner", 1], ["RMouthCorner", -1]] as const) this.deplacer(this.os[n], V4.copy(axe).multiplyScalar(c * (0.0035 * this.sourire - 0.0075 * this.ronde)).add(V5.set(0, 0.0045 * this.sourire * (1 - this.levres * 0.6), 0)));
   }
 }

@@ -38,6 +38,10 @@ export interface Reponse {
   apres?: string;
   sujet?: string;
   attente?: Ordre[];
+  /** false : il n'a pas compris */
+  compris?: boolean;
+  /** la phrase nomme une marque du magasin */
+  marque?: boolean;
 }
 
 const FEMININ = /^(Chemise|Robe|Veste)$/;
@@ -71,7 +75,7 @@ const MOTS_TYPES: [RegExp, string][] = [
   [/ robes? | jupes? /, "Robe"],
   [/ vestes? | manteaux? | blousons? | parkas? /, "Veste"],
 ];
-const typeDans = (p: string): string | null => MOTS_TYPES.find(([r]) => r.test(p))?.[1] ?? null;
+export const typeDans = (p: string): string | null => MOTS_TYPES.find(([r]) => r.test(p))?.[1] ?? null;
 
 /** Ce que la reconnaissance vocale écrit parfois à la place d'une marque. */
 const SONS: Record<string, string> = {
@@ -117,7 +121,8 @@ const RANGS: [RegExp, number][] = [[/ premiere?s? | tout a gauche | plus a gauch
 const PIRE = / (pires?|plus mauvais|plus mauvaise|moins bons?|moins bonnes?|moins bien( notes?)?|moins bien notees?|moins ecolos?|moins ecologiques?|plus (polluante?s?|impactante?s?|sales?|mal notee?s?|d impact)|mal note(e|s|es)?) /;
 const MIEUX = / (meilleure?s?|mieux( notee?s?)?|plus (ecolos?|ecologiques?|propres?|verte?s?|responsables?|durables?)|moins (polluante?s?|impactante?s?|sales?|d impact)|bien note(e|s|es)?) /;
 const LETTRE = / (?:note|notee|notes|notees|classe|classee|lettre|grade|etiquette) ([abcde]) | un ([abce]) | une ([abcde]) /;
-const CELUI = / (celui|celle|ceux|ca|ce|cet|cette|le|la|l|lui) /;
+/** « décroche-le », « celui-ci », « ce vêtement » ; pas « décroche le gens », où un mot suit l'article */
+const CELUI = / (celui|celle|ceux|ca|ce (vetement|modele|truc)|cet (article|habit)|(le|la|l|les)( s il (te|vous) plait| maintenant| aussi| alors| svp| stp)? $)/;
 
 interface Choix {
   type: string | null;
@@ -177,7 +182,14 @@ export function comparaison(x: Article, y: Article): string {
 const VERITRACE = "VeriTrace est une application gratuite et sans compte. Tu scannes l'étiquette d'un vêtement et tu vois son vrai impact, noté de A à E, avec de meilleures alternatives.";
 const AIDE = "Tu peux me dire : emmène-moi aux jeans, décroche le T-shirt le mieux noté, compare avec le moins bon, pourquoi cette note, ou repose tout.";
 
+export const estOui = (t: string) => /^ (oui|ouais|ok|okay|d accord|vas y|allez|bien sur|volontiers|je veux bien|s il te plait|carrement|yes|pourquoi pas|exact|exactement|c est ca|voila) /.test(simplifier(t));
+export const estNon = (t: string) => /^ (non|nan|pas la peine|laisse tomber|ca ira|pas du tout) /.test(simplifier(t)) && simplifier(t).trim().split(" ").length <= 4;
+
 export function repondre(phrase: string, c: Contexte): Reponse {
+  const r = reagir(phrase, c);
+  return { ...r, marque: !!designer(simplifier(phrase), c).marque };
+}
+function reagir(phrase: string, c: Contexte): Reponse {
   const p = simplifier(phrase);
   const dit = (r: RegExp) => r.test(p);
   const trouver = (ean: string | null) => c.articles.find((a) => a.ean === ean) ?? null;
@@ -227,13 +239,13 @@ export function repondre(phrase: string, c: Contexte): Reponse {
   };
 
   // ── oui / non à ce qu'il vient de proposer
-  if (c.attente && dit(/^ (oui|ouais|ok|okay|d accord|vas y|allez|bien sur|volontiers|je veux bien|s il te plait|carrement|yes|pourquoi pas)( |$)/) && !choix.precis && !choix.type) {
+  if (c.attente && estOui(phrase) && !choix.precis && !choix.type) {
     const o = c.attente.find((x): x is { fais: "prendre"; ean: string } => x.fais === "prendre");
     const a = o && trouver(o.ean);
     if (a) return prendre(a);
     return { texte: "C'est parti.", geste: "oui", ordres: c.attente };
   }
-  if (dit(/^ (non|non merci|pas la peine|laisse tomber|ca ira) /) && p.trim().split(" ").length <= 4) return parler("Pas de souci. Dis-moi ce que tu veux voir.", "oui");
+  if (estNon(phrase)) return parler("Pas de souci. Dis-moi ce que tu veux voir.", "oui");
 
   // ── devant un public
   if (dit(/ (dis|dire|dites) (bonjour|salut|coucou) /) || dit(/ salue /)) return parler("Bonjour à toutes et à tous, et bienvenue au magasin VeriTrace !", "saluer");
@@ -297,6 +309,7 @@ export function repondre(phrase: string, c: Contexte): Reponse {
   if (dit(/ (que sais tu faire|tu sais faire quoi|qu est ce que tu (sais|peux) faire|tu peux faire quoi|aide moi|aide|comment ca marche|comment on fait|quoi te dire|que dire) /)) return parler(AIDE);
   if (dit(/ (greenwashing|green washing|blanchiment|ecoblanchiment) /)) return parler("Le greenwashing, c'est quand une marque se dit écologique sans le prouver. Ici, la note vient d'une méthode officielle, pas de la publicité.");
   if (dit(/ (caisse|payer mes|sortie du magasin) /)) return parler("Il n'y a pas de caisse ici : VeriTrace ne vend rien. Je suis là pour t'aider à choisir.", "non");
+  if (dit(/ (matieres?|tissus?|coton|polyester|composition|compose\w*|lavage|taille|tailles|pays|fabrique ou|made in|ou (est|sont) fabrique\w*) /) && !demande) return parler("Ça, je ne l'ai pas. Je connais la note, les points et le CO₂ de chaque vêtement.", "hausser");
   if (dit(/ (danse\w*|chante\w*|blague|saute\w*) /)) return parler("Ça, je ne sais pas faire. Mais je sais te trouver le jean qui pollue le moins.", "hausser");
   if (dit(/ (croire|confiance|ecobalyse|methode|calcule\w*|calcul|d ou vien\w*|source|sources|fiable|donnees|registre|officiel\w*) /)) return parler("Le coût environnemental est calculé avec Ecobalyse, la méthode officielle française, et déclaré par la marque au registre officiel. VeriTrace le compare, à poids égal, aux vêtements du même type, et ça donne la note de A à E.");
   if (dit(/ (paye|payer|payent|paient|sponsor\w*|partenaires?|publicite) /)) return parler("Aucune marque ne paie pour être ici, et aucune ne peut acheter sa note.", "non");
@@ -387,7 +400,7 @@ export function repondre(phrase: string, c: Contexte): Reponse {
   if (dit(/ (merci|super|parfait|genial|bravo|excellent|bien joue|cool|top) /)) return parler("Avec plaisir ! Tu veux voir autre chose ?", "oui");
   if (dit(/ (ca va|comment vas tu|comment tu vas|tu vas bien|la forme) /)) return parler("Très bien, merci ! Qu'est-ce que je te montre ?", "oui");
   if (dit(/ (bonjour|bonsoir|salut|hello|coucou|hey|yo|wesh|salam) /)) return parler("Salut, et bienvenue ! Dis-moi ce que tu cherches : un jean, une robe, le T-shirt le mieux noté…", "saluer");
-  return parler("Je n'ai pas compris. Essaie par exemple : emmène-moi aux jeans, ou décroche la robe la mieux notée.", "hausser");
+  return parler("Je n'ai pas compris. Essaie par exemple : emmène-moi aux jeans, ou décroche la robe la mieux notée.", "hausser", { compris: false });
 }
 
 /** Le texte tel que la voix doit le lire. */

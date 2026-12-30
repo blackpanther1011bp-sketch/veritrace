@@ -83,13 +83,15 @@ function Comparaison({ x, y }: { x: Article; y: Article }) {
 
 /** Ce qu'on peut lui dire maintenant. */
 function idees(p: EtatParole, tenus: number): string[] {
+  if (p.lecon) return [];
   if (p.question) return ["Oui, vas-y", "Non merci"];
   if (tenus === 2) return ["Lequel est le mieux ?", "Pourquoi cette note ?", "Repose tout"];
   if (tenus === 1) return ["Compare avec le moins bon", "Pourquoi cette note ?", "Raccroche-le"];
   return ["Emmène-moi aux jeans", "Décroche le T-shirt le mieux noté", "Que sais-tu faire ?"];
 }
 
-function Discussion({ parole, tenus, demander, micro }: { parole: EtatParole; tenus: number; demander: (t: string) => void; micro: () => void }) {
+function Discussion({ parole, tenus, demander, micro, lecon }: { parole: EtatParole; tenus: number; demander: (t: string) => void; micro: () => void; lecon: (oui: boolean) => void }) {
+  const attend = parole.ecoute && !parole.pret;
   const [texte, setTexte] = useState("");
   const envoyer = (e: FormEvent) => {
     e.preventDefault();
@@ -104,6 +106,11 @@ function Discussion({ parole, tenus, demander, micro }: { parole: EtatParole; te
         </p>
       )}
       <div className="magasin-idees">
+        {parole.lecon && (
+          <button type="button" onClick={() => lecon(false)}>
+            Arrêter la leçon
+          </button>
+        )}
         {idees(parole, tenus).map((t) => (
           <button key={t} type="button" onClick={() => demander(t)}>
             {t}
@@ -112,24 +119,33 @@ function Discussion({ parole, tenus, demander, micro }: { parole: EtatParole; te
       </div>
       <form onSubmit={envoyer}>
         {saitEcouter() && (
-          <button type="button" className="magasin-micro" aria-pressed={parole.ecoute} onClick={micro}>
+          <button type="button" className="magasin-micro" aria-pressed={parole.ecoute} data-attend={attend || undefined} onClick={micro}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <path d="M12 14.5a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v5.1a3.2 3.2 0 0 0 3.2 3.2Zm6-3.4a6 6 0 0 1-12 0M12 17.2V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            {parole.ecoute ? "Je t'écoute" : "Parler"}
+            {!parole.ecoute ? "Parler" : parole.pret ? "Je t'écoute" : parole.parle ? "Le couper" : "Un instant…"}
           </button>
         )}
         <input
           value={parole.entendu || texte}
           onChange={(e) => setTexte(e.target.value)}
-          placeholder={parole.ecoute ? "Parle, il t'entend…" : "Dis-lui quoi faire, ou pose une question"}
+          placeholder={parole.pret ? "Parle, il t'entend…" : attend ? "Attends qu'il ait fini" : "Dis-lui quoi faire, ou pose une question"}
           aria-label="Ce que tu veux dire au guide"
           enterKeyHint="send"
           maxLength={160}
         />
         <button type="submit">Envoyer</button>
       </form>
-      {parole.ecoute && <p className="magasin-vie-privee">{parole.surPlace ? "Ta voix est transcrite sur cet appareil : rien ne part." : "Ta voix est transcrite par le service vocal de ton navigateur. VeriTrace n'enregistre rien."}</p>}
+      {parole.ecoute && (
+        <p className="magasin-vie-privee">
+          {parole.surPlace ? "Ta voix est transcrite sur cet appareil : rien ne part." : "Ta voix est transcrite par le service vocal de ton navigateur. VeriTrace n'enregistre rien."}
+          {!parole.lecon && (
+            <button type="button" onClick={() => lecon(true)}>
+              Il te comprend mal ? Apprends-lui ta voix
+            </button>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -385,7 +401,7 @@ export default function MagasinScreen() {
               <p>{insecable(parole.bulle)}</p>
             </div>
           )}
-          <Discussion parole={parole} tenus={(droite ? 1 : 0) + (gauche ? 1 : 0)} demander={demander} micro={() => conversation.current?.micro()} />
+          <Discussion parole={parole} tenus={(droite ? 1 : 0) + (gauche ? 1 : 0)} demander={demander} micro={() => conversation.current?.micro()} lecon={(oui) => (oui ? conversation.current?.apprendre() : conversation.current?.arreterLecon())} />
           <p className="magasin-mention">Notes et points : registre officiel et VeriTrace. Photos d'illustration.</p>
         </>
       ) : (

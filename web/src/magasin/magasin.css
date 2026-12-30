@@ -50,10 +50,13 @@
 .magasin-discussion form button { flex: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: #2b4a3b; color: #fff; font: 700 16px var(--font-display); }
 .magasin-discussion .magasin-micro { display: flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; background: #4fe39a; color: #0d1c14; }
 .magasin-micro[aria-pressed="true"] { background: #ff8a65; animation: magasin-ecoute 1.4s ease-in-out infinite; }
+/* il parle, ou le micro s'ouvre : ce n'est pas encore à toi */
+.magasin-discussion .magasin-micro[data-attend] { background: #6f8a7c; color: #fff; animation: none; }
 @keyframes magasin-ecoute { 50% { box-shadow: 0 0 0 9px rgba(255, 138, 101, 0.28); } }
 .magasin-souci, .magasin-vie-privee { margin: 0; padding: 8px 14px; border-radius: 12px; font-size: 14.5px; line-height: 1.35; text-align: center; }
 .magasin-souci { background: #5c2a22; color: #fff; }
 .magasin-vie-privee { padding: 5px 12px; background: rgba(10, 24, 16, 0.8); color: #d9efe3; font-size: 13.5px; }
+.magasin-vie-privee button { min-height: 32px; margin-left: 8px; padding: 0 4px; border: 0; background: none; color: #7df0b8; font: 600 13.5px var(--font-display); text-decoration: underline; text-underline-offset: 3px; }
 .magasin-mention { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: 12.5px; color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; }
 /* touche H : l'image seule, pour filmer. La mention des photos reste. */
 .magasin-epure :is(.magasin-boutons, .magasin-rayons, .magasin-mains, .magasin-discussion) { display: none; }
