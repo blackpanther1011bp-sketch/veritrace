@@ -164,28 +164,39 @@ function adoucir(source: HTMLCanvasElement): HTMLCanvasElement {
   return t;
 }
 
+/** 0 avant a, 1 après b, en pente douce entre les deux. */
+const pente = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 function decor({ l, h }: Cadre): HTMLCanvasElement {
   const t = toile(l + 2 * MARGE, h);
   const c = t.getContext("2d")!;
   const L = t.width;
-  const mur = c.createRadialGradient(L / 2, h * 0.42, 0, L / 2, h * 0.42, L * 0.62);
-  for (const [p, x] of [[0, "#6a9c80"], [0.38, "#3d6d54"], [0.72, "#1f4533"], [1, "#11281c"]] as const) mur.addColorStop(p, x);
-  c.fillStyle = mur;
-  c.fillRect(0, 0, L, h);
-  // cône de lumière : des tranches très légères, de plus en plus étroites, font un bord flou
-  for (let i = 0; i < 26; i++) {
-    const w = 1 - i / 34;
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "rgba(255,238,196,.034)");
-    g.addColorStop(1, "rgba(255,238,196,.004)");
-    c.fillStyle = g;
-    c.beginPath();
-    c.moveTo(L / 2 - 90 * w, 0);
-    c.lineTo(L / 2 + 90 * w, 0);
-    c.lineTo(L / 2 + L * 0.36 * w, h);
-    c.lineTo(L / 2 - L * 0.36 * w, h);
-    c.fill();
+  // Mur et cône de lumière calculés point par point, avec un grain d'une demi-teinte : empilés en dégradés transparents,
+  // ils laissaient des bandes visibles sur certaines cartes graphiques.
+  const mur = [[106, 156, 128], [61, 109, 84], [31, 69, 51], [17, 40, 28]];
+  const bornes = [0, 0.38, 0.72, 1];
+  const image = c.createImageData(L, h);
+  for (let y = 0, n = 0; y < h; y++) {
+    const demi = 62 + (L * 0.33 - 62) * (y / h);
+    const force = 0.6 * (1 - 0.86 * (y / h));
+    for (let x = 0; x < L; x++, n += 4) {
+      const [dx, dy] = [x - L / 2, y - h * 0.42];
+      const d = Math.min(0.9999, Math.hypot(dx, dy) / (L * 0.62));
+      const k = d < bornes[1] ? 0 : d < bornes[2] ? 1 : 2;
+      const m = (d - bornes[k]) / (bornes[k + 1] - bornes[k]);
+      const spot = force * (1 - pente(demi * 0.35, demi * 1.25, Math.abs(dx)));
+      const grain = Math.random() * 1.6 - 0.8;
+      for (let i = 0; i < 3; i++) {
+        const base = mur[k][i] + (mur[k + 1][i] - mur[k][i]) * m;
+        image.data[n + i] = base + ([255, 238, 196][i] - base) * spot + grain;
+      }
+      image.data[n + 3] = 255;
+    }
   }
+  c.putImageData(image, 0, 0);
   const sol = h * 0.885;
   const bois = c.createLinearGradient(0, sol, 0, h);
   bois.addColorStop(0, "#5d4229");
