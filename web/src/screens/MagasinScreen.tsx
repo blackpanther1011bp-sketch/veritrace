@@ -280,7 +280,10 @@ export default function MagasinScreen() {
           const large = cote > marge;
           b.dataset.cote = large ? "gauche" : "haut";
           b.style.left = `${Math.max(marge, Math.min(l - b.offsetWidth - marge, large ? cote : x - b.offsetWidth / 2))}px`;
-          b.style.top = `${Math.max(l > 700 ? 74 : 122, large ? y - b.offsetHeight * 0.45 : y - b.offsetHeight - 0.13 * t.clientHeight)}px`;
+          // au-dessus de sa main et du vêtement qu'il tient, sous le bandeau de comparaison
+          const g = page.current?.querySelector<HTMLElement>(".magasin-gain");
+          const plafond = Math.max(l > 1240 ? 74 : 122, g?.offsetHeight ? g.offsetTop + g.offsetHeight + 8 : 0);
+          b.style.top = `${Math.max(plafond, large ? y - b.offsetHeight * 0.72 : y - b.offsetHeight - 0.13 * t.clientHeight)}px`;
         }
         requestAnimationFrame(boucle);
       };

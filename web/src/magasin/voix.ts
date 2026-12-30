@@ -61,6 +61,15 @@ export class Voix {
     x.debut();
     this.onParle(true);
     if (!voix) return;
+    // certains navigateurs annoncent des voix mais ne disent rien : la phrase « finit » sans avoir commencé.
+    // On garde alors la bulle et les lèvres le temps de la lire.
+    let entendue = false;
+    const finie = () => {
+      if (entendue) return fin();
+      if (clos || this.enCours?.fin !== fin) return;
+      window.clearTimeout(this.enCours.minuteur);
+      this.enCours.minuteur = window.setTimeout(fin, duree);
+    };
     // une phrase à la fois : les longs textes sont parfois coupés par le navigateur
     const phrases = lu.match(/[^.!?…]+[.!?…]*/g) ?? [lu];
     phrases.forEach((p, i) => {
@@ -69,7 +78,8 @@ export class Voix {
       u.lang = voix.lang;
       u.rate = 1.06;
       u.pitch = 0.96;
-      if (i === phrases.length - 1) u.onend = u.onerror = fin;
+      u.onstart = () => (entendue = true);
+      if (i === phrases.length - 1) u.onend = u.onerror = finie;
       window.speechSynthesis.speak(u);
     });
   }

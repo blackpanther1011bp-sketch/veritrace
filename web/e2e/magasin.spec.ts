@@ -131,6 +131,23 @@ test("on lui parle : le micro ne s'ouvre que sur appui, il comprend et il propos
   expect(erreurs).toEqual([]);
 });
 
+test("un navigateur qui annonce une voix sans rien dire : la bulle reste le temps de lire", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.SpeechSynthesisUtterance = class {
+      onend: (() => void) | null = null;
+      constructor(readonly text: string) {}
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [{ name: "Microsoft Paul - French (France)", lang: "fr-FR" }], cancel: () => undefined, speak: (u: { onend: (() => void) | null }) => setTimeout(() => u.onend?.(), 1) } });
+  });
+  await entrer(page);
+  await expect(bulle(page)).toContainText("bienvenue");
+  await page.waitForTimeout(1500);
+  const parle = () => page.evaluate(() => (window as unknown as { __magasin: { corps: { parle: boolean } } }).__magasin.corps.parle);
+  expect(await parle()).toBe(true);
+  await expect.poll(parle, { timeout: 15_000 }).toBe(false);
+});
+
 test("la page d'essai n'a pas de lien dans l'application", async ({ page }) => {
   await simulerSupabase(page);
   for (const adresse of ["/", "/#/boutique", "/#/a-propos"]) {

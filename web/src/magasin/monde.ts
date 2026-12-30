@@ -626,6 +626,12 @@ export class Magasin {
     return r.d < 1.9 ? r.x.type : null;
   }
 
+  /** Il se retourne vite, mais jamais d'un coup : un demi-tour prend une bonne demi-seconde. */
+  private pivoter(but: number, dt: number, vif: number) {
+    const e = ecart(this.cap, but) * Math.min(1, dt * vif);
+    this.cap += THREE.MathUtils.clamp(e, -5.5 * dt, 5.5 * dt);
+  }
+
   private marcher(dt: number) {
     const { x, y, vite } = this.commande;
     // pendant un geste, c'est le geste qui le déplace
@@ -636,7 +642,7 @@ export class Magasin {
       this.vise = null;
       this.auBout = null;
       const but = this.vue.cap + Math.atan2(-x, y);
-      this.cap += ecart(this.cap, but) * Math.min(1, dt * 9);
+      this.pivoter(but, dt, 9);
       voulue = VITESSE * force * (vite ? 1.75 : 1);
       // la caméra revient doucement derrière lui ; à peine s'il part de côté, sinon il tournerait en rond
       if (this.vue.libre <= 0) this.vue.cap += ecart(this.vue.cap, this.cap) * Math.min(1, dt * (0.3 + 1.2 * Math.max(0, y)));
@@ -646,14 +652,14 @@ export class Magasin {
       if (d < (this.route.length > 1 ? 0.18 : 0.05)) this.route.shift();
       else {
         const e = ecart(this.cap, Math.atan2(q.x - this.pos.x, q.z - this.pos.z));
-        this.cap += e * Math.min(1, dt * 8);
+        this.pivoter(this.cap + e, dt, 8);
         const reste = this.route.length > 1 ? 9 : d;
         voulue = Math.min(VITESSE * 1.5, 0.35 + reste * 2.2) * Math.max(0.15, Math.cos(Math.min(1.4, Math.abs(e))));
       }
       if (this.vue.libre <= 0) this.vue.cap += ecart(this.vue.cap, this.cap) * Math.min(1, dt * 2.2);
     } else if (this.auBout !== null) {
       const e = ecart(this.cap, this.auBout);
-      this.cap += e * Math.min(1, dt * 7);
+      this.pivoter(this.cap + e, dt, 7);
       const biais = this.auBout + 0.42;
       if (this.vue.libre <= 0 && !this.montre) this.vue.cap += ecart(this.vue.cap, biais) * Math.min(1, dt * 2.6);
       if (Math.abs(e) < 0.02 && (this.montre || Math.abs(ecart(this.vue.cap, biais)) < 0.03)) this.auBout = null;
