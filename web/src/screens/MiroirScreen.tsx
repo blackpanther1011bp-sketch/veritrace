@@ -162,12 +162,14 @@ export default function MiroirScreen() {
         // mains de l'image en cours ; vidées après usage : sur un ordinateur lent, un squelette en retard découperait à côté
         let filmees: MainFilmee[] = [];
         // lumière : mesurée quelques fois par seconde sur une image minuscule, corrigée en douceur
-        const feuille = (l: number, h: number, lue = false) => {
+        // tout reste dans la carte graphique (willReadFrequently: false) : seules deux images de 64 × 36 en sont relues, sinon
+        // chaque image entière en ressortait et le miroir perdait un tiers de sa vitesse
+        const feuille = (l: number, h: number) => {
           const t = document.createElement("canvas");
           [t.width, t.height] = [l, h];
-          return t.getContext("2d", { willReadFrequently: lue })!;
+          return t.getContext("2d", { willReadFrequently: false })!;
         };
-        const [petite, decoupe] = [feuille(64, 36, true), feuille(64, 36, true)];
+        const [petite, decoupe] = [feuille(64, 36), feuille(64, 36)];
         // ce que voient les deux moteurs : une image éclaircie s'il fait sombre. Petite pour le contour (son modèle travaille en
         // 256 × 144, une grande image y perd les bras), plus fine pour les doigts.
         const forme = video.videoHeight / video.videoWidth || 9 / 16;
@@ -183,7 +185,14 @@ export default function MiroirScreen() {
             t.clearRect(0, 0, 64, 36);
             t.drawImage(source, 0, 0, 64, 36);
           }
-          const m = mesurerLumiere(petite.getImageData(0, 0, 64, 36).data, decoupe.getImageData(0, 0, 64, 36).data, 64);
+          const opaque = decoupe.getImageData(0, 0, 64, 36).data;
+          const m = mesurerLumiere(petite.getImageData(0, 0, 64, 36).data, opaque, 64);
+          let [somme, poids] = [0, 0];
+          for (let i = 0; i < 64 * 36; i++) {
+            somme += ((i % 64) + 0.5) * opaque[i * 4 + 3];
+            poids += opaque[i * 4 + 3];
+          }
+          if (poids > 64 * 36 * 2) scene.regarder(versScene({ x: somme / poids / 64, y: 0.5 }, taille(), cadre).x);
           if (m) {
             jour += (contreJour(m) - jour) * 0.25;
             nuit += (tropSombre(m.visage) - nuit) * 0.25;

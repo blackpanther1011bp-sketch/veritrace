@@ -210,19 +210,11 @@ export class Scene {
   poserPersonne(p: HTMLCanvasElement | null) {
     this.personne = p;
     if (!p) return;
-    const c = this.ombrePersonne.getContext("2d", { willReadFrequently: true })!;
+    const c = this.ombrePersonne.getContext("2d")!;
     const { width: l, height: h } = this.ombrePersonne;
     c.globalCompositeOperation = "source-over";
     c.clearRect(0, 0, l, h);
     c.drawImage(p, 0, 0, l, h);
-    // où est la personne ? le décor glisse un peu dans l'autre sens, comme quand on bouge devant une vitre
-    const px = c.getImageData(0, 0, l, h).data;
-    let [somme, poids] = [0, 0];
-    for (let i = 3, n = 0; i < px.length; i += 16, n += 4) {
-      somme += (n % l) * px[i];
-      poids += px[i];
-    }
-    if (poids > l * h * 2) this.regardVoulu = somme / poids / l - 0.5;
     c.globalCompositeOperation = "source-in";
     c.fillStyle = "#04120a";
     c.fillRect(0, 0, l, h);
@@ -234,6 +226,11 @@ export class Scene {
       f.drawImage(source, 0, 0, t.width, t.height);
       return t;
     }, this.ombrePersonne);
+  }
+
+  /** Où est la personne (abscisse dans la scène) : le décor glisse un peu dans l'autre sens, comme quand on bouge devant une vitre. */
+  regarder(x: number) {
+    this.regardVoulu = Math.min(0.5, Math.max(-0.5, x / this.cadre.l - 0.5));
   }
 
   /** Mains vues par la caméra, déjà en pixels de la scène. */
