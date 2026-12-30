@@ -68,6 +68,7 @@ export type Route =
   | { name: "team" }
   | { name: "studies" }
   | { name: "studyPro" }
+  | { name: "mirror" }
   | { name: "passport"; id: string }
   | { name: "manage"; id: string; key: string }
   | { name: "legal"; page: "confidentialite" | "mentions-legales" | "conditions" };
@@ -105,6 +106,7 @@ export function parseRoute(fullPath: string): Route {
   }
   if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean)) return { name: "passport", id: ean };
   if (parts[0] === "ar") return { name: "ar" };
+  if (parts[0] === "miroir") return { name: "mirror" };
   if (parts[0] === "confidentialite" || parts[0] === "mentions-legales" || parts[0] === "conditions") return { name: "legal", page: parts[0] };
   return { name: "scan" };
 }

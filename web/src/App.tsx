@@ -33,6 +33,8 @@ const EquipeScreen = lazy(() => import("./screens/EquipeScreen"));
 // Tableau des études anonymes de l'équipe (graphiques), chargé à part
 const EtudesScreen = lazy(() => import("./screens/EtudesScreen"));
 // Étude vue par un professionnel (démonstration réservée à l'équipe tant qu'elle n'est pas publiée), chargée à part
+// essai du miroir : moteurs de suivi chargés seulement ici, page sans lien depuis l'application
+const MiroirScreen = lazy(() => import("./screens/MiroirScreen"));
 const EtudeProScreen = lazy(() => import("./screens/EtudeProScreen"));
 
 // QR code imprimé sur une étiquette (GS1 Digital Link : https://…/01/<GTIN>?passeport=…), ouvert avec
@@ -64,13 +66,14 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   // page réservée à l'équipe, en français seulement : même titre que la page Équipe
   studies: "title.team",
   studyPro: "title.team",
+  mirror: "title.selection",
   passport: "title.passport",
   manage: "title.manage",
   legal: "title.legal",
 };
 
 /** Pages où la question de l'accord n'est pas posée : informations légales (à lire avant de répondre) et équipe. */
-const SANS_QUESTION = new Set<ReturnType<typeof parseRoute>["name"]>(["legal", "team", "studies", "studyPro"]);
+const SANS_QUESTION = new Set<ReturnType<typeof parseRoute>["name"]>(["legal", "team", "studies", "studyPro", "mirror"]);
 
 export default function App() {
   const path = useRoute();
@@ -144,6 +147,12 @@ function Ecran({ path }: { path: string }) {
       return (
         <Suspense fallback={<div className="screen" />}>
           <EtudeProScreen />
+        </Suspense>
+      );
+    case "mirror":
+      return (
+        <Suspense fallback={<div className="screen" />}>
+          <MiroirScreen />
         </Suspense>
       );
     case "passport":

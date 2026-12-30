@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
+import { copieMiroir } from "./scripts/copy-miroir.mjs";
 import { copieMoteurOcr } from "./scripts/copy-ocr.mjs";
 
 // En-têtes de sécurité de production (vercel.json), appliqués aussi à `vite preview` pour les tester en local
@@ -37,7 +38,7 @@ export default defineConfig({
   preview: { headers: securityHeaders },
   // copieMoteurOcr : moteur de lecture d'étiquettes servi par le site lui-même (dist/ocr)
   // Sentry en dernier (consigne de l'extension)
-  plugins: [react(), copieMoteurOcr(), ...sentryPlugins],
+  plugins: [react(), copieMoteurOcr(), copieMiroir(), ...sentryPlugins],
   build: {
     target: "es2020",
     // le décodeur de codes-barres (WebAssembly) est servi depuis notre propre domaine

@@ -1,0 +1,79 @@
+/* Le miroir (essai) : plein écran, tout se lit de loin (vidéoprojecteur). */
+.miroir { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #0d1c14; color: #fff; }
+.miroir-scene { display: block; width: 100%; height: 100%; object-fit: fill; touch-action: none; cursor: none; }
+.miroir-scene[hidden] { display: none; }
+.miroir-haut { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; pointer-events: none; }
+.miroir-logo { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 20px var(--font-display); color: #fff; }
+.miroir-haut .miroir-logo { padding: 6px 14px 6px 10px; border-radius: 12px; background: rgba(10, 24, 16, 0.62); }
+.miroir-boutons { display: flex; gap: 8px; pointer-events: auto; }
+.miroir-boutons button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(10, 24, 16, 0.72); color: #fff; font: 600 15px var(--font-display); }
+.miroir :is(button):focus-visible { outline: 3px solid #4fe39a; outline-offset: 2px; }
+/* l'étiquette ouverte : celle du cintre, en grand ; --k suit la taille de l'écran */
+.miroir { --k: 1; }
+.miroir-etiquette {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  align-items: center;
+  width: 280px;
+  padding: 26px 18px 16px;
+  color: #14281e;
+  background: linear-gradient(135deg, #fbf8f0, #ddd8ca);
+  clip-path: polygon(0 26px, 36% 0, 64% 0, 100% 26px, 100% 100%, 0 100%);
+  transform: translate(-50%, 0) scale(var(--k)) rotate(-2.5deg);
+  transform-origin: 50% 0;
+  animation: miroir-ouvre 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+  pointer-events: none;
+}
+@keyframes miroir-ouvre { from { transform: translate(-50%, -20%) scale(calc(var(--k) * 0.35)) rotate(-9deg); opacity: 0; } }
+.miroir-oeillet { position: absolute; top: 7px; left: 50%; width: 15px; height: 15px; margin-left: -8px; border-radius: 50%; border: 3px solid #b9b29f; background: #1f4533; }
+.miroir-etiquette p { margin: 0; }
+.miroir-marque { font: 700 21px/1.15 var(--font-display); }
+.miroir-type { font-size: 16px; color: #4b5d53; }
+.miroir-points { font: 700 20px/1.3 var(--font-display); }
+.miroir-echelle { grid-column: 1 / -1; display: flex; gap: 5px; margin-top: 8px; }
+.miroir-echelle span { flex: 1; height: 7px; border-radius: 3px; }
+.miroir-gain {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--k) * 158px);
+  transform: translateX(-50%) scale(var(--k));
+  transform-origin: 50% 100%;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 460px;
+  padding: 14px 28px 16px;
+  border-radius: 20px;
+  background: #1f6b49;
+  text-align: center;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  animation: miroir-gain 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes miroir-gain { from { transform: translateX(-50%) translateY(30px) scale(var(--k)); opacity: 0; } }
+.miroir-gain strong { font: 700 34px/1.1 var(--font-display); letter-spacing: -0.02em; }
+.miroir-gain span { font-size: 18px; color: #d9efe3; text-wrap: balance; }
+.miroir-aide { position: absolute; left: 50%; top: 14px; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 0; width: max-content; max-width: 60%; margin: 0; padding: 9px 18px; border-radius: 14px; background: rgba(10, 24, 16, 0.76); font: 600 18px/1.3 var(--font-display); text-align: center; }
+.miroir-mention { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.82); text-shadow: 0 1px 3px #000; }
+/* touche H : l'image seule, pour filmer. La mention des photos reste. */
+.miroir-epure :is(.miroir-boutons, .miroir-aide) { display: none; }
+.miroir-accueil { height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 16px; max-width: 620px; margin: 0 auto; padding: 32px 24px; }
+.miroir-accueil h1 { margin: 6px 0 0; font: 700 clamp(44px, 8vw, 76px)/1 var(--font-display); letter-spacing: -0.04em; }
+.miroir-chapeau { margin: 0; font-size: 21px; line-height: 1.4; color: #d9e5dd; }
+.miroir-ouvrir { min-height: 58px; padding: 0 30px; border: 0; border-radius: 16px; background: #4fe39a; color: #0d1c14; font: 700 19px var(--font-display); }
+.miroir-ouvrir:disabled { background: #7fa892; }
+.miroir-sans { min-height: 44px; padding: 0; border: 0; background: none; color: #d9efe3; font: 600 16px var(--font-display); text-decoration: underline; text-underline-offset: 4px; }
+.miroir-accueil ul { margin: 0; padding-left: 20px; color: #b9cabf; line-height: 1.55; }
+.miroir-erreur { margin: 0; padding: 12px 16px; border-radius: 12px; background: #fbe6df; color: #7a2413; font-weight: 600; }
+.miroir-tourner { display: none; margin: 0; padding: 12px 16px; border-radius: 12px; background: #24473a; line-height: 1.45; }
+@media (orientation: portrait) {
+  .miroir-tourner { display: block; }
+  .miroir-ouvrir, .miroir-ouvrir + .miroir-sans { display: none; }
+}
+@media (max-width: 720px) {
+  .miroir-mention { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miroir-etiquette, .miroir-gain { animation: none; }
+}
