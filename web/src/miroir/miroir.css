@@ -7,6 +7,9 @@
 .miroir-haut .miroir-logo { padding: 6px 14px 6px 10px; border-radius: 12px; background: rgba(10, 24, 16, 0.62); }
 .miroir-boutons { display: flex; gap: 8px; pointer-events: auto; }
 .miroir-boutons button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(10, 24, 16, 0.72); color: #fff; font: 600 15px var(--font-display); }
+.miroir-lumiere { display: flex; align-items: center; border-radius: 12px; background: rgba(10, 24, 16, 0.72); font: 600 15px var(--font-display); }
+.miroir-boutons .miroir-lumiere button { padding: 0 15px; background: none; font-size: 21px; }
+.miroir-lumiere button:disabled { opacity: 0.35; }
 .miroir :is(button):focus-visible { outline: 3px solid #4fe39a; outline-offset: 2px; }
 /* l'étiquette ouverte : celle du cintre, en grand ; --k suit la taille de l'écran */
 .miroir { --k: 1; }
@@ -54,7 +57,7 @@
 @keyframes miroir-gain { from { transform: translateX(-50%) translateY(30px) scale(var(--k)); opacity: 0; } }
 .miroir-gain strong { font: 700 34px/1.1 var(--font-display); letter-spacing: -0.02em; }
 .miroir-gain span { font-size: 18px; color: #d9efe3; text-wrap: balance; }
-.miroir-aide { position: absolute; left: 50%; top: 14px; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 0; width: max-content; max-width: 60%; margin: 0; padding: 9px 18px; border-radius: 14px; background: rgba(10, 24, 16, 0.76); font: 600 18px/1.3 var(--font-display); text-align: center; }
+.miroir-aide { position: absolute; left: 50%; top: 14px; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 0; width: max-content; max-width: 44%; margin: 0; padding: 9px 18px; border-radius: 14px; background: rgba(10, 24, 16, 0.76); font: 600 18px/1.3 var(--font-display); text-align: center; }
 .miroir-mention { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.82); text-shadow: 0 1px 3px #000; }
 /* touche H : l'image seule, pour filmer. La mention des photos reste. */
 .miroir-epure :is(.miroir-boutons, .miroir-aide) { display: none; }

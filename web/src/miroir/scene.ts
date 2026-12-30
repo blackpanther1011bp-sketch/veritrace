@@ -1,4 +1,4 @@
-// Le miroir, image par image : la boutique, les vêtements derrière, la personne, puis ceux qu'elle tient ou qui pendent
+// Le miroir, image par image : la boutique (décor calculé en 3D, public/miroir/boutique.webp), les vêtements derrière, la personne, puis ceux qu'elle tient ou qui pendent
 // devant elle. L'ordre des couches et leur léger décalage quand on bouge donnent la profondeur.
 import { GRADE_COLOR, GRADES } from "../lib/grades";
 import type { Grade } from "../lib/types";
@@ -12,12 +12,14 @@ const APPUI = { x: 120, y: 13 };
 const HAUTEUR = 0.47;
 /** hauteur de la petite barre du premier plan, plus près de nous que la personne */
 const DEVANT = 0.6;
+/** hauteur de la barre dans le décor (part de la hauteur) et forme de l'image */
+const BARRE = 0.088;
+const FORME = 2.4;
 const MARGE = 60;
 
 interface Piece {
   v: VetementMiroir;
   net: HTMLCanvasElement;
-  flou: HTMLCanvasElement | null;
   ombre: HTMLCanvasElement;
   /** point d'appui du crochet, en pixels de la scène */
   x: number;
@@ -99,9 +101,12 @@ function etiquette(c: CanvasRenderingContext2D, grade: Grade, pinces: boolean) {
   c.restore();
 }
 
-function vetementSurCintre(v: VetementMiroir, photo: HTMLImageElement, k: number): HTMLCanvasElement {
-  const t = toile(240 * k + 2 * MARGE, 320 * k + 2 * MARGE);
+/** `d` : points réels de l'écran par point de la scène ; sans lui, tout serait agrandi, donc flou. */
+function vetementSurCintre(v: VetementMiroir, photo: HTMLImageElement, k: number, d: number): HTMLCanvasElement {
+  const t = toile((240 * k + 2 * MARGE) * d, (320 * k + 2 * MARGE) * d);
   const c = t.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  c.scale(d, d);
   c.translate(MARGE, MARGE);
   c.scale(k, k);
   const acier = c.createLinearGradient(104, 8, 136, 46);
@@ -153,77 +158,10 @@ function ombreDe(source: HTMLCanvasElement, flou: number): HTMLCanvasElement {
   return t;
 }
 
-/** Un peu hors du point : ce qui pend tout près de nous n'est jamais net sur une vraie photo. */
-function adoucir(source: HTMLCanvasElement): HTMLCanvasElement {
-  const petit = toile(source.width / 2, source.height / 2);
-  const p = petit.getContext("2d")!;
-  p.imageSmoothingQuality = "high";
-  p.drawImage(source, 0, 0, petit.width, petit.height);
-  const t = toile(source.width, source.height);
-  t.getContext("2d")!.drawImage(petit, 0, 0, t.width, t.height);
-  return t;
-}
-
-/** 0 avant a, 1 après b, en pente douce entre les deux. */
-const pente = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-function decor({ l, h }: Cadre): HTMLCanvasElement {
-  const t = toile(l + 2 * MARGE, h);
-  const c = t.getContext("2d")!;
-  const L = t.width;
-  // Mur et cône de lumière calculés point par point, avec un grain d'une demi-teinte : empilés en dégradés transparents,
-  // ils laissaient des bandes visibles sur certaines cartes graphiques.
-  const mur = [[106, 156, 128], [61, 109, 84], [31, 69, 51], [17, 40, 28]];
-  const bornes = [0, 0.38, 0.72, 1];
-  const image = c.createImageData(L, h);
-  for (let y = 0, n = 0; y < h; y++) {
-    const demi = 62 + (L * 0.33 - 62) * (y / h);
-    const force = 0.6 * (1 - 0.86 * (y / h));
-    for (let x = 0; x < L; x++, n += 4) {
-      const [dx, dy] = [x - L / 2, y - h * 0.42];
-      const d = Math.min(0.9999, Math.hypot(dx, dy) / (L * 0.62));
-      const k = d < bornes[1] ? 0 : d < bornes[2] ? 1 : 2;
-      const m = (d - bornes[k]) / (bornes[k + 1] - bornes[k]);
-      const spot = force * (1 - pente(demi * 0.35, demi * 1.25, Math.abs(dx)));
-      const grain = Math.random() * 1.6 - 0.8;
-      for (let i = 0; i < 3; i++) {
-        const base = mur[k][i] + (mur[k + 1][i] - mur[k][i]) * m;
-        image.data[n + i] = base + ([255, 238, 196][i] - base) * spot + grain;
-      }
-      image.data[n + 3] = 255;
-    }
-  }
-  c.putImageData(image, 0, 0);
-  const sol = h * 0.885;
-  const bois = c.createLinearGradient(0, sol, 0, h);
-  bois.addColorStop(0, "#5d4229");
-  bois.addColorStop(1, "#2c1f13");
-  c.fillStyle = bois;
-  c.fillRect(0, sol, L, h - sol);
-  c.strokeStyle = "rgba(0,0,0,.3)";
-  c.lineWidth = 1.5;
-  for (let i = -9; i <= 9; i++) {
-    c.beginPath();
-    c.moveTo(L / 2 + i * 96, sol);
-    c.lineTo(L / 2 + i * 128, h);
-    c.stroke();
-  }
-  c.fillStyle = "#0f2418";
-  c.fillRect(0, sol - 7, L, 7);
-  return t;
-}
-
-function barre(c: CanvasRenderingContext2D, l: number, y: number, e: number, x0 = 0) {
+/** La petite barre du premier plan ; celle du fond est dans le décor. */
+function barre(c: CanvasRenderingContext2D, l: number, y: number, e: number, x0: number) {
   const g = c.createLinearGradient(0, y - e / 2, 0, y + e / 2);
   for (const [p, x] of [[0, "#fff3d2"], [0.38, "#c79f5c"], [0.78, "#6f4f22"], [1, "#a9823f"]] as const) g.addColorStop(p, x);
-  const o = c.createLinearGradient(0, y + e * 0.5, 0, y + e * 3.4);
-  for (const [p, x] of [[0, 0.26], [0.4, 0.16], [1, 0]]) o.addColorStop(p, `rgba(0,0,0,${x})`);
-  c.fillStyle = o;
-  // la petite barre du premier plan est loin du mur : pas d'ombre
-  if (!x0) c.fillRect(0, y, l, e * 3.4);
   c.fillStyle = g;
   c.beginPath();
   c.roundRect(x0, y - e / 2, l, e, e / 2);
@@ -233,7 +171,8 @@ function barre(c: CanvasRenderingContext2D, l: number, y: number, e: number, x0 
 export class Scene {
   private c: CanvasRenderingContext2D;
   private cadre: Cadre;
-  private fond: HTMLCanvasElement;
+  private fond: HTMLImageElement;
+  private densite: number;
   private pieces: Piece[] = [];
   private mains: Etat[] = [0, 1, 2].map(() => ({ main: null, lisseurs: null, perdue: 9, vise: null, survol: 0, choix: null, oubli: 0 }));
   private personne: HTMLCanvasElement | null = null;
@@ -246,22 +185,25 @@ export class Scene {
   /** étiquettes ouvertes, de gauche à droite : appelé seulement quand elles changent */
   onOuvertes: (o: Ouverte[]) => void = () => undefined;
 
-  constructor(cible: HTMLCanvasElement, cadre: Cadre, vetements: VetementMiroir[], photos: HTMLImageElement[]) {
+  constructor(cible: HTMLCanvasElement, cadre: Cadre, densite: number, vetements: VetementMiroir[], photos: HTMLImageElement[], fond: HTMLImageElement) {
     this.cadre = cadre;
-    cible.width = cadre.l;
-    cible.height = cadre.h;
+    this.densite = densite;
+    this.fond = fond;
+    cible.width = Math.round(cadre.l * densite);
+    cible.height = Math.round(cadre.h * densite);
     this.c = cible.getContext("2d")!;
-    this.fond = decor(cadre);
+    this.c.scale(densite, densite);
+    this.c.imageSmoothingQuality = "high";
     vetements.forEach((v, i) => {
       const k = (cadre.h * HAUTEUR * v.place.taille) / 320;
-      const net = vetementSurCintre(v, photos[i], k);
-      const p = { v, net, flou: v.place.devant ? adoucir(net) : null, ombre: ombreDe(net, 26), vx: 0, vy: 0, echelle: 1, angle: 0, vitesse: 0.25 * (i % 2 ? 1 : -1), tenuPar: null, ...this.chezSoi(v) };
+      const net = vetementSurCintre(v, photos[i], k, densite);
+      const p = { v, net, ombre: ombreDe(net, 22 * densite), vx: 0, vy: 0, echelle: 1, angle: 0, vitesse: 0.25 * (i % 2 ? 1 : -1), tenuPar: null, ...this.chezSoi(v) };
       this.pieces.push(p);
     });
   }
 
   private chezSoi(v: VetementMiroir): Pt {
-    return { x: v.place.x * this.cadre.l, y: (v.place.devant ? DEVANT : 0.088) * this.cadre.h };
+    return { x: v.place.x * this.cadre.l, y: (v.place.devant ? DEVANT : BARRE) * this.cadre.h };
   }
 
   /** Image découpée de la personne (même taille que la scène), ou null sans caméra. */
@@ -395,7 +337,7 @@ export class Scene {
     c.translate(q.x + dx, q.y + dy);
     c.rotate(q.angle);
     c.scale(q.echelle, q.echelle);
-    c.drawImage(source, -APPUI.x * k - MARGE, -APPUI.y * k - MARGE);
+    c.drawImage(source, -APPUI.x * k - MARGE, -APPUI.y * k - MARGE, source.width / this.densite, source.height / this.densite);
     c.restore();
   }
 
@@ -441,7 +383,7 @@ export class Scene {
       }
     }
     c.clip();
-    c.drawImage(this.personne, 0, 0);
+    c.drawImage(this.personne, 0, 0, this.cadre.l, this.cadre.h);
     c.restore();
   }
 
@@ -454,23 +396,24 @@ export class Scene {
     for (const q of this.pieces) this.bouger(q, dt);
 
     const loin = -this.regard * 46;
-    c.drawImage(this.fond, -MARGE + loin * 0.55, 0);
-    barre(c, l, 0.088 * h, h * 0.0125);
+    // l'image couvre l'écran, sa barre toujours à la même hauteur
+    const k = Math.max(1, (l + 60) / (FORME * h));
+    c.drawImage(this.fond, l / 2 - (FORME * h * k) / 2 + loin * 0.55, BARRE * h * (1 - k), FORME * h * k, h * k);
     const derriere = this.pieces.filter((q) => q.tenuPar === null && !q.v.place.devant);
     for (const q of derriere) this.peindre(q, q.ombre, loin + 17, 20, 0.36);
     for (const q of derriere) this.peindre(q, q.net, loin, 0);
 
     if (this.personne) {
-      c.globalAlpha = 0.36;
+      c.globalAlpha = 0.3;
       c.drawImage(this.ombreFloue[2], 26, 0, l * 1.02, h * 1.05);
       c.globalAlpha = 1;
-      c.drawImage(this.personne, 0, 0);
+      c.drawImage(this.personne, 0, 0, l, h);
     }
     const pres = this.regard * 90;
-    barre(c, 0.135 * l + 100, DEVANT * h, h * 0.02, pres - 100 || -100);
+    barre(c, 0.135 * l + 100, DEVANT * h, h * 0.02, pres - 100);
     for (const q of this.pieces.filter((q) => q.v.place.devant && q.tenuPar === null)) {
       this.peindre(q, q.ombre, pres + 26, 26, 0.4);
-      this.peindre(q, distance(q, this.chezSoi(q.v)) < 40 ? q.flou! : q.net, pres, 0);
+      this.peindre(q, q.net, pres, 0);
     }
     for (const q of this.pieces.filter((q) => q.tenuPar !== null)) {
       this.peindre(q, q.ombre, 12, 16, 0.34);

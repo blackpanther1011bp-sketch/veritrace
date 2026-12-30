@@ -8,6 +8,7 @@ import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
 import { Detourage, type ZoneMain } from "../miroir/detourage";
 import { type Cadre, type Pt, versScene } from "../miroir/geste";
+import { contreJour, mesurerLumiere } from "../miroir/lumiere";
 import { type Ouverte, Scene } from "../miroir/scene";
 import { creerSuivi, type Suivi } from "../miroir/suivi";
 import { VETEMENTS } from "../miroir/vetements";
@@ -24,14 +25,16 @@ const AIDE = {
   vise: "Pince le pouce et l'index pour le prendre",
   tient: "Ouvre les doigts pour le reposer. Avec l'autre main, compare !",
 };
+/** Hauteur de la scène dans ses propres unités ; elle est dessinée en points réels de l'écran (densité). */
 const HAUTEUR = 720;
+const DENSITE_MAX = 2;
 
-const photo = (nom: string) =>
+const image = (src: string) =>
   new Promise<HTMLImageElement>((ok, non) => {
     const i = new Image();
     i.onload = () => ok(i);
-    i.onerror = () => non(new Error(nom));
-    i.src = `/vetements/${nom}.webp`;
+    i.onerror = () => non(new Error(src));
+    i.src = src;
   });
 
 /** Les notes du registre, relues dans la base ; sans réseau, celles relevées dans le code. */
@@ -99,6 +102,10 @@ export default function MiroirScreen() {
   const [ouvertes, setOuvertes] = useState<Ouverte[]>([]);
   const [aide, setAide] = useState<keyof typeof AIDE>("rien");
   const [epure, setEpure] = useState(false);
+  const [sombre, setSombre] = useState(false);
+  const [lumiere, setLumiere] = useState(0);
+  const reglage = useRef(0);
+  reglage.current = lumiere;
 
   useEffect(() => () => arret.current(), []);
 
@@ -113,7 +120,7 @@ export default function MiroirScreen() {
       const video = document.createElement("video");
       if (camera) {
         // la caméra d'abord : si elle est refusée, inutile de télécharger les moteurs
-        const flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+        const flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
         aFermer.push(() => flux.getTracks().forEach((p) => p.stop()));
         video.muted = true;
         video.playsInline = true;
@@ -121,9 +128,9 @@ export default function MiroirScreen() {
         await video.play();
       }
       const [vetements] = await Promise.all([fiches(), document.fonts.load('700 22px "IBM Plex Sans"')]);
-      const photos = await Promise.all(vetements.map((v) => photo(v.photo)));
+      const [fond, ...photos] = await Promise.all(["/miroir/boutique.webp", ...vetements.map((v) => `/vetements/${v.photo}.webp`)].map(image));
       if (fini) return;
-      const mesure = { analyses: 0, images: 0, mains: 0, duree: 0 };
+      const mesure = { analyses: 0, images: 0, mains: 0, duree: 0, contreJour: 0 };
       let cadre: Cadre;
       let scene: Scene;
       let detourage: Detourage | null = null;
@@ -131,8 +138,9 @@ export default function MiroirScreen() {
       const monter = () => {
         cadre = { l: Math.round(HAUTEUR * Math.min(2.6, Math.max(1.2, window.innerWidth / window.innerHeight))), h: HAUTEUR };
         detourage?.fermer();
-        detourage = camera ? new Detourage(cadre) : null;
-        scene = new Scene(cible.current!, cadre, vetements, photos);
+        const densite = Math.min(DENSITE_MAX, Math.max(1, (window.innerHeight * window.devicePixelRatio) / HAUTEUR));
+        detourage = camera ? new Detourage({ l: Math.round(cadre.l * densite), h: Math.round(cadre.h * densite) }) : null;
+        scene = new Scene(cible.current!, cadre, densite, vetements, photos, fond);
         scene.onOuvertes = setOuvertes;
         setOuvertes([]);
         // lu par les essais automatiques (e2e/miroir.spec.ts)
@@ -151,10 +159,28 @@ export default function MiroirScreen() {
         const taille = () => ({ l: video.videoWidth, h: video.videoHeight });
         let dernieres = performance.now();
         let zones: ZoneMain[] = [];
+        // lumière : mesurée quelques fois par seconde sur une image minuscule, corrigée en douceur
+        const [petite, decoupe] = [0, 1].map(() => {
+          const t = document.createElement("canvas");
+          [t.width, t.height] = [64, 36];
+          return t.getContext("2d", { willReadFrequently: true })!;
+        });
+        let [jour, tour] = [0, 0];
+        const mesurer = (vue: CanvasImageSource, masque: CanvasImageSource) => {
+          for (const [t, source] of [[petite, vue], [decoupe, masque]] as const) {
+            t.clearRect(0, 0, 64, 36);
+            t.drawImage(source, 0, 0, 64, 36);
+          }
+          const m = mesurerLumiere(petite.getImageData(0, 0, 64, 36).data, decoupe.getImageData(0, 0, 64, 36).data, 64);
+          if (m) jour += (contreJour(m) - jour) * 0.25;
+          setSombre(jour > 0.5);
+          mesure.contreJour = jour;
+        };
         suivi = await creerSuivi(
           (r) => {
             if (fini || !detourage) return;
-            detourage.poser(r.image, r.segmentationMask, taille(), zones);
+            detourage.poser(r.image, r.segmentationMask, taille(), zones, (1.1 + 1.8 * jour) * 1.18 ** reglage.current);
+            if (tour++ % 6 === 0) mesurer(r.image, r.segmentationMask);
             scene.poserPersonne(detourage.toile);
           },
           (r) => {
@@ -178,7 +204,11 @@ export default function MiroirScreen() {
               const t = performance.now();
               await suivi!.analyser(video);
               mesure.duree += (performance.now() - t - mesure.duree) * 0.1;
-              mesure.analyses++;
+              // ordinateur lent : une caméra moins fine, le miroir reste fluide
+              if (++mesure.analyses === 40 && mesure.duree > 60) {
+                const piste = (video.srcObject as MediaStream).getVideoTracks()[0];
+                await piste.applyConstraints({ width: 1280, height: 720 }).catch(() => undefined);
+              }
             }
             await new Promise((ok) => requestAnimationFrame(ok));
           }
@@ -260,6 +290,17 @@ export default function MiroirScreen() {
               <Logo size={26} /> VeriTrace
             </span>
             <span className="miroir-boutons">
+              {avecCamera && (
+                <span className="miroir-lumiere" role="group" aria-label="Lumière sur toi">
+                  <button type="button" aria-label="Moins de lumière" disabled={lumiere <= -3} onClick={() => setLumiere((x) => x - 1)}>
+                    −
+                  </button>
+                  Lumière
+                  <button type="button" aria-label="Plus de lumière" disabled={lumiere >= 6} onClick={() => setLumiere((x) => x + 1)}>
+                    +
+                  </button>
+                </span>
+              )}
               <button type="button" onClick={pleinEcran}>
                 Plein écran
               </button>
@@ -279,7 +320,7 @@ export default function MiroirScreen() {
             />
           ))}
           <Comparaison ouvertes={ouvertes} />
-          {ouvertes.filter((o) => o.tenu).length < 2 && <p className="miroir-aide">{!avecCamera && aide === "rien" ? "Passe la souris sur un vêtement, puis clique pour le prendre" : AIDE[aide]}</p>}
+          {ouvertes.filter((o) => o.tenu).length < 2 && <p className="miroir-aide">{!avecCamera && aide === "rien" ? "Passe la souris sur un vêtement, puis clique pour le prendre" : sombre && aide !== "tient" ? "Trop de lumière derrière toi : tourne-toi pour l'avoir en face" : AIDE[aide]}</p>}
           <p className="miroir-mention">Points : registre officiel. Note : VeriTrace. Photos d'illustration.</p>
         </>
       ) : (
@@ -302,7 +343,7 @@ export default function MiroirScreen() {
             Essayer sans caméra, à la souris
           </button>
           <ul>
-            <li>Mets-toi à un mètre ou un mètre et demi de l'écran, face à une lumière.</li>
+            <li>Mets-toi à un mètre ou un mètre et demi de l'écran, la lumière en face de toi : jamais une fenêtre ou une lampe dans ton dos.</li>
             <li>Ton image reste dans ton appareil : elle n'est ni envoyée, ni enregistrée.</li>
             <li>La première ouverture prend quelques secondes de plus : il faut télécharger environ 20 Mo.</li>
             <li>Pour filmer : la touche H cache les boutons et l'aide, la touche F met en plein écran.</li>
