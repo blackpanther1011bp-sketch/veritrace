@@ -204,12 +204,19 @@ export function Portant({
         <div className="portant-centre">
           {/* dit sous le vêtement, pas seulement en bas de page : ce n'est pas le modèle exact */}
           {articles[actif] && enPhoto(articles[actif].category) && <p className="portant-mention">{t("rack.photo")}</p>}
-          {articles.length > 1 && (
-            <span className="portant-compte" aria-hidden="true">
-              {articles.map((a, i) => (
-                <span key={a.cle} className={i === actif ? "point point-actif" : "point"} />
-              ))}
+          {/* au-delà de 12 vêtements, les points ne tiennent plus sur un petit téléphone */}
+          {articles.length > 12 ? (
+            <span className="portant-numero" aria-hidden="true" dir="ltr">
+              {actif + 1} / {articles.length}
             </span>
+          ) : (
+            articles.length > 1 && (
+              <span className="portant-compte" aria-hidden="true">
+                {articles.map((a, i) => (
+                  <span key={a.cle} className={i === actif ? "point point-actif" : "point"} />
+                ))}
+              </span>
+            )
           )}
         </div>
         {articles.length > 1 && (

@@ -53,7 +53,8 @@ export type Route =
   | { name: "product"; ean: string }
   | { name: "details"; ean: string; tab: "carbone" | "social" }
   | { name: "alternatives"; ean: string }
-  | { name: "selection" }
+  /** rayon : fin de l'adresse d'un rayon (#/selection/jean, #/selection/marque/loom) ; null sur la page des rayons */
+  | { name: "selection"; rayon: string | null }
   | { name: "ads" }
   | { name: "notFound"; ean: string }
   | { name: "contribute"; ean: string }
@@ -84,7 +85,7 @@ export function parseRoute(fullPath: string): Route {
     if (parts[2] === "alternatives") return { name: "alternatives", ean };
     return { name: "product", ean };
   }
-  if (parts[0] === "selection") return { name: "selection" };
+  if (parts[0] === "selection") return { name: "selection", rayon: parts.slice(1, 3).join("/") || null };
   if (parts[0] === "publicite") return { name: "ads" };
   if (parts[0] === "inconnu" && /^\d{8,14}$/.test(ean)) return { name: "notFound", ean };
   if (parts[0] === "ajouter" && /^\d{8,14}$/.test(ean)) return { name: "contribute", ean };

@@ -71,3 +71,14 @@ export function teintes(produits: readonly Pick<Product, "category" | "reference
     return choix;
   });
 }
+
+/** Une couleur fixe par type, pour reconnaître les rayons de la sélection d'un écran à l'autre. */
+export const COULEURS_TYPES: Record<string, Teinte> = {
+  "T-shirt": T.garance,
+  Jean: T.delave,
+  Chemise: T.gaude,
+  Pull: T.ecru,
+  Robe: T.pastel,
+  Veste: T.marine,
+  Pantalon: T.sauge,
+};

@@ -18,3 +18,7 @@ export const SELECTION: readonly { category: string; eans: readonly string[] }[]
 
 /** Seules les notes A et B entrent dans la sélection, quelle que soit la marque. */
 export const dansLaSelection = (p: Product | null): p is Product => p !== null && (p.global_grade === "A" || p.global_grade === "B");
+
+/** Toute la sélection ; `lire` est le lecteur de fiches (lib/api.ts), qui garde en mémoire celles déjà reçues. */
+export const chargerSelection = async (lire: (ean: string) => Promise<Product | null>): Promise<Product[]> =>
+  (await Promise.all(SELECTION.flatMap((s) => s.eans).map(lire))).filter(dansLaSelection);

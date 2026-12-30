@@ -131,13 +131,13 @@ test("garder un vêtement : retrouvé dans la sélection après rechargement, pu
 
   await page.goto("/#/selection");
   await page.reload();
-  await page.getByRole("button", { name: "Gardés", exact: true }).click();
+  await page.getByRole("button", { name: /^Gardés.*1 vêtement sur cet appareil/ }).click();
   await expect(page.locator(".cintre")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Loom" })).toBeVisible();
   await page.getByRole("button", { name: "Gardé", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Jean", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Gardés", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mur-place", { hasText: "Jean" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Gardés/ })).toHaveCount(0);
 });
 
 test("refus de la mesure d'usage : le lien marche, rien n'est compté", async ({ page, context }) => {
@@ -158,6 +158,9 @@ test("accueil → sélection : un vêtement par marque, le type se change, la fi
   await page.goto("/");
   await page.getByRole("button", { name: /La sélection VeriTrace/ }).click();
   await expect(page).toHaveTitle("La sélection VeriTrace · VeriTrace");
+  await expect(page.locator(".mur-place")).toHaveCount(8);
+  await page.locator(".mur-place", { hasText: "T-shirt" }).click();
+  await expect(page).toHaveURL(/#\/selection\/t-shirt$/);
   await expect(page.locator(".cintre")).toHaveCount(4);
   await expect(page.getByRole("link", { name: /Voir la boutique PangoLin/ })).toBeVisible();
 
@@ -181,6 +184,9 @@ test("sélection : un vêtement qui n'est plus noté A ou B disparaît", async (
   await simulerSupabase(page);
   await registre(page, { "3770026961056": "C", "3665010018017": "B" });
   await page.goto("/#/selection");
+  await expect(page.locator(".marque", { hasText: "Atelier Tuffery" })).toBeVisible();
+  await expect(page.locator(".marque", { hasText: "PangoLin" })).toHaveCount(0);
+  await page.goto("/#/selection/t-shirt");
   await expect(page.locator(".vitrine-modele")).toHaveText(/Polo Homme droit lin Écru/);
   await expect(page.locator(".cintre")).toHaveCount(3);
   await expect(page.getByText("HPO-MC-BO-BM")).toHaveCount(0);
@@ -201,11 +207,15 @@ for (const [langue, sens] of [["ar", "rtl"], ["de", "ltr"]]) {
     await simulerSupabase(page);
     await registre(page);
     await page.setViewportSize({ width: 360, height: 740 });
+    const deborde = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await page.goto("/#/selection");
     await expect(page.locator("html")).toHaveAttribute("dir", sens);
+    await expect(page.locator("button.rayon-carte").first()).toBeVisible();
+    expect(await deborde()).toBeLessThanOrEqual(1);
+    await page.goto("/#/selection/t-shirt");
     await expect(page.locator(".cintre")).toHaveCount(4);
     await expect(page.locator(".lien-boutique")).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await deborde()).toBeLessThanOrEqual(1);
   });
 }
 
@@ -233,4 +243,30 @@ test("portant : une vraie photo pour chaque vêtement, annoncée comme illustrat
   await expect(page.locator(".cintre").nth(1).locator("image")).toHaveCount(0);
   await expect(page.locator(".portant-mention")).toHaveCount(0);
   await expect(page.getByText(/Dessins VeriTrace/)).toBeVisible();
+});
+
+test("rayons : du plus petit impact au plus grand, une marque ouvre son rayon, retour ramène aux rayons", async ({ page }) => {
+  await simulerSupabase(page);
+  await registre(page);
+  await page.goto("/#/selection");
+  const impacts = page.locator(".rayon", { has: page.getByRole("heading", { name: "Les plus petits impacts" }) });
+  await expect(impacts.locator(".rayon-note").first()).toHaveText(/411 pts/);
+  const points = (await impacts.locator(".rayon-note").allTextContents()).map((x) => Number(x.replace(/\D/g, "")));
+  expect(points).toEqual([...points].sort((a, b) => a - b));
+  // aucun rayon ne prétend vendre
+  await expect(page.getByText(/meilleures ventes|best.?sellers/i)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Loom", exact: true }).click();
+  await expect(page).toHaveURL(/#\/selection\/marque\/loom$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Loom" })).toBeVisible();
+  await expect(page.locator(".cintre")).toHaveCount(2);
+  await page.getByRole("button", { name: "Retour aux rayons" }).click();
+  await expect(page).toHaveURL(/#\/selection$/);
+
+  // changer de type ne remplit pas l'historique : « retour » ramène aux rayons
+  await page.locator(".mur-place", { hasText: "Jean" }).click();
+  await page.getByRole("button", { name: "T-shirt", exact: true }).click();
+  await expect(page).toHaveURL(/#\/selection\/t-shirt$/);
+  await page.getByRole("button", { name: "Retour aux rayons" }).click();
+  await expect(page).toHaveURL(/#\/selection$/);
 });

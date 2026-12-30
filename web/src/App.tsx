@@ -18,6 +18,7 @@ import { PassportScreen } from "./screens/PassportScreen";
 import { ProductScreen } from "./screens/ProductScreen";
 import { PubliciteScreen } from "./screens/PubliciteScreen";
 import { ScanScreen } from "./screens/ScanScreen";
+import { RayonScreen } from "./screens/RayonScreen";
 import { SelectionScreen } from "./screens/SelectionScreen";
 import { SocialProofsScreen } from "./screens/SocialProofsScreen";
 // styles de la réalité augmentée (écran caméra et aperçu de l'accueil)
@@ -104,7 +105,7 @@ function Ecran({ path }: { path: string }) {
     case "ads":
       return <PubliciteScreen />;
     case "selection":
-      return <SelectionScreen />;
+      return route.rayon ? <RayonScreen rayon={route.rayon} /> : <SelectionScreen />;
     case "notFound":
       return <NotFoundScreen key={route.ean} ean={route.ean} />;
     case "contribute":

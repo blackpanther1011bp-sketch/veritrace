@@ -14,7 +14,8 @@ import { GradeBadge } from "./Grade";
 import { IconHeart } from "./Icons";
 import { Portant, type Suspendu } from "./Portant";
 
-const marqueDe = (p: Product) => lienBoutique(p)?.marque ?? nomMarque(p.brand.name);
+/** Nom de la marque comme sur sa boutique, sinon celui du registre. */
+export const marqueDe = (p: Product) => lienBoutique(p)?.marque ?? nomMarque(p.brand.name);
 
 /** « Jean · Désiré Chanvre » : le type et le modèle ; hors registre, le nom de l'article et son origine. */
 function modele(p: Product): string {
