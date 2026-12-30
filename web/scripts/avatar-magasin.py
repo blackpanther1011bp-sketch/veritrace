@@ -1,6 +1,7 @@
 # L'avatar du magasin 3D : python3 avatar-magasin.py <dossier des fichiers Rocketbox> <sortie.glb>
 # Personnage et mouvements : Microsoft Rocketbox (licence MIT, https://github.com/microsoft/Microsoft-Rocketbox),
-# Male_Adult_12.fbx, m_idle_breathe_01, m_idle_look_around_01, m_walk_neutral. Les poses « tenir » sont calculées ici.
+# Male_Adult_12.fbx, m_idle_breathe_01, m_idle_look_around_01, m_walk_neutral, et les gestes de la conversation (GESTES).
+# Les poses « tenir » sont calculées ici ; décrocher et raccrocher sont calculés en direct (src/magasin/corps.ts).
 import bpy, sys, math
 from mathutils import Matrix, Vector, Quaternion
 D, SORTIE = sys.argv[1].rstrip('/') + '/', sys.argv[2]
@@ -30,8 +31,8 @@ def action(nom):
     a = bpy.data.actions.new(nom); a.use_fake_user = True; arm.animation_data_create(); arm.animation_data.action = a; return a
 def pistes():   # chaque mouvement devient une piste : l'export en fait une animation à son nom
     a = arm.animation_data.action; t = arm.animation_data.nla_tracks.new(); t.name = a.name; t.strips.new(a.name, int(a.frame_range[0]), a); t.mute = True; arm.animation_data.action = None
-def copier(nom, fichier, pas):
-    src = importer(fichier); o = next(x for x in src if x.type == 'ARMATURE'); aide = next((x for x in src if x.name.startswith('MotionExtraction')), None); d, f = (int(x) for x in o.animation_data.action.frame_range); action(nom)
+def copier(nom, fichier, pas, duree=1e9):
+    src = importer(fichier); o = next(x for x in src if x.type == 'ARMATURE'); aide = next((x for x in src if x.name.startswith('MotionExtraction')), None); d, f = (int(x) for x in o.animation_data.action.frame_range); f = min(f, int(d + duree * 30)); action(nom)
     images = list(range(d, f + 1, pas)); images += [f] if images[-1] != f else []; avant = {}
     for i in images:
         S.frame_set(i); maj(); M = {q.name: o.matrix_world @ q.matrix for q in o.pose.bones}; rot = {k: m.to_quaternion() for k, m in M.items() if k in arm.pose.bones}; b = M[BASSIN].translation - (aide.matrix_world.translation if aide else Vector())
@@ -47,6 +48,8 @@ S.frame_set(0)
 copier('attente', 'm_idle_breathe_01', 3); base = {p.name: (p.rotation_quaternion.copy(), p.location.copy()) for p in arm.pose.bones}; pistes()
 copier('regarder', 'm_idle_look_around_01', 3); pistes()
 copier('marche', 'm_walk_neutral', 1); pistes()
+GESTES = dict(parler=('m_gestic_talk_neutral_01', 14), expliquer=('m_gestic_talk_relaxed_01', 11), oui=('m_gestic_listen_accept_01', 9), non=('m_gestic_listen_deny_01', 9), hausser=('m_gestic_shrug_01', 9), saluer=('m_wave_01', 9), reflechir=('m_gestic_thoughtful_01', 5))
+for nom, (fichier, duree) in GESTES.items(): copier(nom, fichier, 3, duree); pistes()
 # tenir un cintre devant soi, main droite puis main gauche : le bras est placé par le calcul, les doigts se ferment
 for cote, s in (('R', -1), ('L', 1)):
     for p in arm.pose.bones: p.rotation_quaternion, p.location = base[p.name]

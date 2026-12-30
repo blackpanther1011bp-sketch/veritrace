@@ -5,9 +5,11 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GRADES } from "../lib/grades";
 import type { Grade } from "../lib/types";
 import { articlesDe, type Article } from "./articles";
-import { chemin, devantVetement, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
+import { auPlusPres, chemin, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
+import { Corps } from "./corps";
 import { dessinerRue, Ecran, etiquette } from "./dessins";
-import { cintre, gonfler, NOEUD } from "./habits";
+import { cintre, gonfler, NOEUD, TIGE } from "./habits";
+import type { Geste, Main, Ordre } from "./parole";
 import { PLAN } from "./plan";
 
 /** la lumière enregistrée est divisée par cette valeur (scripts/magasin-3d.py) */
@@ -18,17 +20,23 @@ const COULEURS: Record<string, [number, number, number]> = {
 };
 const VITESSE = 1.45;
 const YEUX = 1.42;
-const DEPART = { x: -0.5, z: -2.7, cap: Math.PI };
+/** distance au portant quand il tend le bras */
+const PRES = 0.43;
+/** il nous accueille : face à nous, le magasin derrière lui */
+const DEPART = { x: 0, z: -3.05, cap: 0 };
 
-export type Main = "D" | "G";
+export type { Main };
+type Tache = Generator<void, void, number>;
 interface Piece {
   a: Article;
   rayon: RayonPlan;
   place: [number, number, number, number];
   groupe: THREE.Group;
   main: Main | null;
-  /** 0 : sur son cintre, 1 : dans la main */
-  pris: number;
+  /** tourné vers lui : 0 comme sur le portant, 1 comme dans la main */
+  suite: number;
+  /** écart à rattraper quand il change de place, pour ne jamais sauter */
+  residu: THREE.Vector3;
   /** tiré en avant quand son étiquette est ouverte */
   avance: number;
   balance: number;
@@ -40,6 +48,8 @@ export interface Etat {
   mains: { D: string | null; G: string | null };
   rayon: string | null;
   marche: boolean;
+  /** il décroche ou raccroche */
+  occupe: boolean;
 }
 
 const charger = <T>(p: Promise<T>, fini: () => void) => p.then((x) => (fini(), x));
@@ -67,20 +77,29 @@ export class Magasin {
   private reflet: Reflector | null = null;
   private sol: THREE.Mesh | null = null;
   private soleil = new THREE.DirectionalLight(0xfff2e2, 1.5);
-  private avatar = new THREE.Group();
-  private mixeur!: THREE.AnimationMixer;
-  private gestes!: Record<"attente" | "marche" | "tenirR" | "tenirL", THREE.AnimationAction>;
-  private os!: Record<Main, THREE.Object3D>;
+  /** suit la caméra : un visage ou un vêtement tourné vers nous n'est jamais dans l'ombre */
+  private appoint = new THREE.DirectionalLight(0xfff4e8, 1.15);
+  private corps!: Corps;
+  /** ce qu'il a à faire, dans l'ordre ; `fini` est appelé à la fin (true) ou si un autre ordre le coupe (false) */
+  private file: Tache[] = [];
+  private fini: ((ok: boolean) => void) | null = null;
+  /** il a la main sur un cintre : il va au bout de son geste */
+  private occupe = false;
+  /** il s'occupe d'un vêtement : son étiquette se ferme */
+  private affaire = false;
+  /** quelqu'un lui parle : il écoute */
+  ecoute = false;
+  private prise = new THREE.Vector3();
   private pos: Sol = { x: DEPART.x, z: DEPART.z };
   private cap = DEPART.cap;
   private vitesse = 0;
   private route: Sol[] = [];
   private auBout: number | null = null;
   private vise: string | null = null;
-  /** il présente les deux vêtements à la caméra */
-  private montre = false;
+  /** il est tourné vers la caméra, qui se place devant lui */
+  private montre = true;
   private ouvert: string | null = null;
-  private vue = { cap: DEPART.cap, haut: 0.16, recul: 3.4, libre: 0, face: 0 };
+  private vue = { cap: DEPART.cap + Math.PI, haut: 0.08, recul: 3.4, libre: 0, face: 1 };
   private oeil = new THREE.Vector3();
   private temps = 0;
   private signature = "";
@@ -118,9 +137,7 @@ export class Magasin {
     this.scene.background = new THREE.Color(0xdfeaf0);
     // lumière des seuls objets qui bougent : le décor porte déjà la sienne
     this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x9a8f80, 1.9), this.soleil, this.soleil.target);
-    const appoint = new THREE.DirectionalLight(0xdfeaff, 0.8);
-    appoint.position.set(-3, 3, 6);
-    this.scene.add(appoint);
+    this.scene.add(this.appoint, this.appoint.target);
     this.soleil.castShadow = true;
     this.soleil.shadow.mapSize.set(1024, 1024);
     this.soleil.shadow.radius = 7;
@@ -229,25 +246,8 @@ export class Magasin {
       o.castShadow = true;
       o.frustumCulled = false;
     });
-    this.avatar.add(g.scene);
-    this.scene.add(this.avatar);
-    this.mixeur = new THREE.AnimationMixer(g.scene);
-    const clip = (nom: string, filtre?: RegExp) => {
-      const c = g.animations.find((x) => x.name === nom);
-      if (!c) throw new Error(`animation absente : ${nom}`);
-      if (filtre) c.tracks = c.tracks.filter((p) => filtre.test(p.name) && p.name.endsWith("quaternion"));
-      const a = this.mixeur.clipAction(c);
-      a.play();
-      return a;
-    };
-    const bras = (c: string) => new RegExp(`_${c}_(UpperArm|Forearm|Hand|Finger)`);
-    this.gestes = { attente: clip("attente"), marche: clip("marche"), tenirR: clip("tenirR", bras("R")), tenirL: clip("tenirL", bras("L")) };
-    const main = (c: string) => {
-      const o = g.scene.getObjectByName(`Bip01_${c}_Finger1`);
-      if (!o) throw new Error("main introuvable");
-      return o;
-    };
-    this.os = { D: main("R"), G: main("L") };
+    this.corps = new Corps(g);
+    this.scene.add(this.corps.groupe);
   }
 
   private poserVetements(types: Article[][], photos: Map<string, HTMLImageElement>) {
@@ -287,7 +287,7 @@ export class Magasin {
         groupe.add(tissu, new THREE.Mesh(support.acier, acier), new THREE.Mesh(support.bois, bois), e, f);
         Object.assign(groupe.userData, { ean: a.ean, carte: e, tissu });
         const place = places[j];
-        const p: Piece = { a, rayon, place: [place[0], place[1] + 2 * k, place[2], place[3]], groupe, main: null, pris: 0, avance: 0, balance: 0, elan: 0 };
+        const p: Piece = { a, rayon, place: [place[0], place[1] + 2 * k, place[2], place[3]], groupe, main: null, suite: 0, residu: new THREE.Vector3(), avance: 0, balance: 0, elan: 0 };
         groupe.position.set(p.place[0], p.place[1], p.place[2]);
         groupe.rotation.y = p.place[3];
         this.pieces.push(p);
@@ -324,15 +324,26 @@ export class Magasin {
   }
 
   // ── commandes ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  /** Fait ces ordres l'un après l'autre. Un nouvel ordre remplace les précédents, mais il finit toujours son geste. */
+  executer(ordres: Ordre[], fini: ((ok: boolean) => void) | null = null) {
+    this.interrompre();
+    this.file.push(...ordres.map((o) => this.tache(o)));
+    this.fini = fini;
+  }
+  private interrompre() {
+    const { fini } = this;
+    this.fini = null;
+    this.file = this.occupe ? this.file.slice(0, 1) : [];
+    this.route = [];
+    this.auBout = null;
+    if (!this.occupe) this.affaire = false;
+    fini?.(false);
+  }
   allerRayon(type: string) {
-    const r = PLAN.rayons.find((x) => x.type === type);
-    if (r) this.aller({ x: r.devant[0], z: r.devant[1] }, r.vers, null);
+    this.executer([{ fais: "rayon", type }]);
   }
   allerVetement(ean: string) {
-    const p = this.pieces.find((x) => x.a.ean === ean);
-    if (!p || p.main) return;
-    const ici = devantVetement(PLAN, p.rayon, p.place);
-    this.aller(ici, Math.atan2(p.place[0] - ici.x, p.place[2] - ici.z), ean);
+    this.executer([{ fais: "aller", ean }]);
   }
   private aller(but: Sol, cap: number | null, ean: string | null) {
     this.route = chemin(PLAN, this.pos, but);
@@ -354,7 +365,144 @@ export class Magasin {
       while (o && !o.userData.ean) o = o.parent;
       if (o) return this.allerVetement(o.userData.ean as string);
     }
-    if (sol && Math.abs(sol.x) < PLAN.largeur / 2 && sol.z < 0 && sol.z > -PLAN.longueur) this.aller({ x: sol.x, z: sol.z }, null, null);
+    if (sol && Math.abs(sol.x) < PLAN.largeur / 2 && sol.z < 0 && sol.z > -PLAN.longueur) {
+      this.executer([]);
+      this.file.push(this.marcherA({ x: sol.x, z: sol.z }, null));
+    }
+  }
+
+  // ── ce qu'il sait faire ───────────────────────────────────────────────────────────────────────────────────────────
+  private piece(ean: string): Piece {
+    const p = this.pieces.find((x) => x.a.ean === ean);
+    if (!p) throw new Error(`vêtement inconnu : ${ean}`);
+    return p;
+  }
+  private *tache(o: Ordre): Tache {
+    if (o.fais === "rayon") {
+      const r = PLAN.rayons.find((x) => x.type === o.type)!;
+      yield* this.marcherA({ x: r.devant[0], z: r.devant[1] }, r.vers);
+    } else if (o.fais === "aller") {
+      const p = this.piece(o.ean);
+      if (p.main) return;
+      const ici = this.devant(p, "D").loin;
+      yield* this.marcherA(ici, Math.atan2(p.place[0] - ici.x, p.place[2] - ici.z), o.ean);
+    } else if (o.fais === "prendre") yield* this.decrocher(this.piece(o.ean));
+    else if (o.fais === "poser") yield* this.raccrocher(this.piece(o.ean));
+    else if (o.fais === "montrer" || o.fais === "regarder") yield* this.faireFace(o.fais === "montrer");
+    else if (o.fais === "entree") yield* this.marcherA({ x: DEPART.x, z: DEPART.z }, null);
+    else if (o.fais === "pas") {
+      const a = this.vue.cap + { avant: 0, gauche: Math.PI / 2, arriere: Math.PI, droite: -Math.PI / 2 }[o.sens];
+      yield* this.marcherA(auPlusPres(PLAN, { x: this.pos.x + Math.sin(a) * 1.7, z: this.pos.z + Math.cos(a) * 1.7 }), null);
+    }
+  }
+  private *marcherA(but: Sol, cap: number | null, ean: string | null = null): Tache {
+    this.aller(but, cap, ean);
+    while (this.route.length || (cap !== null && Math.abs(ecart(this.cap, cap)) > 0.03)) yield;
+  }
+  /** `f` reçoit de 0 à 1, en douceur, pendant `duree` secondes. */
+  private *pendant(duree: number, f: (t: number) => void): Tache {
+    let t = 0;
+    while (t < 1) {
+      t = Math.min(1, t + (yield) / duree);
+      f(t * t * (3 - 2 * t));
+    }
+  }
+  /** Où se tenir pour ce vêtement : assez loin pour passer, puis tout près, l'épaule en face du cintre. */
+  private devant(p: Piece, main: Main): { loin: Sol; pres: Sol; cap: number } {
+    const cap = p.rayon.vers;
+    const [ux, uz, s] = [Math.sin(cap), Math.cos(cap), main === "D" ? 0.17 : -0.17];
+    const [x, z] = [p.place[0] + Math.cos(cap) * s, p.place[2] - Math.sin(cap) * s];
+    return { loin: auPlusPres(PLAN, { x: x - ux * 1.05, z: z - uz * 1.05 }), pres: { x: x - ux * PRES, z: z - uz * PRES }, cap };
+  }
+  private glisser(de: Sol, a: Sol, t: number) {
+    this.pos = { x: de.x + (a.x - de.x) * t, z: de.z + (a.z - de.z) * t };
+  }
+  /** Il s'approche, tend le bras, ferme la main sur le cintre, le soulève de la barre et recule avec. */
+  private *decrocher(p: Piece): Tache {
+    const { D, G } = this.mains();
+    const main: Main | null = !D ? "D" : !G ? "G" : null;
+    if (!main || p.main) return;
+    this.affaire = true;
+    const { loin, pres, cap } = this.devant(p, main);
+    yield* this.marcherA(loin, cap);
+    this.occupe = true;
+    const { corps } = this;
+    const b = corps.bras[main];
+    const [ux, uz] = [Math.sin(cap), Math.cos(cap)];
+    const prise = new THREE.Vector3(p.place[0], p.place[1] - TIGE * p.rayon.haut, p.place[2]);
+    const leve = prise.clone().add(new THREE.Vector3(-ux * 0.15, 0.075, -uz * 0.15));
+    this.prise.copy(prise);
+    const ici = this.pos;
+    yield* this.pendant(0.75, (t) => {
+      this.glisser(ici, pres, t);
+      this.vitesse = 0.9 * Math.sin(Math.PI * t);
+    });
+    b.cible.copy(prise);
+    yield* this.pendant(0.6, (t) => (b.tendre = corps.penche = t));
+    yield* this.pendant(0.18, (t) => (b.poing = t));
+    p.main = main;
+    p.residu.copy(p.groupe.position).sub(this.dansLaMain(p));
+    yield* this.pendant(0.45, (t) => b.cible.lerpVectors(prise, leve, t));
+    yield* this.pendant(0.95, (t) => {
+      this.glisser(pres, loin, t);
+      this.vitesse = -0.8 * Math.sin(Math.PI * t);
+      b.tendre = corps.penche = 1 - t;
+      b.tenir = p.suite = t;
+    });
+    this.occupe = this.affaire = false;
+  }
+  /** Le même geste à l'envers : le cintre retrouve sa place exacte. */
+  private *raccrocher(p: Piece): Tache {
+    const { main } = p;
+    if (!main) return;
+    this.affaire = true;
+    const { loin, pres, cap } = this.devant(p, main);
+    yield* this.marcherA(loin, cap);
+    this.occupe = true;
+    const { corps } = this;
+    const b = corps.bras[main];
+    const [ux, uz] = [Math.sin(cap), Math.cos(cap)];
+    const prise = new THREE.Vector3(p.place[0], p.place[1] - TIGE * p.rayon.haut, p.place[2]);
+    const leve = prise.clone().add(new THREE.Vector3(-ux * 0.15, 0.075, -uz * 0.15));
+    this.prise.copy(prise);
+    b.cible.copy(leve);
+    const ici = this.pos;
+    yield* this.pendant(1.05, (t) => {
+      this.glisser(ici, pres, t);
+      this.vitesse = 0.9 * Math.sin(Math.PI * t);
+      b.tendre = corps.penche = t;
+      b.tenir = p.suite = 1 - t;
+    });
+    yield* this.pendant(0.4, (t) => b.cible.lerpVectors(leve, prise, t));
+    p.residu.copy(p.groupe.position).sub(new THREE.Vector3(p.place[0], p.place[1], p.place[2]));
+    p.main = null;
+    yield* this.pendant(0.18, (t) => (b.poing = 1 - t));
+    yield* this.pendant(0.7, (t) => {
+      this.glisser(pres, loin, t);
+      this.vitesse = -0.8 * Math.sin(Math.PI * t);
+      b.tendre = corps.penche = 1 - t;
+    });
+    this.occupe = this.affaire = false;
+  }
+  /** Il se tourne vers nous. Avec deux vêtements, il se place dos au rayon, un de chaque côté. */
+  private *faireFace(deux: boolean): Tache {
+    const { D, G } = this.mains();
+    const p = deux && D && G ? this.piece(G) : null;
+    this.auBout = p && Math.hypot(p.place[0] - this.pos.x, p.place[2] - this.pos.z) < 2.5 ? p.rayon.vers + Math.PI : Math.atan2(this.oeil.x - this.pos.x, this.oeil.z - this.pos.z);
+    this.montre = true;
+    this.vue.libre = 0;
+    const but = this.auBout;
+    while (Math.abs(ecart(this.cap, but)) > 0.05) yield;
+  }
+  /** Où est accroché ce vêtement quand il le tient : la tige du crochet passe dans son poing. */
+  private dansLaMain(p: Piece): THREE.Vector3 {
+    const v = this.corps.poing(p.main!, new THREE.Vector3());
+    v.y += TIGE * p.rayon.haut;
+    return v;
+  }
+  parler(actif: boolean, geste?: Geste) {
+    this.corps.parle = actif;
+    if (geste && !this.occupe) this.corps.jouer(geste);
   }
   /** Tourner la tête : la souris glisse, en part de l'écran. */
   regarder(dx: number, dy: number) {
@@ -366,25 +514,21 @@ export class Magasin {
     this.vue.recul = Math.min(5.2, Math.max(1.7, this.vue.recul * (1 + d)));
   }
   /** Prend le vêtement dont l'étiquette est ouverte : main droite d'abord, puis main gauche. */
-  prendre(): boolean {
-    const p = this.pieces.find((x) => x.a.ean === this.proche());
-    const mains = this.mains();
-    const main = !mains.D ? "D" : !mains.G ? "G" : null;
-    if (!p || !main) return false;
-    p.main = main;
-    this.vise = null;
-    // les deux mains pleines : il se tourne vers l'allée et la caméra passe devant lui, le rayon dans le dos
-    if (this.mains().D && this.mains().G) {
-      this.route = [];
-      this.auBout = p.rayon.vers + Math.PI;
-      this.montre = true;
-      this.vue.libre = 0;
-    }
+  prendre(fini: ((ok: boolean) => void) | null = null): boolean {
+    const { D, G } = this.mains();
+    if (!this.ouvert || (D && G)) return false;
+    this.executer([{ fais: "prendre", ean: this.ouvert }, { fais: "montrer" }], fini);
     return true;
   }
-  poser(main: Main) {
-    const p = this.pieces.find((x) => x.main === main);
-    if (p) p.main = null;
+  /** le vêtement dont l'étiquette est ouverte */
+  etiquette(): string | null {
+    return this.ouvert;
+  }
+  /** Va raccrocher ce qu'il tient dans cette main, ou dans les deux. */
+  poser(main?: Main, fini: ((ok: boolean) => void) | null = null) {
+    const { D, G } = this.mains();
+    const liste = (main ? [main === "D" ? D : G] : [D, G]).filter((x): x is string => !!x);
+    if (liste.length) this.executer(liste.map((ean) => ({ fais: "poser", ean })), fini);
   }
   mains(): Etat["mains"] {
     const de = (m: Main) => this.pieces.find((p) => p.main === m)?.a.ean ?? null;
@@ -395,7 +539,7 @@ export class Magasin {
   private proche(): string | null {
     let [mieux, bas]: [string | null, number] = [null, 1.75];
     for (const p of this.pieces) {
-      if (p.main || p.pris > 0.02) continue;
+      if (p.main) continue;
       const [dx, dz] = [p.place[0] - this.pos.x, p.place[2] - this.pos.z];
       const d = Math.hypot(dx, dz);
       const e = ecart(this.cap, Math.atan2(dx, dz));
@@ -423,9 +567,14 @@ export class Magasin {
     const v = new THREE.Vector3(0, -0.98 * p.rayon.haut, 0).applyMatrix4(p.groupe.matrixWorld).project(this.camera);
     return v.z > 1 || Math.abs(v.x) > 1.05 || v.y > 1.05 || v.y < -1.6 ? null : { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
   }
+  /** Sa tête à l'écran (0 à 1), pour y accrocher sa bulle. */
+  tete(): { x: number; y: number } | null {
+    const v = this.corps.bouche(new THREE.Vector3()).project(this.camera);
+    return v.z > 1 ? null : { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  }
   /** Pour les essais automatiques. */
-  ou(): { x: number; z: number; cap: number; route: number } {
-    return { ...this.pos, cap: this.cap, route: this.route.length };
+  ou(): { x: number; z: number; cap: number; route: number; taches: number } {
+    return { ...this.pos, cap: this.cap, route: this.route.length, taches: this.file.length };
   }
 
   // ── une image ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -447,6 +596,15 @@ export class Magasin {
   /** Le temps passe, sans dessiner. */
   avancer(dt: number) {
     this.temps += dt;
+    if (Math.hypot(this.commande.x, this.commande.y) > 0.12 && this.file.length && !this.occupe) this.interrompre();
+    if (this.file.length && this.file[0].next(dt).done) {
+      this.file.shift();
+      if (!this.file.length) {
+        const { fini } = this;
+        this.fini = null;
+        fini?.(true);
+      }
+    }
     this.marcher(dt);
     this.animer(dt);
     this.porter(dt);
@@ -454,8 +612,8 @@ export class Magasin {
     const r = this.repere.material as THREE.MeshBasicMaterial;
     r.opacity = this.route.length ? 0.55 + 0.3 * Math.sin(this.temps * 6) : Math.max(0, r.opacity - dt * 3);
     this.repere.visible = r.opacity > 0.01;
-    this.ouvert = this.proche();
-    const e: Etat = { proche: this.ouvert, mains: this.mains(), rayon: this.rayonIci(), marche: this.vitesse > 0.2 };
+    this.ouvert = this.affaire || this.montre ? null : this.proche();
+    const e: Etat = { proche: this.ouvert, mains: this.mains(), rayon: this.rayonIci(), marche: this.vitesse > 0.2, occupe: this.affaire };
     const signature = JSON.stringify(e);
     if (signature !== this.signature) {
       this.signature = signature;
@@ -463,15 +621,16 @@ export class Magasin {
     }
   }
 
-  private rayonIci(): string | null {
+  rayonIci(): string | null {
     const r = PLAN.rayons.map((x) => ({ x, d: Math.hypot(x.devant[0] - this.pos.x, (x.devant[1] - this.pos.z) * (x.type === "Veste" ? 1 : 0.7)) })).sort((a, b) => a.d - b.d)[0];
     return r.d < 1.9 ? r.x.type : null;
   }
 
   private marcher(dt: number) {
     const { x, y, vite } = this.commande;
-    const force = Math.min(1, Math.hypot(x, y));
-    let voulue = 0;
+    // pendant un geste, c'est le geste qui le déplace
+    const force = this.occupe ? 0 : Math.min(1, Math.hypot(x, y));
+    let voulue = this.occupe ? this.vitesse : 0;
     if (force > 0.12) {
       this.route = [];
       this.vise = null;
@@ -479,8 +638,8 @@ export class Magasin {
       const but = this.vue.cap + Math.atan2(-x, y);
       this.cap += ecart(this.cap, but) * Math.min(1, dt * 9);
       voulue = VITESSE * force * (vite ? 1.75 : 1);
-      // la caméra revient doucement derrière l'avatar
-      if (this.vue.libre <= 0) this.vue.cap += ecart(this.vue.cap, this.cap) * Math.min(1, dt * 1.5);
+      // la caméra revient doucement derrière lui ; à peine s'il part de côté, sinon il tournerait en rond
+      if (this.vue.libre <= 0) this.vue.cap += ecart(this.vue.cap, this.cap) * Math.min(1, dt * (0.3 + 1.2 * Math.max(0, y)));
     } else if (this.route.length) {
       const q = this.route[0];
       const d = Math.hypot(q.x - this.pos.x, q.z - this.pos.z);
@@ -501,7 +660,7 @@ export class Magasin {
     }
     this.vue.libre = Math.max(0, this.vue.libre - dt);
     this.vitesse += (voulue - this.vitesse) * Math.min(1, dt * 9);
-    if (this.vitesse > 0.02) {
+    if (this.vitesse > 0.02 && !this.occupe) {
       const suite = this.route.length ? this.route[0] : null;
       const pas = this.vitesse * dt;
       // sur un chemin, on vise le point suivant ; à la main, on suit le regard et on glisse le long des meubles
@@ -509,61 +668,52 @@ export class Magasin {
       const v = suite && d > 0 ? { x: ((suite.x - this.pos.x) / d) * Math.min(pas, d), z: ((suite.z - this.pos.z) / d) * Math.min(pas, d) } : { x: Math.sin(this.cap) * pas, z: Math.cos(this.cap) * pas };
       this.pos = suite ? { x: this.pos.x + v.x, z: this.pos.z + v.z } : glisser(PLAN, this.pos, v);
     }
-    this.avatar.position.set(this.pos.x, 0, this.pos.z);
-    this.avatar.rotation.y = this.cap;
+    this.corps.groupe.position.set(this.pos.x, 0, this.pos.z);
     this.soleil.position.set(this.pos.x + 0.5, 4, this.pos.z + 0.7);
     this.soleil.target.position.set(this.pos.x, 0, this.pos.z);
   }
 
   private animer(dt: number) {
-    const m = Math.min(1, this.vitesse / 0.9);
-    const { attente, marche, tenirR, tenirL } = this.gestes;
-    attente.setEffectiveWeight(1 - m);
-    marche.setEffectiveWeight(m);
-    marche.timeScale = Math.max(0.5, this.vitesse / 1.4);
-    for (const [g, main] of [[tenirR, "D"], [tenirL, "G"]] as const) {
-      // le bras se lève quand le vêtement arrive ; un poids énorme efface le balancement de la marche
-      const t = Math.min(0.985, Math.max(0, ...this.pieces.filter((p) => p.main === main || (p.pris > 0 && p.groupe.userData.main === main)).map((p) => Math.min(1, p.pris * 1.4))));
-      g.setEffectiveWeight(t / (1 - t));
-    }
-    this.mixeur.update(dt);
+    const { corps } = this;
+    corps.cap = this.cap;
+    corps.vitesse = this.vitesse;
+    const vu = this.ouvert ? this.pieces.find((p) => p.a.ean === this.ouvert) : null;
+    if (this.occupe) corps.regard = this.prise;
+    else if (this.montre || corps.parle || this.ecoute) corps.regard = this.oeil;
+    else if (vu && this.vitesse < 0.3) corps.regard = this.prise.set(vu.place[0], vu.place[1] - 0.45, vu.place[2]);
+    else corps.regard = null;
+    corps.aimable = this.montre || corps.parle;
+    corps.image(dt);
   }
 
   private porter(dt: number) {
-    this.avatar.updateMatrixWorld(true);
     const v = new THREE.Vector3();
     for (const p of this.pieces) {
-      if (p.main) p.groupe.userData.main = p.main;
-      const but = p.main ? 1 : 0;
       const tire = p.a.ean === this.ouvert ? 1 : 0;
-      if (p.pris === but && !but && Math.abs(p.avance - tire) < 0.002) continue;
+      if (!p.main && Math.abs(p.avance - tire) < 0.002 && p.residu.lengthSq() < 1e-7) continue;
       p.avance += (tire - p.avance) * Math.min(1, dt * 7);
+      p.residu.multiplyScalar(Math.max(0, 1 - dt * 9));
       // sur son cintre, son ombre est déjà dans la lumière calculée
-      (p.groupe.userData.tissu as THREE.Mesh).castShadow = p.pris > 0.1;
-      p.pris = Math.min(1, Math.max(0, p.pris + Math.sign(but - p.pris) * Math.min(Math.abs(but - p.pris), dt * 1.7)));
-      const t = p.pris * p.pris * (3 - 2 * p.pris);
-      // le haut du crochet passe dans le poing fermé
-      if (p.groupe.userData.main) this.os[p.groupe.userData.main as Main].getWorldPosition(v);
-      v.y -= 0.035;
+      (p.groupe.userData.tissu as THREE.Mesh).castShadow = !!p.main;
+      if (p.main) v.copy(this.dansLaMain(p));
+      else v.set(p.place[0] + Math.sin(p.place[3]) * 0.05 * p.avance, p.place[1], p.place[2] + Math.cos(p.place[3]) * 0.05 * p.avance);
       const avant = p.groupe.position.clone();
-      p.groupe.position.set(p.place[0] + Math.sin(p.place[3]) * 0.13 * p.avance, p.place[1], p.place[2] + Math.cos(p.place[3]) * 0.13 * p.avance).lerp(v, t);
-      p.groupe.scale.setScalar(1 + 0.05 * p.avance * (1 - t));
-      p.groupe.position.y += Math.sin(Math.PI * t) * 0.12;
-      const cote = p.groupe.userData.main === "D" ? 1 : -1;
-      p.groupe.rotation.y = p.place[3] + ecart(p.place[3], this.cap - cote * 0.16) * t;
+      p.groupe.position.copy(v).add(p.residu);
+      p.groupe.scale.setScalar(1 + 0.05 * p.avance);
+      const cote = p.main === "D" ? 1 : -1;
+      p.groupe.rotation.y = p.place[3] + ecart(p.place[3], this.cap - cote * 0.16) * p.suite;
       // balancement : le bas du vêtement reste en arrière quand on démarre
       const pousse = dt > 0 ? ((p.groupe.position.x - avant.x) * Math.sin(this.cap) + (p.groupe.position.z - avant.z) * Math.cos(this.cap)) / dt : 0;
-      p.elan += (-(p.balance - pousse * 0.1) * 40 - p.elan * 6) * Math.min(0.05, dt);
+      p.elan += (-(p.balance - THREE.MathUtils.clamp(pousse, -2, 2) * 0.1) * 40 - p.elan * 6) * Math.min(0.05, dt);
       p.balance += p.elan * dt;
-      p.groupe.rotation.x = p.balance * t;
-      if (p.pris === 0) p.groupe.rotation.x = p.balance = p.elan = 0;
+      p.groupe.rotation.x = p.balance * p.suite;
+      if (!p.main) p.balance = p.elan = 0;
     }
   }
 
   private filmer(dt: number) {
-    const { D, G } = this.mains();
-    // deux vêtements en main : la caméra reste devant, jusqu'à ce qu'il reparte ou qu'il en repose un
-    if (!D || !G || this.route.length || this.vitesse > 0.1) this.montre = false;
+    // il nous fait face : la caméra reste devant, jusqu'à ce qu'il reparte
+    if (this.route.length || this.occupe || this.vitesse > 0.1) this.montre = false;
     const devant = this.montre;
     this.vue.face += ((devant ? 1 : 0) - this.vue.face) * Math.min(1, dt * 3);
     if (devant && this.vue.libre <= 0) {
@@ -594,6 +744,8 @@ export class Magasin {
     if (dt === 0) this.oeil.copy(oeil);
     else this.oeil.lerp(oeil, Math.min(1, dt * 7));
     this.camera.position.copy(this.oeil);
+    this.appoint.position.set(this.oeil.x, this.oeil.y + 0.9, this.oeil.z);
+    this.appoint.target.position.set(this.pos.x, 1.3, this.pos.z);
     this.camera.lookAt(cible.x, cible.y - 0.06, cible.z);
   }
 

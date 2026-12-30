@@ -86,3 +86,5 @@ export function cintre(pinces: boolean, haut: number): { acier: THREE.BufferGeom
 }
 /** hauteur de l'étiquette sous le crochet, en part de la photo : sur la poitrine, ou à la ceinture */
 export const NOEUD = { cintre: 0.155, pinces: 0.17 };
+/** où la main serre le crochet, sous la barre, en part de la photo */
+export const TIGE = 0.092;

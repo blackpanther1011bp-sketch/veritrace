@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { GradeBadge, GradeScale } from "../components/Grade";
 import { Logo } from "../components/Icons";
 import { fetchProduct } from "../lib/api";
 import { gain } from "../lib/gain";
 import { navigate } from "../lib/router";
 import type { Article } from "../magasin/articles";
+import { SILENCE, type Conversation, type EtatParole } from "../magasin/conversation";
 import type { Etat, Magasin, Main } from "../magasin/monde";
 import { PLAN } from "../magasin/plan";
+import { saitEcouter } from "../magasin/voix";
 import "../magasin/magasin.css";
 
 // Le magasin VeriTrace (#/magasin), essai : un avatar se promène dans un grand magasin en 3D ; devant un vêtement, l'étiquette
-// s'ouvre avec la vraie note ; il en prend un dans chaque main pour les comparer. Page d'essai, en français, sans lien depuis
-// l'application. Aucune caméra, aucune donnée envoyée.
+// s'ouvre avec la vraie note ; il en décroche un dans chaque main pour les comparer. On le guide au clavier, au doigt, en
+// écrivant ou à la voix, et il répond. Page d'essai, en français, sans lien depuis l'application. Aucune caméra.
 
 const doigt = window.matchMedia("(pointer: coarse)").matches;
 type Etape = "accueil" | "charge" | "ouvert";
 // page en français seulement : 1 340 et non 1,340, quelle que soit la langue de l'application
 const nombre = (n: number) => Math.round(n).toLocaleString("fr-FR");
+/** ni « T-shirt » ni « VeriTrace ! » coupés en bout de ligne */
+const insecable = (t: string) => t.replaceAll("T-shirt", "T\u2011shirt").replace(/ ([!?:;%])/g, "\u00a0$1").replace(/(\d) (?=kg|points|%)/g, "$1\u00a0");
 const avecLe = (a: Article) => `${/^(Chemise|Robe|Veste)$/.test(a.category) ? "la" : "le"} ${a.category.toLowerCase()} ${a.marque}`;
-const RIEN: Etat = { proche: null, mains: { D: null, G: null }, rayon: null, marche: false };
+const RIEN: Etat = { proche: null, mains: { D: null, G: null }, rayon: null, marche: false, occupe: false };
 const MARCHE: Record<string, [number, number]> = {
   ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
   // la place des touches, pas leur lettre : ZQSD sur un clavier français, WASD sur un clavier anglais
@@ -77,6 +81,59 @@ function Comparaison({ x, y }: { x: Article; y: Article }) {
   );
 }
 
+/** Ce qu'on peut lui dire maintenant. */
+function idees(p: EtatParole, tenus: number): string[] {
+  if (p.question) return ["Oui, vas-y", "Non merci"];
+  if (tenus === 2) return ["Lequel est le mieux ?", "Pourquoi cette note ?", "Repose tout"];
+  if (tenus === 1) return ["Compare avec le moins bon", "Pourquoi cette note ?", "Raccroche-le"];
+  return ["Emmène-moi aux jeans", "Décroche le T-shirt le mieux noté", "Que sais-tu faire ?"];
+}
+
+function Discussion({ parole, tenus, demander, micro }: { parole: EtatParole; tenus: number; demander: (t: string) => void; micro: () => void }) {
+  const [texte, setTexte] = useState("");
+  const envoyer = (e: FormEvent) => {
+    e.preventDefault();
+    if (texte.trim()) demander(texte.trim());
+    setTexte("");
+  };
+  return (
+    <div className="magasin-discussion">
+      {parole.erreur && (
+        <p className="magasin-souci" role="alert">
+          {parole.erreur}
+        </p>
+      )}
+      <div className="magasin-idees">
+        {idees(parole, tenus).map((t) => (
+          <button key={t} type="button" onClick={() => demander(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={envoyer}>
+        {saitEcouter() && (
+          <button type="button" className="magasin-micro" aria-pressed={parole.ecoute} onClick={micro}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M12 14.5a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v5.1a3.2 3.2 0 0 0 3.2 3.2Zm6-3.4a6 6 0 0 1-12 0M12 17.2V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            {parole.ecoute ? "Je t'écoute" : "Parler"}
+          </button>
+        )}
+        <input
+          value={parole.entendu || texte}
+          onChange={(e) => setTexte(e.target.value)}
+          placeholder={parole.ecoute ? "Parle, il t'entend…" : "Dis-lui quoi faire, ou pose une question"}
+          aria-label="Ce que tu veux dire au guide"
+          enterKeyHint="send"
+          maxLength={160}
+        />
+        <button type="submit">Envoyer</button>
+      </form>
+      {parole.ecoute && <p className="magasin-vie-privee">{parole.surPlace ? "Ta voix est transcrite sur cet appareil : rien ne part." : "Ta voix est transcrite par le service vocal de ton navigateur. VeriTrace n'enregistre rien."}</p>}
+    </div>
+  );
+}
+
 export default function MagasinScreen() {
   const page = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
@@ -88,7 +145,10 @@ export default function MagasinScreen() {
   const [visite, setVisite] = useState(0);
   const [erreur, setErreur] = useState<string | null>(null);
   const [etat, setEtat] = useState<Etat>(RIEN);
-  const [bouge, setBouge] = useState(false);
+  const bulle = useRef<HTMLDivElement>(null);
+  const conversation = useRef<Conversation | null>(null);
+  const [parole, setParole] = useState<EtatParole>(SILENCE);
+  const [son, setSon] = useState(true);
   const [epure, setEpure] = useState(false);
   const [, relire] = useState(0);
   const lus = useRef(new Set<string>());
@@ -103,16 +163,16 @@ export default function MagasinScreen() {
     const aFermer: (() => void)[] = [() => (fini = true)];
     arret.current = () => aFermer.splice(0).forEach((f) => f());
     try {
-      const { Magasin } = await import("../magasin/monde");
+      const [{ Magasin }, { Conversation }] = await Promise.all([import("../magasin/monde"), import("../magasin/conversation")]);
       const t = toile.current!;
       const m = await Magasin.ouvrir(t, (p) => !fini && setPart(p));
       aFermer.push(() => m.fermer());
       if (fini) return m.fermer();
       magasin.current = m;
-      m.onEtat = (e) => {
-        setEtat(e);
-        if (e.marche) setBouge(true);
-      };
+      m.onEtat = setEtat;
+      const c = new Conversation(m, setParole);
+      conversation.current = c;
+      aFermer.push(() => c.fermer());
       // lu par les essais automatiques (e2e/magasin.spec.ts)
       (window as unknown as { __magasin: Magasin }).__magasin = m;
 
@@ -122,12 +182,17 @@ export default function MagasinScreen() {
         Object.assign(m.commande, { x: Math.sign(s[0]), y: Math.sign(s[1]), vite: touches.has("ShiftLeft") || touches.has("ShiftRight") });
       };
       const bas = (e: KeyboardEvent) => {
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const cible = e.target as HTMLElement;
+        if (e.ctrlKey || e.metaKey || e.altKey || cible.tagName === "INPUT") return;
         if (MARCHE[e.code]) e.preventDefault();
         if (MARCHE[e.code] || e.code.startsWith("Shift")) touches.add(e.code);
         else if (e.repeat) return;
-        else if (e.code === "KeyE") m.prendre();
-        else if (e.code === "KeyR") (["D", "G"] as const).forEach((x) => m.poser(x));
+        else if (e.code === "KeyE") m.etiquette() && c.demander("décroche-le", false);
+        else if (e.code === "KeyR") c.demander("repose tout", false);
+        else if (e.code === "Space" && cible.tagName !== "BUTTON") {
+          e.preventDefault();
+          c.micro();
+        } else if (e.code === "Enter" && cible.tagName !== "BUTTON") page.current?.querySelector("input")?.focus();
         else if (e.code === "KeyF") pleinEcran();
         else if (e.code === "KeyH") setEpure((x) => !x);
         commander();
@@ -202,13 +267,26 @@ export default function MagasinScreen() {
           if (p) {
             // sous le vêtement : il reste visible, ses voisins aussi
             e.style.left = `clamp(12px, calc(${p.x * 100}% - ${e.offsetWidth * 0.35}px), calc(100% - ${e.offsetWidth + 12}px))`;
-            e.style.top = `clamp(70px, calc(${p.y * 100}% + 8px), calc(100% - ${e.offsetHeight + 92}px))`;
+            e.style.top = `clamp(70px, calc(${p.y * 100}% + 8px), calc(100% - ${e.offsetHeight + (t.clientWidth > 700 ? 150 : 170)}px))`;
           }
+        }
+        // la bulle suit sa tête : à gauche s'il y a la place, sinon au-dessus
+        const b = bulle.current;
+        const h = b && m.tete();
+        if (b) {
+          const [l, marge] = [t.clientWidth, 14];
+          const [x, y] = h ? [h.x * l, h.y * t.clientHeight] : [l / 2, 120];
+          const cote = x - b.offsetWidth - 0.075 * t.clientHeight;
+          const large = cote > marge;
+          b.dataset.cote = large ? "gauche" : "haut";
+          b.style.left = `${Math.max(marge, Math.min(l - b.offsetWidth - marge, large ? cote : x - b.offsetWidth / 2))}px`;
+          b.style.top = `${Math.max(l > 700 ? 74 : 122, large ? y - b.offsetHeight * 0.45 : y - b.offsetHeight - 0.13 * t.clientHeight)}px`;
         }
         requestAnimationFrame(boucle);
       };
       requestAnimationFrame(boucle);
       setEtape("ouvert");
+      window.setTimeout(() => !fini && c.repondre({ texte: "Bonjour, et bienvenue au magasin VeriTrace ! Dis-moi ce que tu veux voir, et je te le décroche.", geste: "saluer", ordres: [] }), 700);
     } catch (e) {
       arret.current();
       setVisite((n) => n + 1);
@@ -218,6 +296,7 @@ export default function MagasinScreen() {
     }
   }, []);
 
+  const demander = (t: string, visible = true) => conversation.current?.demander(t, visible);
   const pleinEcran = () => void (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen?.());
   const article = (ean: string | null) => (ean ? (magasin.current?.articles.get(ean) ?? null) : null);
   const [proche, droite, gauche] = [article(etat.proche), article(etat.mains.D), article(etat.mains.G)];
@@ -238,8 +317,9 @@ export default function MagasinScreen() {
 
   const quitter = () => {
     arret.current();
-    magasin.current = null;
+    magasin.current = conversation.current = null;
     setEtat(RIEN);
+    setParole(SILENCE);
     setEtape("accueil");
     // un canevas dont le moteur 3D est fermé ne peut plus servir
     setVisite((n) => n + 1);
@@ -254,8 +334,25 @@ export default function MagasinScreen() {
             <span className="magasin-logo">
               <Logo size={26} /> VeriTrace
             </span>
+            <nav className="magasin-rayons" aria-label="Rayons">
+              {PLAN.rayons.map((r) => (
+                <button key={r.type} type="button" aria-current={etat.rayon === r.type || undefined} onClick={() => demander(`va au rayon ${r.titre}`, false)}>
+                  {r.titre}
+                </button>
+              ))}
+            </nav>
             <span className="magasin-boutons">
-              <button type="button" onClick={pleinEcran}>
+              <button
+                type="button"
+                aria-pressed={son}
+                onClick={() => {
+                  conversation.current?.son(!son);
+                  setSon(!son);
+                }}
+              >
+                {son ? "Couper le son" : "Mettre le son"}
+              </button>
+              <button type="button" className="magasin-plein" onClick={pleinEcran}>
                 Plein écran
               </button>
               <button type="button" onClick={quitter}>
@@ -268,25 +365,24 @@ export default function MagasinScreen() {
               key={proche.ean}
               a={proche}
               plein={!!droite && !!gauche}
-              prendre={() => magasin.current?.prendre()}
+              prendre={() => demander("décroche-le", false)}
               poser={(e) => {
                 carte.current = e;
                 if (e) e.dataset.ean = proche.ean;
               }}
             />
           )}
-          {droite && gauche && !etat.marche && <Comparaison x={droite} y={gauche} />}
+          {droite && gauche && !etat.marche && !etat.occupe && <Comparaison x={droite} y={gauche} />}
           <div className="magasin-mains">
-            {([["D", droite], ["G", gauche]] as const).map(([cote, a]) => a && <EnMain key={cote} a={a} cote={cote} poser={() => magasin.current?.poser(cote)} />)}
+            {([["D", droite], ["G", gauche]] as const).map(([cote, a]) => a && <EnMain key={cote} a={a} cote={cote} poser={() => demander(`repose celui de ${cote === "D" ? "droite" : "gauche"}`, false)} />)}
           </div>
-          <nav className="magasin-rayons" aria-label="Rayons">
-            {PLAN.rayons.map((r) => (
-              <button key={r.type} type="button" aria-current={etat.rayon === r.type || undefined} onClick={() => magasin.current?.allerRayon(r.type)}>
-                {r.titre}
-              </button>
-            ))}
-          </nav>
-          {!bouge && <p className="magasin-aide">{doigt ? "Pour marcher, touche le sol, un vêtement ou un rayon" : "Flèches du clavier pour marcher, ou clique sur le sol, un vêtement ou un rayon"}</p>}
+          {parole.bulle && (
+            <div className="magasin-bulle" ref={bulle} role="status">
+              {parole.toi && <span>« {parole.toi} »</span>}
+              <p>{insecable(parole.bulle)}</p>
+            </div>
+          )}
+          <Discussion parole={parole} tenus={(droite ? 1 : 0) + (gauche ? 1 : 0)} demander={demander} micro={() => conversation.current?.micro()} />
           <p className="magasin-mention">Notes et points : registre officiel et VeriTrace. Photos d'illustration.</p>
         </>
       ) : (
@@ -295,7 +391,7 @@ export default function MagasinScreen() {
             <Logo size={30} /> VeriTrace
           </p>
           <h1>Le magasin</h1>
-          <p className="magasin-chapeau">Entre et promène-toi entre les rayons. Devant chaque vêtement, sa vraie note s'ouvre.</p>
+          <p className="magasin-chapeau">Un guide t'attend à l'intérieur. Dis-lui ce que tu veux voir : il t'y emmène, décroche le vêtement et te donne sa vraie note.</p>
           {erreur && (
             <p className="magasin-erreur" role="alert">
               {erreur}
@@ -306,12 +402,14 @@ export default function MagasinScreen() {
           </button>
           {doigt ? (
             <ul>
-              <li>Marcher : touche le sol, un vêtement ou le nom d'un rayon.</li>
+              <li>Lui parler : touche « Parler », ou écris-lui.</li>
+              <li>Le faire marcher : touche le sol, un vêtement ou le nom d'un rayon.</li>
               <li>Regarder autour : fais glisser ton doigt.</li>
             </ul>
           ) : (
             <ul>
-              <li>Marcher : les flèches du clavier (Maj pour aller plus vite), ou un clic là où tu veux aller.</li>
+              <li>Lui parler : la barre d'espace ouvre le micro. Tu peux aussi lui écrire.</li>
+              <li>Le faire marcher : les flèches du clavier (Maj pour aller plus vite), ou un clic là où tu veux aller.</li>
               <li>Regarder autour : fais glisser la souris. Approcher ou reculer : la molette.</li>
               <li>Prendre un vêtement : E. Tout reposer : R. Plein écran : F. Cacher les boutons : H.</li>
             </ul>

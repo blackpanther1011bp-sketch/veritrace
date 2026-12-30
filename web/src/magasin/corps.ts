@@ -1,0 +1,249 @@
+// Le corps de l'avatar : ses mouvements enregistrés, et ce qui est calculé en direct par-dessus. Le bras qui va chercher un
+// cintre, la main qui se ferme, la tête qui suit ce qu'il regarde, les lèvres quand il parle, les yeux qui clignent.
+import * as THREE from "three";
+import { ecart } from "./chemin";
+import type { Geste, Main } from "./parole";
+
+type Clip = "attente" | "regarder" | "marche" | "parler" | Geste;
+const COTE = { D: "R", G: "L" } as const;
+/** ce que fait un bras : 0 à 1 pour chaque part */
+export interface Bras {
+  /** tient un cintre devant lui */
+  tenir: number;
+  /** poing fermé */
+  poing: number;
+  /** va chercher `cible` */
+  tendre: number;
+  cible: THREE.Vector3;
+}
+
+const [V1, V2, V3, V4, V5] = Array.from({ length: 5 }, () => new THREE.Vector3());
+const [Q1, Q2, Q3] = Array.from({ length: 3 }, () => new THREE.Quaternion());
+const HAUT = new THREE.Vector3(0, 1, 0);
+
+export class Corps {
+  readonly groupe = new THREE.Group();
+  readonly bras: Record<Main, Bras> = { D: { tenir: 0, poing: 0, tendre: 0, cible: new THREE.Vector3() }, G: { tenir: 0, poing: 0, tendre: 0, cible: new THREE.Vector3() } };
+  /** vitesse de marche, en m/s ; négative : il recule */
+  vitesse = 0;
+  cap = 0;
+  /** point que suivent ses yeux et sa tête */
+  regard: THREE.Vector3 | null = null;
+  /** il parle : lèvres et gestes */
+  parle = false;
+  /** il nous sourit */
+  aimable = false;
+  /** le buste se penche vers ce qu'il attrape, 0 à 1 */
+  penche = 0;
+
+  private mixeur: THREE.AnimationMixer;
+  private clips = {} as Record<Clip, THREE.AnimationAction>;
+  private poses = {} as Record<Main, { bras: THREE.AnimationAction; poing: THREE.AnimationAction; main: THREE.Quaternion }>;
+  private os: Record<string, THREE.Object3D> = {};
+  private repos: [string, THREE.Vector3][];
+  private geste: { clip: Clip; reste: number; boucle: boolean } | null = null;
+  private poids: Partial<Record<Clip, number>> = {};
+  private tete = { cote: 0, haut: 0 };
+  private levres = 0;
+  private sourire = 0;
+  private temps = 0;
+  private cligne = 2;
+  private ennui = 9;
+
+  constructor(g: { scene: THREE.Group; animations: THREE.AnimationClip[] }) {
+    this.groupe.add(g.scene);
+    g.scene.traverse((o) => {
+      if (o.name.startsWith("Bip01_")) this.os[o.name.slice(6)] = o;
+    });
+    this.repos = ["LEyeBlinkTop", "REyeBlinkTop", "LMouthCorner", "RMouthCorner"].map((n) => [n, this.os[n].position.clone()]);
+    this.mixeur = new THREE.AnimationMixer(g.scene);
+    const clip = (nom: string) => {
+      const c = g.animations.find((x) => x.name === nom);
+      if (!c) throw new Error(`mouvement absent : ${nom}`);
+      return c;
+    };
+    const action = (c: THREE.AnimationClip) => {
+      const a = this.mixeur.clipAction(c);
+      a.play();
+      a.setEffectiveWeight(0);
+      return a;
+    };
+    for (const nom of ["attente", "regarder", "marche", "parler", "expliquer", "oui", "non", "hausser", "saluer", "reflechir"] as Clip[]) this.clips[nom] = action(clip(nom));
+    for (const main of ["D", "G"] as const) {
+      const c = clip(`tenir${COTE[main]}`);
+      const part = (r: RegExp, nom: string) => new THREE.AnimationClip(nom, c.duration, c.tracks.filter((t) => r.test(t.name) && t.name.endsWith("quaternion")).map((t) => t.clone()));
+      const s = COTE[main];
+      const mainOs = c.tracks.find((t) => t.name.includes(`_${s}_Hand.quaternion`))!;
+      this.poses[main] = { bras: action(part(new RegExp(`_${s}_(UpperArm|Forearm|Hand)`), `bras${s}`)), poing: action(part(new RegExp(`_${s}_Finger`), `poing${s}`)), main: new THREE.Quaternion().fromArray(mainOs.values as unknown as number[], 0) };
+    }
+  }
+
+  /** Un geste, une fois. */
+  jouer(nom: Geste) {
+    const a = this.clips[nom];
+    a.time = 0;
+    this.geste = { clip: nom, reste: Math.min(nom === "expliquer" || nom === "reflechir" ? 4 : 9, a.getClip().duration - 0.35), boucle: false };
+  }
+
+  /** Le milieu du poing, là où passe le cintre. */
+  poing(main: Main, v: THREE.Vector3): THREE.Vector3 {
+    const s = COTE[main];
+    return this.os[`${s}_Finger1`].getWorldPosition(v).add(this.os[`${s}_Finger3`].getWorldPosition(V5)).multiplyScalar(0.5);
+  }
+  /** Où est la tête, pour y accrocher sa bulle. */
+  bouche(v: THREE.Vector3): THREE.Vector3 {
+    return this.os.Head.getWorldPosition(v);
+  }
+
+  image(dt: number) {
+    this.temps += dt;
+    this.mouvements(dt);
+    this.mixeur.update(dt);
+    this.groupe.rotation.y = this.cap;
+    this.groupe.updateMatrixWorld(true);
+    if (this.penche > 0.001) this.pencher(this.penche);
+    for (const main of ["D", "G"] as const) if (this.bras[main].tendre > 0.001) this.tendre(main);
+    this.tourner(dt);
+    this.visage(dt);
+    this.groupe.updateMatrixWorld(true);
+  }
+
+  private mouvements(dt: number) {
+    const m = Math.min(1, Math.abs(this.vitesse) / 0.8);
+    // quand rien ne se passe, il regarde parfois autour de lui
+    this.ennui -= dt;
+    const occupe = m > 0.05 || this.parle || this.geste || this.regard || this.bras.D.tendre > 0 || this.bras.G.tendre > 0;
+    if (occupe) this.ennui = 7 + ((this.temps * 7) % 6);
+    else if (this.ennui < 0) {
+      this.clips.regarder.time = 0;
+      this.geste = { clip: "regarder", reste: 4.2, boucle: false };
+    }
+    if (this.geste && (this.geste.reste -= dt) < 0) this.geste = null;
+    if (this.parle && !this.geste && m < 0.1) {
+      // d'une phrase à l'autre, il ne reprend pas le même geste au même endroit
+      this.clips.parler.time = (this.temps * 3.7) % 9;
+      this.geste = { clip: "parler", reste: 30, boucle: true };
+    }
+    if (this.geste?.boucle && !this.parle) this.geste = null;
+    if (m > 0.3 && this.geste && this.geste.clip !== "oui") this.geste = null;
+    let g = 0;
+    for (const nom of Object.keys(this.clips) as Clip[]) {
+      if (nom === "attente" || nom === "marche") continue;
+      const but = this.geste?.clip === nom ? 1 : 0;
+      const p = (this.poids[nom] ?? 0) + (but - (this.poids[nom] ?? 0)) * Math.min(1, dt * (but ? 6 : 4));
+      this.poids[nom] = p < 0.004 ? 0 : p;
+      this.clips[nom].setEffectiveWeight(this.poids[nom]! * (1 - m));
+      g += this.poids[nom]!;
+    }
+    this.clips.attente.setEffectiveWeight(Math.max(0.001, 1 - m) * Math.max(0, 1 - g));
+    this.clips.marche.setEffectiveWeight(m);
+    this.clips.marche.timeScale = Math.sign(this.vitesse || 1) * Math.max(0.55, Math.abs(this.vitesse) / 1.4);
+    for (const main of ["D", "G"] as const) {
+      const { bras, poing } = this.poses[main];
+      // un poids énorme efface ce que le reste du corps demande à ce bras
+      const w = (t: number) => (t <= 0 ? 0 : Math.min(0.985, t) / (1 - Math.min(0.985, t)));
+      bras.setEffectiveWeight(w(this.bras[main].tenir));
+      poing.setEffectiveWeight(w(this.bras[main].poing));
+    }
+  }
+
+  /** Tourne un os de `q`, donné dans le repère du monde. */
+  private pivoter(o: THREE.Object3D, q: THREE.Quaternion) {
+    o.parent!.getWorldQuaternion(Q2);
+    o.quaternion.premultiply(Q2).premultiply(q).premultiply(Q2.invert());
+    o.updateMatrixWorld(true);
+  }
+
+  /** Déplace un os de `v` mètres, donnés dans le repère du monde. */
+  private deplacer(o: THREE.Object3D, v: THREE.Vector3) {
+    o.position.add(v.applyQuaternion(o.parent!.getWorldQuaternion(Q2).invert()));
+    o.updateMatrixWorld(true);
+  }
+
+  private pencher(t: number) {
+    // vers l'avant : autour de l'axe qui va d'une épaule à l'autre
+    V1.set(Math.cos(this.cap), 0, -Math.sin(this.cap));
+    for (const [nom, a] of [["Spine", 0.05], ["Spine1", 0.05], ["Spine2", 0.03]] as const) this.pivoter(this.os[nom], Q1.setFromAxisAngle(V1, a * t));
+  }
+
+  /** Le bras va chercher `cible` avec le poing : épaule et coude calculés, comme on tend la main. */
+  private tendre(main: Main) {
+    const { cible, tendre: t } = this.bras[main];
+    const s = COTE[main];
+    const [clav, H, A, M] = [this.os[`${s}_Clavicle`], this.os[`${s}_UpperArm`], this.os[`${s}_Forearm`], this.os[`${s}_Hand`]];
+    const avant = [H, A, M].map((o) => o.quaternion.clone());
+    const cote = main === "D" ? -1 : 1;
+    // l'épaule se lève un peu avec le bras
+    V1.set(Math.sin(this.cap), 0, Math.cos(this.cap));
+    this.pivoter(clav, Q1.setFromAxisAngle(V1, cote * 0.22 * t));
+    const [h0, epaule] = [avant, new THREE.Vector3()];
+    M.quaternion.copy(this.poses[main].main);
+    M.updateMatrixWorld(true);
+    for (let i = 0; i < 3; i++) {
+      H.getWorldPosition(epaule);
+      const coude = A.getWorldPosition(V1);
+      const poignet = M.getWorldPosition(V2);
+      const l1 = coude.distanceTo(epaule);
+      const l2 = poignet.distanceTo(coude);
+      // le poing doit arriver sur la cible : le poignet vise un peu avant
+      const but = V3.copy(cible).sub(this.poing(main, V4)).add(poignet).sub(epaule);
+      const d = Math.min(0.997 * (l1 + l2), Math.max(Math.abs(l1 - l2) + 0.02, but.length()));
+      but.normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+      // le coude part vers le bas, un peu sur le côté
+      const pole = new THREE.Vector3(cote * Math.cos(this.cap) * 0.6, -1, -cote * Math.sin(this.cap) * 0.6);
+      pole.addScaledVector(but, -pole.dot(but)).normalize();
+      const coude2 = new THREE.Vector3().addScaledVector(but, x).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+      const poignet2 = but.clone().multiplyScalar(d);
+      this.pivoter(H, Q1.setFromUnitVectors(coude.clone().sub(epaule).normalize(), coude2.clone().normalize()));
+      A.getWorldPosition(V1);
+      M.getWorldPosition(V2);
+      this.pivoter(A, Q1.setFromUnitVectors(V2.sub(V1).normalize(), poignet2.add(epaule).sub(V1).normalize()));
+    }
+    [H, A, M].forEach((o, i) => o.quaternion.copy(Q3.copy(h0[i]).slerp(o.quaternion, t)));
+    H.updateMatrixWorld(true);
+  }
+
+  private tourner(dt: number) {
+    let [cote, haut] = [0, 0];
+    if (this.regard) {
+      this.os.Head.getWorldPosition(V1);
+      V2.copy(this.regard).sub(V1);
+      const a = ecart(this.cap, Math.atan2(V2.x, V2.z));
+      // derrière lui, il ne se dévisse pas la tête
+      if (Math.abs(a) < 2.2) cote = THREE.MathUtils.clamp(a, -1.1, 1.1);
+      haut = THREE.MathUtils.clamp(Math.atan2(V2.y - 0.08, Math.hypot(V2.x, V2.z)), -0.5, 0.6);
+    }
+    this.tete.cote += (cote - this.tete.cote) * Math.min(1, dt * 5);
+    this.tete.haut += (haut - this.tete.haut) * Math.min(1, dt * 5);
+    if (Math.abs(this.tete.cote) + Math.abs(this.tete.haut) < 0.003) return;
+    for (const [nom, part] of [["Neck", 0.4], ["Head", 0.6]] as const) {
+      this.pivoter(this.os[nom], Q1.setFromAxisAngle(HAUT, this.tete.cote * part));
+      const a = this.cap + this.tete.cote;
+      this.pivoter(this.os[nom], Q1.setFromAxisAngle(V1.set(Math.cos(a), 0, -Math.sin(a)), -this.tete.haut * part));
+    }
+  }
+
+  private visage(dt: number) {
+    // les mouvements enregistrés ne remettent pas ces os à leur place : on repart du visage au repos
+    for (const [n, v] of this.repos) this.os[n].position.copy(v);
+    // les lèvres suivent un rythme de syllabes, avec de petites pauses
+    const t = this.temps;
+    const syllabe = Math.abs(Math.sin(t * 10.3) * 0.65 + Math.sin(t * 16.7 + 1) * 0.35) * (Math.sin(t * 2.1) > -0.86 ? 1 : 0.1);
+    this.levres += ((this.parle ? syllabe : 0) - this.levres) * Math.min(1, dt * 22);
+    this.os.Head.getWorldQuaternion(Q3);
+    // l'axe d'une oreille à l'autre, dans la direction du visage
+    const axe = V3.set(1, 0, 0).applyAxisAngle(HAUT, this.cap + this.tete.cote);
+    if (this.levres > 0.01) this.pivoter(this.os.MJaw, Q1.setFromAxisAngle(axe, this.levres * 0.2));
+    this.cligne -= dt;
+    if (this.cligne < -0.16) this.cligne = 2 + ((t * 13.7) % 3.4);
+    if (this.cligne < 0) {
+      const ferme = Math.sin((Math.min(0.16, -this.cligne) / 0.16) * Math.PI);
+      for (const n of ["LEyeBlinkTop", "REyeBlinkTop"]) this.deplacer(this.os[n], V4.set(0, -0.0105 * ferme, 0));
+    }
+    // un léger sourire quand il nous fait face
+    this.sourire += ((this.aimable ? 1 : 0) - this.sourire) * Math.min(1, dt * 2.5);
+    if (this.sourire > 0.01)
+      for (const [n, c] of [["LMouthCorner", 1], ["RMouthCorner", -1]] as const) this.deplacer(this.os[n], V4.copy(axe).multiplyScalar(c * 0.0035 * this.sourire).add(V5.set(0, 0.0045 * this.sourire, 0)));
+  }
+}
