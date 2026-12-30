@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contreJour, mesurerLumiere } from "./lumiere.ts";
+import { contreJour, mesurerLumiere, releveUtile, tropSombre } from "./lumiere.ts";
 
 test("contre-jour : fond clair et visage sombre seulement", () => {
   assert.equal(contreJour({ visage: 0.08, fond: 0.95 }), 1, "fenêtre derrière");
@@ -22,4 +22,11 @@ test("mesure : c'est le visage qui compte, pas le t-shirt noir", () => {
   const m = mesurerLumiere(image, masque, l)!;
   assert.ok(Math.abs(m.visage - 0.4) < 0.01 && Math.abs(m.fond - 0.9) < 0.01, JSON.stringify(m));
   assert.equal(mesurerLumiere(image, new Uint8ClampedArray(l * h * 4), l), null, "personne en vue");
+});
+
+test("image éclaircie pour l'analyse : seulement s'il fait sombre, et jamais au-delà de 7 fois", () => {
+  assert.equal(releveUtile(0.6), 1, "bien éclairé : l'image reste telle quelle");
+  assert.ok(Math.abs(releveUtile(0.1) - 5) < 1e-9);
+  assert.equal(releveUtile(0), 7);
+  assert.deepEqual([0.24, 0.16, 0.06].map(tropSombre), [0, 0, 1], "une peau foncée bien éclairée n'est pas une pièce sombre");
 });

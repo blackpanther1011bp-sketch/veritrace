@@ -4,8 +4,8 @@ import type { Hands, Results as ResultatMains } from "@mediapipe/hands";
 import type { Results as ResultatPersonne, SelfieSegmentation } from "@mediapipe/selfie_segmentation";
 
 export interface Suivi {
-  /** Analyse une image ; `personne` et `mains` sont appelés avant la fin de la promesse. */
-  analyser(video: HTMLVideoElement): Promise<void>;
+  /** Analyse deux copies de la même image ; `personne` et `mains` sont appelés avant la fin de la promesse. */
+  analyser(pourPersonne: HTMLCanvasElement, pourMains: HTMLCanvasElement): Promise<void>;
   fermer(): void;
 }
 
@@ -38,10 +38,11 @@ export async function creerSuivi(personne: (r: ResultatPersonne) => void, mains:
   // ordinateur lent : modèle de main léger, puis mains suivies une image sur deux ; le contour, lui, reste à jour
   let [duree, tour, leger] = [0, 0, false];
   return {
-    async analyser(video) {
+    async analyser(pourPersonne, pourMains) {
       const t = performance.now();
-      await detoureur.send({ image: video });
-      if (duree < 75 || tour % 2 === 0) await suiveur.send({ image: video });
+      // les mains d'abord : leur squelette aide à les découper, il doit venir de la même image
+      if (duree < 75 || tour % 2 === 0) await suiveur.send({ image: pourMains });
+      await detoureur.send({ image: pourPersonne });
       duree += (performance.now() - t - duree) * 0.1;
       if (++tour === 25 && duree > 55 && !leger) {
         leger = true;

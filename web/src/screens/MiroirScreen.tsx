@@ -6,9 +6,9 @@ import { gain } from "../lib/gain";
 import { GRADE_COLOR, GRADES } from "../lib/grades";
 import { formatNumber } from "../lib/reliability";
 import { navigate } from "../lib/router";
-import { Detourage, type ZoneMain } from "../miroir/detourage";
+import { Detourage, type MainFilmee } from "../miroir/detourage";
 import { type Cadre, type Pt, versScene } from "../miroir/geste";
-import { contreJour, mesurerLumiere } from "../miroir/lumiere";
+import { contreJour, eclaircir, mesurerLumiere, releveUtile, tropSombre } from "../miroir/lumiere";
 import { type Ouverte, Scene } from "../miroir/scene";
 import { creerSuivi, type Suivi } from "../miroir/suivi";
 import { VETEMENTS } from "../miroir/vetements";
@@ -25,6 +25,7 @@ const AIDE = {
   vise: "Pince le pouce et l'index pour le prendre",
   tient: "Ouvre les doigts pour le reposer. Avec l'autre main, compare !",
 };
+const OMBRE = { dos: "Trop de lumière derrière toi : tourne-toi pour l'avoir en face", piece: "Il fait trop sombre : allume une lampe devant toi" };
 /** Hauteur de la scène dans ses propres unités ; elle est dessinée en points réels de l'écran (densité). */
 const HAUTEUR = 720;
 const DENSITE_MAX = 2;
@@ -102,7 +103,7 @@ export default function MiroirScreen() {
   const [ouvertes, setOuvertes] = useState<Ouverte[]>([]);
   const [aide, setAide] = useState<keyof typeof AIDE>("rien");
   const [epure, setEpure] = useState(false);
-  const [sombre, setSombre] = useState(false);
+  const [sombre, setSombre] = useState<"dos" | "piece" | null>(null);
   const [lumiere, setLumiere] = useState(0);
   const reglage = useRef(0);
   reglage.current = lumiere;
@@ -130,7 +131,7 @@ export default function MiroirScreen() {
       const [vetements] = await Promise.all([fiches(), document.fonts.load('700 22px "IBM Plex Sans"')]);
       const [fond, ...photos] = await Promise.all(["/miroir/boutique.webp", ...vetements.map((v) => `/vetements/${v.photo}.webp`)].map(image));
       if (fini) return;
-      const mesure = { analyses: 0, images: 0, mains: 0, duree: 0, contreJour: 0 };
+      const mesure = { analyses: 0, images: 0, mains: 0, duree: 0, contreJour: 0, releve: 1 };
       let cadre: Cadre;
       let scene: Scene;
       let detourage: Detourage | null = null;
@@ -158,35 +159,52 @@ export default function MiroirScreen() {
       if (camera) {
         const taille = () => ({ l: video.videoWidth, h: video.videoHeight });
         let dernieres = performance.now();
-        let zones: ZoneMain[] = [];
+        // mains de l'image en cours ; vidées après usage : sur un ordinateur lent, un squelette en retard découperait à côté
+        let filmees: MainFilmee[] = [];
         // lumière : mesurée quelques fois par seconde sur une image minuscule, corrigée en douceur
-        const [petite, decoupe] = [0, 1].map(() => {
+        const feuille = (l: number, h: number, lue = false) => {
           const t = document.createElement("canvas");
-          [t.width, t.height] = [64, 36];
-          return t.getContext("2d", { willReadFrequently: true })!;
-        });
-        let [jour, tour] = [0, 0];
+          [t.width, t.height] = [l, h];
+          return t.getContext("2d", { willReadFrequently: lue })!;
+        };
+        const [petite, decoupe] = [feuille(64, 36, true), feuille(64, 36, true)];
+        // ce que voient les deux moteurs : une image éclaircie s'il fait sombre. Petite pour le contour (son modèle travaille en
+        // 256 × 144, une grande image y perd les bras), plus fine pour les doigts.
+        const forme = video.videoHeight / video.videoWidth || 9 / 16;
+        const [vuePersonne, vueMains] = [512, 1280].map((l) => feuille(l, Math.round(l * forme)));
+        const preparer = () => {
+          detourage?.prendre(video);
+          eclaircir(vuePersonne, video, releve);
+          eclaircir(vueMains, video, releve);
+        };
+        let [jour, nuit, tour, releve] = [0, 0, 0, 1];
         const mesurer = (vue: CanvasImageSource, masque: CanvasImageSource) => {
           for (const [t, source] of [[petite, vue], [decoupe, masque]] as const) {
             t.clearRect(0, 0, 64, 36);
             t.drawImage(source, 0, 0, 64, 36);
           }
           const m = mesurerLumiere(petite.getImageData(0, 0, 64, 36).data, decoupe.getImageData(0, 0, 64, 36).data, 64);
-          if (m) jour += (contreJour(m) - jour) * 0.25;
-          setSombre(jour > 0.5);
+          if (m) {
+            jour += (contreJour(m) - jour) * 0.25;
+            nuit += (tropSombre(m.visage) - nuit) * 0.25;
+            releve += (releveUtile(m.visage) - releve) * 0.35;
+          }
+          // personne trouvé : c'est peut-être trop sombre pour le modèle
+          else releve += (3 - releve) * 0.2;
+          setSombre(jour > (nuit > 0.5 ? 0.2 : 0.5) ? "dos" : nuit > 0.5 ? "piece" : null);
           mesure.contreJour = jour;
+          mesure.releve = releve;
         };
         suivi = await creerSuivi(
           (r) => {
             if (fini || !detourage) return;
-            detourage.poser(r.image, r.segmentationMask, taille(), zones, (1.1 + 1.8 * jour) * 1.18 ** reglage.current);
-            if (tour++ % 6 === 0) mesurer(r.image, r.segmentationMask);
+            detourage.poser(r.segmentationMask, taille(), filmees.splice(0), (1.1 + 1.8 * Math.max(jour, nuit)) * 1.18 ** reglage.current, releve);
+            if (tour++ % 6 === 0) mesurer(video, r.segmentationMask);
             scene.poserPersonne(detourage.toile);
           },
           (r) => {
             const t = performance.now();
-            const { l, h } = taille();
-            zones = (r.multiHandLandmarks ?? []).map((m) => ({ x: m[9].x, y: m[9].y, r: 2 * Math.hypot(m[9].x - m[0].x, ((m[9].y - m[0].y) * h) / l) }));
+            filmees = [...(r.multiHandLandmarks ?? [])];
             const mains = (r.multiHandLandmarks ?? []).map((m) => m.map((p): Pt => versScene(p, taille(), cadre)));
             mesure.mains = mains.length;
             scene.poserMains(mains, (t - dernieres) / 1000);
@@ -195,14 +213,16 @@ export default function MiroirScreen() {
         );
         aFermer.push(() => suivi?.fermer());
         // première analyse avant d'ouvrir : c'est la plus longue (préparation des moteurs)
-        await suivi.analyser(video);
+        preparer();
+        await suivi.analyser(vuePersonne.canvas, vueMains.canvas);
         void (async () => {
           let vue = -1;
           while (!fini) {
             if (video.currentTime !== vue && video.readyState >= 2) {
               vue = video.currentTime;
               const t = performance.now();
-              await suivi!.analyser(video);
+              preparer();
+              await suivi!.analyser(vuePersonne.canvas, vueMains.canvas);
               mesure.duree += (performance.now() - t - mesure.duree) * 0.1;
               // ordinateur lent : une caméra moins fine, le miroir reste fluide
               if (++mesure.analyses === 40 && mesure.duree > 60) {
@@ -320,7 +340,7 @@ export default function MiroirScreen() {
             />
           ))}
           <Comparaison ouvertes={ouvertes} />
-          {ouvertes.filter((o) => o.tenu).length < 2 && <p className="miroir-aide">{!avecCamera && aide === "rien" ? "Passe la souris sur un vêtement, puis clique pour le prendre" : sombre && aide !== "tient" ? "Trop de lumière derrière toi : tourne-toi pour l'avoir en face" : AIDE[aide]}</p>}
+          {ouvertes.filter((o) => o.tenu).length < 2 && <p className="miroir-aide">{!avecCamera && aide === "rien" ? "Passe la souris sur un vêtement, puis clique pour le prendre" : sombre && aide !== "tient" ? OMBRE[sombre] : AIDE[aide]}</p>}
           <p className="miroir-mention">Points : registre officiel. Note : VeriTrace. Photos d'illustration.</p>
         </>
       ) : (
