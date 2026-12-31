@@ -1,4 +1,5 @@
 // Ce qu'on dit à l'avatar → ce qu'il entend (ouie.ts) → ce qu'il comprend (parole.ts) → ce qu'il répond (voix.ts) et ce qu'il fait (monde.ts).
+import type { Demande } from "./allure";
 import { TYPES } from "./articles";
 import type { Magasin } from "./monde";
 import { entendre, exercice, inachevee, retenir, type Appris, type Entendu } from "./ouie";
@@ -76,6 +77,9 @@ export class Conversation {
     },
     erreur: (erreur) => this.changer({ erreur }),
   });
+
+  /** on lui a demandé de changer d'allure */
+  onAllure: (d: Demande) => void = () => undefined;
 
   constructor(private magasin: Magasin, private onChange: (e: EtatParole) => void) {
     this.voix.onParle = (oui) => {
@@ -159,6 +163,7 @@ export class Conversation {
     this.attente = null;
     this.changer({ erreur: null, question: false });
     this.dire(r.texte, toi, r.geste);
+    if (r.allure) return this.onAllure(r.allure);
     this.magasin.executer(r.ordres, (fait) => {
       if (!fait) return;
       if (r.apres) this.dire(r.apres, null, "expliquer");

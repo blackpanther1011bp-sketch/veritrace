@@ -4,6 +4,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GRADES } from "../lib/grades";
 import type { Grade } from "../lib/types";
+import type { Allure, Page } from "./allure";
+import { Apparence } from "./apparence";
 import { articlesDe, type Article } from "./articles";
 import { auPlusPres, chemin, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
 import { Corps } from "./corps";
@@ -80,6 +82,10 @@ export class Magasin {
   /** suit la caméra : un visage ou un vêtement tourné vers nous n'est jamais dans l'ombre */
   private appoint = new THREE.DirectionalLight(0xfff4e8, 1.15);
   private corps!: Corps;
+  private apparence!: Apparence;
+  /** devant le miroir : on choisit son allure ; `x` et `y`, la place que prend le panneau, en points */
+  private miroir: { page: Page; x: number; y: number } | null = null;
+  private decale = { x: 0, y: 0 };
   /** ce qu'il a à faire, dans l'ordre ; `fini` est appelé à la fin (true) ou si un autre ordre le coupe (false) */
   private file: Tache[] = [];
   private fini: ((ok: boolean) => void) | null = null;
@@ -99,13 +105,14 @@ export class Magasin {
   /** il est tourné vers la caméra, qui se place devant lui */
   private montre = true;
   private ouvert: string | null = null;
+  private pres = { y: YEUX, recul: 3.4 };
   private vue = { cap: DEPART.cap + Math.PI, haut: 0.08, recul: 3.4, libre: 0, face: 1 };
   private oeil = new THREE.Vector3();
   private temps = 0;
   private signature = "";
   private repere: THREE.Mesh;
 
-  static async ouvrir(toile: HTMLCanvasElement, progres: (part: number) => void): Promise<Magasin> {
+  static async ouvrir(toile: HTMLCanvasElement, allure: Allure, progres: (part: number) => void): Promise<Magasin> {
     await document.fonts.load('700 100px "IBM Plex Sans"');
     const m = new Magasin(toile);
     const types = PLAN.rayons.map((r) => articlesDe(r.type));
@@ -113,14 +120,17 @@ export class Magasin {
     let [faits, total] = [0, photos.length + 9];
     const fini = () => progres(++faits / total);
     const gltf = new GLTFLoader();
-    const [salle, avatar, lumiere, beton, chene, corps, corpsR, tete, teteR, ...habits] = await Promise.all([
+    const [salle, avatar, lumiere, beton, chene, tete, relief, poils, ...habits] = await Promise.all([
       charger(gltf.loadAsync("/magasin/magasin.glb"), fini),
       charger(gltf.loadAsync("/magasin/avatar.glb"), fini),
-      ...["lumiere", "beton", "chene", "avatar-corps", "avatar-corps-relief", "avatar-tete", "avatar-tete-relief"].map((n) => charger(image(`/magasin/${n}.webp`), fini)),
+      ...["lumiere", "beton", "chene", "avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => charger(image(`/magasin/${n}.webp`), fini)),
       ...photos.map((n) => charger(image(`/vetements/${n}.webp`), fini)),
     ] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, Awaited<ReturnType<GLTFLoader["loadAsync"]>>, ...HTMLImageElement[]];
     m.poserSalle(salle.scene, { lumiere, beton, chene });
-    m.poserAvatar(avatar, { corps, corpsR, tete, teteR });
+    m.apparence = new Apparence(avatar.scene, { tete, relief, poils }, gltf, image);
+    await charger(m.apparence.appliquer(allure), fini);
+    m.corps = new Corps(avatar);
+    m.scene.add(m.corps.groupe);
     m.poserVetements(types, new Map(photos.map((n, i) => [n, habits[i]])));
     m.taille();
     m.camera.position.set(0, 2, 0);
@@ -229,26 +239,6 @@ export class Magasin {
     };
   }
   private eteindreReflet: () => void = () => undefined;
-
-  private poserAvatar(g: { scene: THREE.Group; animations: THREE.AnimationClip[] }, t: Record<"corps" | "corpsR" | "tete" | "teteR", HTMLImageElement>) {
-    const texture = (i: HTMLImageElement, couleur: boolean) => {
-      const x = new THREE.Texture(i);
-      if (couleur) x.colorSpace = THREE.SRGBColorSpace;
-      x.flipY = false;
-      x.anisotropy = 4;
-      x.needsUpdate = true;
-      return x;
-    };
-    g.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const tete = /head/.test((o.material as THREE.Material).name);
-      o.material = new THREE.MeshStandardMaterial({ map: texture(tete ? t.tete : t.corps, true), normalMap: texture(tete ? t.teteR : t.corpsR, false), roughness: tete ? 0.62 : 0.85, metalness: 0 });
-      o.castShadow = true;
-      o.frustumCulled = false;
-    });
-    this.corps = new Corps(g);
-    this.scene.add(this.corps.groupe);
-  }
 
   private poserVetements(types: Article[][], photos: Map<string, HTMLImageElement>) {
     for (const g of GRADES) this.notes.set(g, new THREE.MeshBasicMaterial({ map: etiquette(g), alphaTest: 0.5, color: 0xf2efe8 }));
@@ -583,7 +573,20 @@ export class Magasin {
     const v = this.corps.bouche(new THREE.Vector3()).project(this.camera);
     return v.z > 1 ? null : { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
   }
+  /** Il change d'allure ; rejette si sa tenue n'a pas pu être téléchargée. */
+  habiller(a: Allure): Promise<void> {
+    return this.apparence.appliquer(a);
+  }
+  /** Il s'arrête face à nous et la caméra s'approche : de son visage, ou de toute sa tenue. null : la visite reprend. */
+  mirer(page: Page | null, place = { x: 0, y: 0 }) {
+    if (page && !this.miroir && !this.occupe) this.executer([{ fais: "montrer" }]);
+    this.miroir = page && { page, ...place };
+    this.vue.libre = 0;
+  }
   /** Pour les essais automatiques. */
+  tenue(): string {
+    return this.apparence.tenue;
+  }
   ou(): { x: number; z: number; cap: number; route: number; taches: number } {
     return { ...this.pos, cap: this.cap, route: this.route.length, taches: this.file.length };
   }
@@ -731,6 +734,7 @@ export class Magasin {
   private filmer(dt: number) {
     // il nous fait face : la caméra reste devant, jusqu'à ce qu'il reparte
     if (this.route.length || this.occupe || this.vitesse > 0.1) this.montre = false;
+    if (this.miroir && !this.montre && !this.file.length) this.miroir = null;
     const devant = this.montre;
     this.vue.face += ((devant ? 1 : 0) - this.vue.face) * Math.min(1, dt * 3);
     if (devant && this.vue.libre <= 0) {
@@ -739,10 +743,14 @@ export class Magasin {
       this.vue.haut += (0.08 - this.vue.haut) * Math.min(1, dt * 2);
     }
     const { cap, haut, recul, face } = this.vue;
+    const vers = (de: number, a: number) => de + (a - de) * Math.min(1, dt === 0 ? 1 : dt * 5);
+    const m = this.miroir;
+    this.pres.y = vers(this.pres.y, m ? (m.page === "visage" ? 1.665 : 0.98) : YEUX - 0.2 * face);
+    this.pres.recul = vers(this.pres.recul, m ? ((m.page === "visage" ? 0.82 : 2.55) * (this.camera.aspect < 1 ? 1.2 : 1)) : (recul + (2.75 - recul) * face) * (this.camera.aspect < 1 ? 1.15 : 1));
     // un peu décalé : l'avatar ne cache pas ce qu'il regarde
-    const cote = 0.42 * (1 - face);
-    const cible = new THREE.Vector3(this.pos.x - Math.cos(cap) * cote, YEUX - 0.2 * face, this.pos.z + Math.sin(cap) * cote);
-    let r = (recul + (2.75 - recul) * face) * (this.camera.aspect < 1 ? 1.15 : 1);
+    const cote = m ? 0 : 0.42 * (1 - face);
+    const cible = new THREE.Vector3(this.pos.x - Math.cos(cap) * cote, this.pres.y, this.pos.z + Math.sin(cap) * cote);
+    let r = this.pres.recul;
     const dir = new THREE.Vector3(-Math.sin(cap) * Math.cos(haut), Math.sin(haut), -Math.cos(cap) * Math.cos(haut));
     for (let i = 0; i < 24; i++) {
       const [x, y, z] = [cible.x + dir.x * r, cible.y + dir.y * r, cible.z + dir.z * r];
@@ -763,7 +771,13 @@ export class Magasin {
     this.camera.position.copy(this.oeil);
     this.appoint.position.set(this.oeil.x, this.oeil.y + 0.9, this.oeil.z);
     this.appoint.target.position.set(this.pos.x, 1.3, this.pos.z);
-    this.camera.lookAt(cible.x, cible.y - 0.06, cible.z);
+    this.camera.lookAt(cible.x, cible.y - (m ? 0 : 0.06), cible.z);
+    // à côté du panneau, pas dessous
+    const { decale } = this;
+    [decale.x, decale.y] = [vers(decale.x, m?.x ?? 0), vers(decale.y, m?.y ?? 0)];
+    const { clientWidth: l, clientHeight: h } = this.toile;
+    if (Math.abs(decale.x) + Math.abs(decale.y) > 0.5) this.camera.setViewOffset(l, h, decale.x / 2, decale.y / 2, l, h);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
   }
 
   /** Appareil trop lent : le reflet du sol d'abord, puis la finesse de l'image. */

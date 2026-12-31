@@ -10,6 +10,7 @@ interface Essai {
   avancer(dt: number): void;
   ou(): { x: number; z: number; route: number; taches: number };
   mains(): { D: string | null; G: string | null };
+  tenue(): string;
 }
 const etat = (page: Page) => page.evaluate(() => {
   const m = (window as unknown as { __magasin: Essai }).__magasin;
@@ -84,6 +85,48 @@ test("on lui écrit : il décroche, compare, explique, puis raccroche à la mêm
   // une seconde visite s'ouvre aussi
   await page.getByRole("button", { name: "Entrer dans le magasin" }).click();
   await expect(page.locator("canvas[data-ouvert]")).toBeVisible({ timeout: 60_000 });
+  expect(erreurs).toEqual([]);
+});
+
+test("on personnalise le guide, à la main ou en le lui disant, et il s'en souvient", async ({ page }) => {
+  const erreurs = await entrer(page);
+  const tenue = () => page.evaluate(() => (window as unknown as { __magasin: Essai }).__magasin.tenue());
+  const gardee = () => page.evaluate(() => JSON.parse(localStorage.getItem("vt_allure") ?? "{}") as Record<string, string>);
+  expect(await tenue()).toBe("tshirt");
+
+  await page.getByRole("button", { name: "Personnaliser" }).click();
+  await expect(page.getByRole("heading", { name: "Ton guide" })).toBeFocused();
+  await page.getByRole("group", { name: "Coiffure" }).getByLabel("Afro").check();
+  await page.getByRole("button", { name: "Tenue" }).click();
+  await page.getByLabel("Pull").check();
+  await page.getByLabel("Vert VeriTrace").check();
+  await expect.poll(tenue).toBe("pull");
+  expect(await gardee()).toMatchObject({ coiffure: "afro", tenue: "pull", haut: "vert", peau: "cacao" });
+  // au clavier : les flèches choisissent la couleur, elles ne le font pas marcher
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Rouge garance")).toBeChecked();
+  await passer(page, 1);
+  expect((await etat(page)).route).toBe(0);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.locator(".magasin-allure")).toHaveCount(0);
+
+  await dire(page, "mets des lunettes de soleil");
+  await expect(page.getByLabel("De soleil")).toBeChecked();
+  expect(await gardee()).toMatchObject({ lunettes: "soleil", tenue: "pull" });
+  // il repart : le panneau se ferme tout seul
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await dire(page, "change de look");
+  await expect(page.locator(".magasin-allure")).toBeVisible();
+  await page.keyboard.down("ArrowUp");
+  await page.waitForTimeout(100);
+  await passer(page, 1);
+  await page.keyboard.up("ArrowUp");
+  await expect(page.locator(".magasin-allure")).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Entrer dans le magasin" }).click();
+  await expect(page.locator("canvas[data-ouvert]")).toBeVisible({ timeout: 60_000 });
+  expect(await tenue()).toBe("pull");
   expect(erreurs).toEqual([]);
 });
 

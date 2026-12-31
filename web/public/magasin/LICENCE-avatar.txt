@@ -1,4 +1,6 @@
 Avatar et mouvements (avatar.glb, avatar-*.webp) : Microsoft Rocketbox, Male_Adult_12, adaptés pour VeriTrace.
+Tenues (tenue-*.glb, tenue-*.webp) : Microsoft Rocketbox, Male_Adult_02, 08, 09 et 12, motifs effacés et couleurs refaites.
+Cheveux, barbes et lunettes : dessinés pour VeriTrace.
 https://github.com/microsoft/Microsoft-Rocketbox
 
 MIT License

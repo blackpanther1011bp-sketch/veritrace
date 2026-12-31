@@ -4,9 +4,11 @@ import { Logo } from "../components/Icons";
 import { fetchProduct } from "../lib/api";
 import { gain } from "../lib/gain";
 import { navigate } from "../lib/router";
+import { garder, gardee, type Allure, type Page } from "../magasin/allure";
 import type { Article } from "../magasin/articles";
 import { SILENCE, type Conversation, type EtatParole } from "../magasin/conversation";
 import type { Etat, Magasin, Main } from "../magasin/monde";
+import { PanneauAllure } from "../magasin/PanneauAllure";
 import { PLAN } from "../magasin/plan";
 import { saitEcouter } from "../magasin/voix";
 import "../magasin/magasin.css";
@@ -168,6 +170,10 @@ export default function MagasinScreen() {
   const [epure, setEpure] = useState(false);
   const [, relire] = useState(0);
   const lus = useRef(new Set<string>());
+  const [allure, setAllure] = useState<Allure>(gardee);
+  const [miroir, setMiroir] = useState<Page | null>(null);
+  const [souci, setSouci] = useState<string | null>(null);
+  const changer = useRef<(a: Allure) => void>(() => undefined);
 
   useEffect(() => () => arret.current(), []);
 
@@ -181,13 +187,17 @@ export default function MagasinScreen() {
     try {
       const [{ Magasin }, { Conversation }] = await Promise.all([import("../magasin/monde"), import("../magasin/conversation")]);
       const t = toile.current!;
-      const m = await Magasin.ouvrir(t, (p) => !fini && setPart(p));
+      const m = await Magasin.ouvrir(t, gardee(), (p) => !fini && setPart(p));
       aFermer.push(() => m.fermer());
       if (fini) return m.fermer();
       magasin.current = m;
       m.onEtat = setEtat;
       const c = new Conversation(m, setParole);
       conversation.current = c;
+      c.onAllure = ({ page, change }) => {
+        setMiroir(page);
+        if (Object.keys(change).length) changer.current({ ...gardee(), ...change });
+      };
       aFermer.push(() => c.fermer());
       // lu par les essais automatiques (e2e/magasin.spec.ts)
       (window as unknown as { __magasin: Magasin }).__magasin = m;
@@ -315,6 +325,30 @@ export default function MagasinScreen() {
     }
   }, []);
 
+  // le panneau est ouvert : la caméra cadre le guide à côté de lui, à gauche sur un grand écran, au-dessus sur un téléphone
+  useEffect(() => {
+    const cadrer = () => {
+      const p = page.current?.querySelector<HTMLElement>(".magasin-allure");
+      const large = !!p && p.offsetWidth < page.current!.clientWidth * 0.8;
+      magasin.current?.mirer(miroir, p ? (large ? { x: p.offsetWidth + 18, y: 0 } : { x: 0, y: p.offsetHeight }) : undefined);
+    };
+    cadrer();
+    if (!miroir) return;
+    window.addEventListener("resize", cadrer);
+    return () => window.removeEventListener("resize", cadrer);
+  }, [miroir]);
+  // il repart, ou s'occupe d'un vêtement : le panneau se ferme
+  useEffect(() => {
+    if (etat.marche || etat.occupe) setMiroir(null);
+  }, [etat.marche, etat.occupe]);
+  const changerAllure = (a: Allure) => {
+    setAllure(a);
+    garder(a);
+    setSouci(null);
+    magasin.current?.habiller(a).catch(() => setSouci("Cette tenue n'a pas pu se télécharger. Vérifie ta connexion, puis choisis-la de nouveau."));
+  };
+  changer.current = changerAllure;
+
   const demander = (t: string, visible = true) => conversation.current?.demander(t, visible);
   const pleinEcran = () => void (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen?.());
   const article = (ean: string | null) => (ean ? (magasin.current?.articles.get(ean) ?? null) : null);
@@ -339,13 +373,14 @@ export default function MagasinScreen() {
     magasin.current = conversation.current = null;
     setEtat(RIEN);
     setParole(SILENCE);
+    setMiroir(null);
     setEtape("accueil");
     // un canevas dont le moteur 3D est fermé ne peut plus servir
     setVisite((n) => n + 1);
   };
 
   return (
-    <div className={epure ? "magasin magasin-epure" : "magasin"} ref={page}>
+    <div className={epure ? "magasin magasin-epure" : "magasin"} data-miroir={miroir ?? undefined} ref={page}>
       <canvas key={visite} ref={toile} className="magasin-scene" aria-label="Magasin VeriTrace en 3D" data-ouvert={etape === "ouvert" || undefined} />
       {etape === "ouvert" ? (
         <>
@@ -361,6 +396,9 @@ export default function MagasinScreen() {
               ))}
             </nav>
             <span className="magasin-boutons">
+              <button type="button" aria-pressed={!!miroir} onClick={() => setMiroir(miroir ? null : "visage")}>
+                Personnaliser
+              </button>
               <button
                 type="button"
                 aria-pressed={son}
@@ -401,6 +439,7 @@ export default function MagasinScreen() {
               <p>{insecable(parole.bulle)}</p>
             </div>
           )}
+          {miroir && <PanneauAllure allure={allure} page={miroir} changer={changerAllure} tourner={setMiroir} fermer={() => setMiroir(null)} erreur={souci} />}
           <Discussion parole={parole} tenus={(droite ? 1 : 0) + (gauche ? 1 : 0)} demander={demander} micro={() => conversation.current?.micro()} lecon={(oui) => (oui ? conversation.current?.apprendre() : conversation.current?.arreterLecon())} />
           <p className="magasin-mention">Notes et points : registre officiel et VeriTrace. Photos d'illustration.</p>
         </>
@@ -424,12 +463,14 @@ export default function MagasinScreen() {
               <li>Lui parler : touche « Parler », ou écris-lui.</li>
               <li>Le faire marcher : touche le sol, un vêtement ou le nom d'un rayon.</li>
               <li>Regarder autour : fais glisser ton doigt.</li>
+              <li>Changer son visage et sa tenue : le bouton « Personnaliser ».</li>
             </ul>
           ) : (
             <ul>
               <li>Lui parler : la barre d'espace ouvre le micro. Tu peux aussi lui écrire.</li>
               <li>Le faire marcher : les flèches du clavier (Maj pour aller plus vite), ou un clic là où tu veux aller.</li>
               <li>Regarder autour : fais glisser la souris. Approcher ou reculer : la molette.</li>
+              <li>Changer son visage et sa tenue : le bouton « Personnaliser », ou dis-lui « change de look ».</li>
               <li>Prendre un vêtement : E. Tout reposer : R. Plein écran : F. Cacher les boutons : H.</li>
             </ul>
           )}

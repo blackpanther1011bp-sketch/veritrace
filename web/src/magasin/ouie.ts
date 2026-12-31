@@ -125,6 +125,9 @@ export function entendre(lectures: string[], c: Contexte, appris: Appris = {}): 
   const lues = lectures.map((t) => avecAppris(t, appris));
   const essais = lues.map((phrase) => ({ phrase, reponse: repondre(phrase, c), p: simplifier(phrase) }));
   const compris = essais.filter((e) => e.reponse.compris !== false);
+  // on parle de lui : « mets des lunettes »
+  const lui = compris.find((e) => e.reponse.allure);
+  if (lui) return lui;
   // une lecture qui nomme un vêtement l'emporte
   const nomme = compris.find((e) => typeDans(e.p));
   if (nomme) return nomme;

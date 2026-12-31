@@ -1,7 +1,7 @@
 # L'avatar du magasin 3D : python3 avatar-magasin.py <dossier des fichiers Rocketbox> <sortie.glb>
 # Personnage et mouvements : Microsoft Rocketbox (licence MIT, https://github.com/microsoft/Microsoft-Rocketbox),
 # Male_Adult_12.fbx, m_idle_breathe_01, m_idle_look_around_01, m_walk_neutral, et les gestes de la conversation (GESTES).
-# Les poses « tenir » sont calculées ici ; décrocher et raccrocher sont calculés en direct (src/magasin/corps.ts).
+# La tête seule part dans ce fichier : les tenues viennent de avatar-tenues.py. Les poses « tenir » sont calculées ici ; décrocher et raccrocher sont calculés en direct (src/magasin/corps.ts).
 import bpy, sys, math
 from mathutils import Matrix, Vector, Quaternion
 D, SORTIE = sys.argv[1].rstrip('/') + '/', sys.argv[2]
@@ -67,6 +67,8 @@ for cote, s in (('R', -1), ('L', 1)):
             arm.pose.bones[n].rotation_quaternion = Quaternion((0, 0, 1), math.radians((12, 30, 40)[j] if f[0] == '0' else (62, 92, 50)[j]))
     maj(); action('tenir' + cote); cle(0, os); cle(1, os); pistes(); print(cote, os[:4], len(os))
 for p in arm.pose.bones: p.rotation_quaternion, p.location = Quaternion(), Vector()
+import bmesh
+bm = bmesh.new(); bm.from_mesh(corps.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if 'head' not in corps.data.materials[f.material_index].name], context='FACES'); bm.to_mesh(corps.data); bm.free(); corps.name = 'tete'
 for m in corps.data.materials:
     m.use_nodes = True
     for n in list(m.node_tree.nodes):

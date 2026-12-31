@@ -2,6 +2,7 @@
 // pas de serveur. Il ne dit que des choses vraies : notes et points des 42 vêtements, et la méthode de VeriTrace.
 import { gain } from "../lib/gain.ts";
 import type { Grade } from "../lib/types";
+import { demandeAllure, type Demande } from "./allure.ts";
 import { TYPES, type Article } from "./articles.ts";
 
 export type Main = "D" | "G";
@@ -42,6 +43,8 @@ export interface Reponse {
   compris?: boolean;
   /** la phrase nomme une marque du magasin */
   marque?: boolean;
+  /** il change d'allure : le panneau s'ouvre */
+  allure?: Demande;
 }
 
 const FEMININ = /^(Chemise|Robe|Veste)$/;
@@ -187,6 +190,7 @@ export const estNon = (t: string) => /^ (non|nan|pas la peine|laisse tomber|ca i
 
 export function repondre(phrase: string, c: Contexte): Reponse {
   const r = reagir(phrase, c);
+  if (r.allure) return r;
   return { ...r, marque: !!designer(simplifier(phrase), c).marque };
 }
 function reagir(phrase: string, c: Contexte): Reponse {
@@ -196,6 +200,8 @@ function reagir(phrase: string, c: Contexte): Reponse {
   const [droite, gauche] = [trouver(c.mains.D), trouver(c.mains.G)];
   const tenus = [droite, gauche].filter((a): a is Article => !!a);
   const parler = (texte: string, geste: Geste = "expliquer", plus: Partial<Reponse> = {}): Reponse => ({ texte, geste, ordres: [{ fais: "regarder" }], ...plus });
+  const allure = demandeAllure(p);
+  if (allure) return { texte: Object.keys(allure.change).length ? "Voilà, c'est fait ! Choisis le reste si tu veux." : allure.page === "visage" ? "D'accord. Choisis mon visage : peau, cheveux, barbe, lunettes." : "D'accord, je me change. Choisis ma tenue et ses couleurs.", geste: "oui", ordres: [], allure };
   const choix = designer(p, c, c.mains.D || c.mains.G ? [c.mains.D, c.mains.G] : []);
 
   // ── prendre un vêtement, en libérant une main s'il le faut
