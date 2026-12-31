@@ -1,4 +1,4 @@
-# Le magasin 3D (#/magasin) : python3 magasin-3d.py <dossier public/magasin> <src/magasin/plan.ts> <police.ttf> [échantillons] [taille]
+# Le magasin 3D (#/magasin) : python3 magasin-3d.py <dossier src/magasin/fichiers> <src/magasin/plan.ts> <police.ttf> [échantillons] [taille]
 # Construit le décor, calcule sa lumière une fois pour toutes (Cycles) et l'enregistre dans une image : le navigateur n'a plus
 # qu'à l'afficher, c'est ce qui le rend à la fois beau et fluide. Écrit magasin.glb, lumiere.webp et plan.ts (rayons, places
 # des vêtements, obstacles), dans les axes du navigateur : x à droite, y en haut, z vers l'entrée.

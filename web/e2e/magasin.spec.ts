@@ -131,6 +131,19 @@ test("on personnalise le guide, à la main ou en le lui disant, et il s'en souvi
   expect(erreurs).toEqual([]);
 });
 
+test("le site a changé pendant que la page était ouverte : elle prend la nouvelle version, puis entre", async ({ page }) => {
+  await simulerSupabase(page);
+  await page.goto("/#/magasin");
+  // le serveur annonce un autre programme que celui de cette page, une seule fois
+  let annonces = 0;
+  await page.route("**/", (r) => (r.request().resourceType() === "fetch" && annonces++ === 0 ? r.fulfill({ contentType: "text/html", body: '<script type="module" src="/assets/index-nouvelle.js"></script>' }) : r.continue()));
+  await page.evaluate(() => ((window as unknown as { ancienne: boolean }).ancienne = true));
+  await page.getByRole("button", { name: "Entrer dans le magasin" }).click();
+  await expect(page.locator("canvas[data-ouvert]")).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => "ancienne" in window)).toBe(false);
+  expect(annonces).toBe(2);
+});
+
 /** La dictée du navigateur est remplacée : aucun vrai micro. */
 async function fausseDictee(page: Page) {
   await page.addInitScript(() => {

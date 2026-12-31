@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { choix, type Allure } from "./allure";
+import { fichier } from "./fichiers";
 
 type Lire = (src: string) => Promise<HTMLImageElement>;
 interface Coupe {
@@ -226,7 +227,7 @@ export class Apparence {
     let p = this.tenues.get(nom);
     if (!p) {
       p = (async () => {
-        const [glb, map, relief, zones] = await Promise.all([this.gltf.loadAsync(`/magasin/tenue-${nom}.glb`), ...["", "-relief", "-zones"].map((x) => this.lire(`/magasin/tenue-${nom}${x}.webp`))] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+        const [glb, map, relief, zones] = await Promise.all([this.gltf.loadAsync(fichier(`tenue-${nom}.glb`)), ...["", "-relief", "-zones"].map((x) => this.lire(fichier(`tenue-${nom}${x}.webp`)))] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, HTMLImageElement, HTMLImageElement, HTMLImageElement];
         const morceaux: THREE.SkinnedMesh[] = [];
         glb.scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) morceaux.push(o); });
         // le raccord de peau entre le cou et l'encolure se peint comme la tête

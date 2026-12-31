@@ -1,5 +1,5 @@
-# Lumière calculée par magasin-3d.py → public/magasin/lumiere.webp : grain retiré, bords des morceaux prolongés, puis sRGB.
-# python3 scripts/lumiere-magasin.py /tmp/lumiere.npy public/magasin/lumiere.webp
+# Lumière calculée par magasin-3d.py → src/magasin/fichiers/lumiere.webp : grain retiré, bords des morceaux prolongés, puis sRGB.
+# python3 scripts/lumiere-magasin.py /tmp/lumiere.npy src/magasin/fichiers/lumiere.webp
 import sys
 import cv2, numpy as np
 from scipy.ndimage import distance_transform_edt, label

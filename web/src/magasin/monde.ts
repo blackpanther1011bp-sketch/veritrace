@@ -10,6 +10,7 @@ import { articlesDe, type Article } from "./articles";
 import { auPlusPres, chemin, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
 import { Corps } from "./corps";
 import { dessinerRue, Ecran, etiquette } from "./dessins";
+import { fichier } from "./fichiers";
 import { cintre, gonfler, NOEUD, TIGE } from "./habits";
 import type { Geste, Main, Ordre } from "./parole";
 import { PLAN } from "./plan";
@@ -121,9 +122,9 @@ export class Magasin {
     const fini = () => progres(++faits / total);
     const gltf = new GLTFLoader();
     const [salle, avatar, lumiere, beton, chene, tete, relief, poils, ...habits] = await Promise.all([
-      charger(gltf.loadAsync("/magasin/magasin.glb"), fini),
-      charger(gltf.loadAsync("/magasin/avatar.glb"), fini),
-      ...["lumiere", "beton", "chene", "avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => charger(image(`/magasin/${n}.webp`), fini)),
+      charger(gltf.loadAsync(fichier("magasin.glb")), fini),
+      charger(gltf.loadAsync(fichier("avatar.glb")), fini),
+      ...["lumiere", "beton", "chene", "avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => charger(image(fichier(`${n}.webp`)), fini)),
       ...photos.map((n) => charger(image(`/vetements/${n}.webp`), fini)),
     ] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, Awaited<ReturnType<GLTFLoader["loadAsync"]>>, ...HTMLImageElement[]];
     m.poserSalle(salle.scene, { lumiere, beton, chene });

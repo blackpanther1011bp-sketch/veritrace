@@ -1,4 +1,4 @@
-# Les images du guide : python3 avatar-textures.py <dossier Rocketbox> <dossier de travail> <public/magasin>
+# Les images du guide : python3 avatar-textures.py <dossier Rocketbox> <dossier de travail> <src/magasin/fichiers>
 # Après avatar-tenues.py. Ce qui se colore (haut, bas, peau, cheveux) est ramené à un simple relief gris : 0,5 = la couleur
 # choisie telle quelle (voir allure.ts). Les motifs et le tatouage des modèles d'origine sont effacés.
 import sys, json, numpy as np, cv2

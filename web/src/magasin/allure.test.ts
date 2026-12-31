@@ -18,7 +18,7 @@ test("une allure gardée est relue, ce qui est inconnu ou abîmé revient au dé
 test("chaque trait est dans une page du panneau, chaque tenue a ses fichiers", () => {
   const traits = Object.values(PAGES).flatMap((p) => p.traits.map(([t]) => t));
   assert.deepEqual([...traits].sort(), (Object.keys(CHOIX) as Trait[]).sort());
-  for (const { id } of CHOIX.tenue) for (const f of [".glb", ".webp", "-relief.webp", "-zones.webp"]) assert.ok(existsSync(new URL(`../../public/magasin/tenue-${id}${f}`, import.meta.url)), id + f);
+  for (const { id } of CHOIX.tenue) for (const f of [".glb", ".webp", "-relief.webp", "-zones.webp"]) assert.ok(existsSync(new URL(`./fichiers/tenue-${id}${f}`, import.meta.url)), id + f);
 });
 
 test("au hasard : toujours une allure possible, jamais la même", () => {

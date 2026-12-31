@@ -4,6 +4,7 @@ import { Logo } from "../components/Icons";
 import { fetchProduct } from "../lib/api";
 import { gain } from "../lib/gain";
 import { navigate } from "../lib/router";
+import { reloadForNewVersion, versionDepassee } from "../lib/version";
 import { garder, gardee, type Allure, type Page } from "../magasin/allure";
 import type { Article } from "../magasin/articles";
 import { SILENCE, type Conversation, type EtatParole } from "../magasin/conversation";
@@ -18,6 +19,28 @@ import "../magasin/magasin.css";
 // écrivant ou à la voix, et il répond. Page d'essai, en français, sans lien depuis l'application. Aucune caméra.
 
 const doigt = window.matchMedia("(pointer: coarse)").matches;
+/** à faire après un rechargement : entrer dans le magasin */
+const SUITE = "veritrace-magasin-entrer";
+/** Recharge la page pour prendre la nouvelle version, puis rentre dans le magasin ; false si c'est déjà fait. */
+function reprendre(): boolean {
+  try {
+    sessionStorage.setItem(SUITE, "1");
+  } catch {
+    return false;
+  }
+  if (reloadForNewVersion()) return true;
+  sessionStorage.removeItem(SUITE);
+  return false;
+}
+function aReprendre(): boolean {
+  try {
+    const oui = sessionStorage.getItem(SUITE) === "1";
+    sessionStorage.removeItem(SUITE);
+    return oui;
+  } catch {
+    return false;
+  }
+}
 type Etape = "accueil" | "charge" | "ouvert";
 // page en français seulement : 1 340 et non 1,340, quelle que soit la langue de l'application
 const nombre = (n: number) => Math.round(n).toLocaleString("fr-FR");
@@ -175,7 +198,6 @@ export default function MagasinScreen() {
   const [souci, setSouci] = useState<string | null>(null);
   const changer = useRef<(a: Allure) => void>(() => undefined);
 
-  useEffect(() => () => arret.current(), []);
 
   const entrer = useCallback(async () => {
     setErreur(null);
@@ -184,6 +206,9 @@ export default function MagasinScreen() {
     let fini = false;
     const aFermer: (() => void)[] = [() => (fini = true)];
     arret.current = () => aFermer.splice(0).forEach((f) => f());
+    // page restée ouverte pendant une mise à jour : on prend la nouvelle version, puis on entre
+    if ((await versionDepassee()) && reprendre()) return;
+    if (fini) return;
     try {
       const [{ Magasin }, { Conversation }] = await Promise.all([import("../magasin/monde"), import("../magasin/conversation")]);
       const t = toile.current!;
@@ -345,9 +370,18 @@ export default function MagasinScreen() {
     setAllure(a);
     garder(a);
     setSouci(null);
-    magasin.current?.habiller(a).catch(() => setSouci("Cette tenue n'a pas pu se télécharger. Vérifie ta connexion, puis choisis-la de nouveau."));
+    magasin.current?.habiller(a).catch(async () => (await versionDepassee()) && reprendre() ? undefined : setSouci("Cette tenue n'a pas pu se télécharger. Vérifie ta connexion, puis choisis-la de nouveau."));
   };
   changer.current = changerAllure;
+
+  useEffect(() => {
+    // la page vient d'être rechargée pour une nouvelle version : il voulait entrer
+    const suite = window.setTimeout(() => aReprendre() && void entrer());
+    return () => {
+      window.clearTimeout(suite);
+      arret.current();
+    };
+  }, [entrer]);
 
   const demander = (t: string, visible = true) => conversation.current?.demander(t, visible);
   const pleinEcran = () => void (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen?.());

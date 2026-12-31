@@ -1,4 +1,4 @@
-# Les tenues du guide : python3 avatar-tenues.py <dossier Rocketbox> <dossier de travail> <public/magasin>
+# Les tenues du guide : python3 avatar-tenues.py <dossier Rocketbox> <dossier de travail> <src/magasin/fichiers>
 # Modèles Microsoft Rocketbox (MIT) : les hommes de la bibliothèque partagent le même squelette, leurs corps sont donc
 # interchangeables. Chaque tenue sort en .glb (maillage et os, sans mouvement) ; les zones (haut, bas, peau) vont à avatar-textures.py.
 # Une encolure plus large que la veste du modèle 12 laisserait voir un vide autour du cou : un raccord de peau le comble.
