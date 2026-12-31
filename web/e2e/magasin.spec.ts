@@ -39,6 +39,7 @@ async function entrer(page: Page) {
   page.on("pageerror", (e) => erreurs.push(e.message));
   await simulerSupabase(page);
   await page.goto("/#/magasin");
+  await expect(page).toHaveTitle("Le magasin · VeriTrace");
   await page.getByRole("button", { name: "Entrer dans le magasin" }).click();
   await expect(page.locator("canvas[data-ouvert]")).toBeVisible({ timeout: 60_000 });
   return erreurs;

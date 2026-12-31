@@ -95,7 +95,8 @@ function Ecran({ path }: { path: string }) {
 
   // Titre de l'onglet par écran (lecteurs d'écran, historique, favoris)
   useEffect(() => {
-    document.title = `${t(SCREEN_TITLES[route.name])} · VeriTrace`;
+    // le magasin est une page d'essai, en français seulement
+    document.title = `${route.name === "store" ? "Le magasin" : t(SCREEN_TITLES[route.name])} · VeriTrace`;
   }, [route.name]);
 
   switch (route.name) {
