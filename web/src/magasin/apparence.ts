@@ -143,7 +143,7 @@ export class Apparence {
       const masque = sorte === "cheveux" ? "texture2D(tPoils,vPlace).r" : "mix(texture2D(tPoils,vPlace).b,texture2D(tPoils,vPlace).g,bouc)";
       s.vertexShader = s.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float couche;uniform float dessus;uniform float cotes;varying float vCouche;varying vec3 vRacine;varying vec2 vPlace;")
-        .replace("#include <begin_vertex>", "vCouche=couche;vRacine=position;vPlace=uv;\nvec3 transformed=position+normalize(normal+vec3(0.,.12,0.))*couche*mix(cotes,dessus,smoothstep(1.705,1.775,position.y));");
+        .replace("#include <begin_vertex>", `vCouche=couche;vRacine=position;vPlace=uv;\nvec3 transformed=position+normalize(normal+vec3(0.,.12,0.))*couche*mix(cotes,dessus,smoothstep(1.705,1.775,position.y))*${sorte === "cheveux" ? "mix(.06,1.,smoothstep(1.61,1.69,position.y))" : "1."};`);
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",
@@ -238,7 +238,7 @@ export class Apparence {
           { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, grain },
           "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform float grain;",
           `vec3 zone=texture2D(tZones,vMapUv).rgb;
-          diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*mix(mix(mix(vec3(1.),2.*cHaut,zone.r),2.*cBas,zone.g),2.*cPeau,zone.b);`,
+          diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*(vec3(max(0.,1.-zone.r-zone.g-zone.b))+2.*(cHaut*zone.r+cBas*zone.g+cPeau*zone.b));`,
         );
         if (cou) {
           cou.material = this.tete.material;

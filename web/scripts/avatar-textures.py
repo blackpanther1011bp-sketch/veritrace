@@ -43,7 +43,7 @@ for nom, (f, force) in TENUES.items():
         b = ((X < .3) | (X > .7)) & (Y > .44) & (zone == 1); peau = (c[..., 0] - c[..., 2] > .12); peau = nd.binary_opening(nd.binary_closing(peau, iterations=3), iterations=3)
         zone[b & peau] = 3
     if nom == 'pull':   # la peau dans l'encolure en V
-        v = (abs(X - .5) < .06) & (abs(Y - .455) < .07) & (flou(lum(c), 2) < .3) & (zone == 1); zone[nd.binary_dilation(v, iterations=2) & (zone == 1)] = 3
+        v = (abs(X - .5) < .06) & (abs(Y - .455) < .07) & (flou(lum(c), 2) < .3) & (zone == 1); zone[nd.binary_dilation(nd.binary_closing(v, iterations=6), iterations=4) & (zone == 1)] = 3
     vide = zone == 0; k = nd.distance_transform_edt(vide, return_indices=True)[1]; zone = zone[k[0], k[1]]; vu = ~vide
     C = lin(c); sortie = C.copy()
     for z, p, t in ((1, force, 0.), (2, .8, 0.)): q = zone == z; sortie[q] = relief(C, q & vu, p, t)[q]
@@ -51,7 +51,7 @@ for nom, (f, force) in TENUES.items():
     M = lin(mains); dos = (Y > .86) & (Y < .92) & (((X > .09) & (X < .15)) | ((X > .85) & (X < .91))); main = np.clip((M / M[dos].mean(0)) ** .55 * .5, 0, 1); q = zone == 3
     if nom != 'veste': bras = np.stack([relief(C, q & vu & (Y < .84) if nom != 'pull' else q & vu & (Y > .8), .9)[..., 0]] * 3, -1)
     a = np.clip((Y - .845) / .05, 0, 1)[..., None] if nom in ('tshirt', 'chemise') else np.ones((N, N, 1)); mel = main if nom == 'veste' else bras * (1 - a) + main * a; sortie[q] = mel[q]
-    if nom == 'pull': v = q & (Y < .6); sortie[v] = relief(C, v, .6)[v]
+    if nom == 'pull': v = q & (Y < .6); g = np.clip(flou(relief(C, v, .5)[..., 0], 3), .38, .54); sortie[v] = g[v][:, None]
     if nom != 'veste': r = np.where((q & (Y > .86))[..., None], mainsR, r)
     # hors des morceaux, la couleur du bord : rien ne bave quand l'image rapetisse
     sortie = sortie[k[0], k[1]]; ecrire(srgb(sortie), f'tenue-{nom}', 84); ecrire(r[k[0], k[1]], f'tenue-{nom}-relief', 82)
