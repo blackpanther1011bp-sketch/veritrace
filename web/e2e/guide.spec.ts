@@ -48,13 +48,13 @@ const passer = (page: Page, s: number) => page.evaluate((s) => { for (let i = 0;
 const etat = (page: Page) => page.evaluate(() => (window as unknown as Fenetre).__guide.etat());
 const bulle = (page: Page) => page.locator(".guide-bulle");
 
-test("le guide entre dans la pièce et présente le vêtement comme un bulletin météo", async ({ page }) => {
+test("le guide entre dans la pièce et présente le vêtement sur son écran", async ({ page }) => {
   const erreurs = await ouvrir(page);
   await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
   await expect(page.locator(".guide-ra[data-etape=visite][data-filme]")).toBeVisible();
   expect((await etat(page)).arrive).toBe(false);
   await passer(page, 6);
-  await expect(bulle(page)).toHaveText("Bonjour et bienvenue ! Voici le bulletin de votre vêtement.");
+  await expect(bulle(page)).toHaveText("Bonjour ! Je vous présente l'impact de votre vêtement.");
   await expect(bulle(page)).toHaveText("Ce T-shirt a la note D.", { timeout: 15_000 });
   // sa main va vers la lettre ; il se tient à gauche, dans l'image, et laisse la place à l'écran
   await expect.poll(async () => { await passer(page, 0.5); return (await etat(page)).montre; }, { intervals: [10] }).toBe("lettre");
@@ -171,7 +171,7 @@ test("caméra refusée : il explique quand même ; le panneau 3D reste accessibl
   await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
   await expect(page.getByText("La caméra n'est pas disponible")).toBeVisible();
   await passer(page, 6);
-  await expect(bulle(page)).toHaveText("Bonjour et bienvenue ! Voici le bulletin de votre vêtement.");
+  await expect(bulle(page)).toHaveText("Bonjour ! Je vous présente l'impact de votre vêtement.");
   await page.keyboard.press("Escape");
   await expect(page.locator(".guide-ra")).toHaveCount(0);
 

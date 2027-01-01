@@ -282,16 +282,23 @@ export class Corps {
     const [l1, l2] = [coude.distanceTo(epaule), poignet.distanceTo(coude)];
     // de la paume au bout des doigts
     const paume = doigts.distanceTo(poignet) + 0.08;
-    vers.copy(cible).sub(epaule);
-    const loin = vers.length();
-    const dir = vers.clone().normalize();
-    const d = THREE.MathUtils.clamp(loin - paume, 0.24, 0.95 * (l1 + l2));
-    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    vers.copy(cible).sub(epaule).normalize();
     // le coude reste bas, un peu écarté du corps
     const pole = new THREE.Vector3(-Math.sin(this.cap) * 0.3, -1, -Math.cos(this.cap) * 0.3);
-    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-    const coude2 = new THREE.Vector3().copy(epaule).addScaledVector(dir, x).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
-    const poignet2 = new THREE.Vector3().copy(epaule).addScaledVector(dir, d);
+    const [coude2, poignet2, bout, dir] = [new THREE.Vector3(), new THREE.Vector3(), vers.clone(), new THREE.Vector3()];
+    // la main prolonge l'avant-bras autant que possible : on cherche la place du poignet en quelques essais
+    for (let i = 0; i < 5; i++) {
+      poignet2.copy(cible).addScaledVector(bout, -paume);
+      dir.copy(poignet2).sub(epaule);
+      const d = THREE.MathUtils.clamp(dir.length(), 0.24, 0.965 * (l1 + l2));
+      dir.normalize();
+      poignet2.copy(epaule).addScaledVector(dir, d);
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+      V4.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
+      coude2.copy(epaule).addScaledVector(dir, x).addScaledVector(V4, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+      V4.copy(poignet2).sub(coude2).normalize();
+      bout.copy(cible).sub(poignet2).normalize().multiplyScalar(0.3).addScaledVector(V4, 0.7).normalize();
+    }
     this.pivoter(H, Q1.setFromUnitVectors(coude.sub(epaule).normalize(), coude2.clone().sub(epaule).normalize()));
     A.getWorldPosition(coude);
     M.getWorldPosition(poignet);
@@ -311,7 +318,7 @@ export class Corps {
     tordre(A, 0.6);
     M.getWorldPosition(poignet);
     F.getWorldPosition(doigts);
-    this.pivoter(M, Q1.setFromUnitVectors(doigts.sub(poignet).normalize(), V2.copy(cible).sub(poignet).normalize()).slerp(Q3.identity(), 0.24 - 0.18 * seul));
+    this.pivoter(M, Q1.setFromUnitVectors(doigts.sub(poignet).normalize(), bout).slerp(Q3.identity(), 0.24 - 0.18 * seul));
     tordre(M, 1);
     [clav, H, A, M].forEach((o, i) => o.quaternion.copy(Q3.copy(avant[i]).slerp(o.quaternion, force)));
     clav.updateMatrixWorld(true);
@@ -330,10 +337,17 @@ export class Corps {
     this.tete.cote += (cote - this.tete.cote) * Math.min(1, dt * 5);
     this.tete.haut += (haut - this.tete.haut) * Math.min(1, dt * 5);
     if (Math.abs(this.tete.cote) + Math.abs(this.tete.haut) < 0.003) return;
+    // dans ce squelette, les épaules pendent au cou : sans cela, elles et les bras suivraient chaque mouvement de tête
+    const clavicules = ["R_Clavicle", "L_Clavicle"].map((n) => [this.os[n], this.os[n].getWorldQuaternion(new THREE.Quaternion())] as const);
     for (const [nom, part] of [["Neck", 0.4], ["Head", 0.6]] as const) {
       this.pivoter(this.os[nom], Q1.setFromAxisAngle(HAUT, this.tete.cote * part));
       const a = this.cap + this.tete.cote;
       this.pivoter(this.os[nom], Q1.setFromAxisAngle(V1.set(Math.cos(a), 0, -Math.sin(a)), -this.tete.haut * part));
+      if (nom === "Neck")
+        for (const [o, q] of clavicules) {
+          o.quaternion.copy(this.os.Neck.getWorldQuaternion(Q2).invert()).multiply(q);
+          o.updateMatrixWorld(true);
+        }
     }
   }
 

@@ -101,9 +101,9 @@ export function jusquOu(metres: number): string {
 }
 
 /** Il l'annonce au milieu de l'image, avant d'aller se placer à côté de l'écran. */
-export const BIENVENUE: Phrase = { texte: "Bonjour et bienvenue ! Voici le bulletin de votre vêtement.", geste: "saluer" };
+export const BIENVENUE: Phrase = { texte: "Bonjour ! Je vous présente l'impact de votre vêtement.", geste: "saluer" };
 
-/** Tout ce qu'il explique, dans l'ordre, comme un bulletin météo. Une partie sans donnée est sautée. */
+/** Tout ce qu'il explique, dans l'ordre. Une partie sans donnée est sautée. */
 export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
   const { sujet, a, rejette } = ceVetement(p.category);
   const note: Phrase[] = [{ texte: "Voyons d'abord sa note." }, { texte: `${sujet} ${a} la note ${p.global_grade}.`, vise: "lettre" }];
@@ -148,7 +148,7 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
         { texte: "Et pour finir, une bonne nouvelle : j'ai trouvé mieux !" },
         { texte: `${ceVetement(mieux.category).sujet}, de ${nomMarque(mieux.brand.name)}, ${ceVetement(mieux.category).a} la note ${mieux.global_grade}.`, vise: "mieux" },
         { texte: `Son impact est ${g.pourcent} % plus faible.${g.kg ? ` C'est ${nombre(g.kg, 1)} kg de CO₂ en moins.` : ""}`, vise: "gain" },
-        { texte: "C'était votre bulletin. À vous de choisir !", geste: "oui" },
+        { texte: "Voilà pour ce vêtement. À vous de choisir !", geste: "oui" },
       ],
     });
   return moments;

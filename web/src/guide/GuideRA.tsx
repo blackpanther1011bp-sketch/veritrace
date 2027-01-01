@@ -64,7 +64,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     );
   }, []);
 
-  /** Ouvre une partie ; le bulletin s'enchaîne tout seul, sauf si l'on a choisi soi-même. */
+  /** Ouvre une partie ; tout s'enchaîne, sauf si l'on a choisi soi-même. */
   const ouvrir = useCallback(
     (s: Scene, enchaine: boolean, seul = false) => {
       const g = guide.current;
@@ -288,7 +288,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           {etape === "charge" && <p role="status">Il arrive…</p>}
           {etape === "erreur" && <p role="alert">Le guide n'a pas pu s'ouvrir sur ce téléphone. Le panneau 3D montre les mêmes chiffres.</p>}
           {etape === "sol" && <p role="status">Visez le sol devant vous et bougez doucement le téléphone. Le guide viendra s'y poser.</p>}
-          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous présente ce vêtement comme un bulletin météo. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
+          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous explique l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
           {etape === "accueil" && (
             <>
               <button type="button" className="guide-oui" onClick={() => void demarrer(true)}>

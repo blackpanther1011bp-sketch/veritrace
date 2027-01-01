@@ -1,5 +1,5 @@
-// Le guide en réalité augmentée : il est posé sur le sol de la pièce, à sa vraie taille, et présente le vêtement comme un
-// bulletin météo : lui d'un côté, un écran de lumière de l'autre, qu'il manipule de la main et que l'on peut toucher aussi.
+// Le guide en réalité augmentée : il est posé sur le sol de la pièce, à sa vraie taille, et présente le vêtement :
+// lui d'un côté, un écran de lumière de l'autre, qu'il manipule de la main et que l'on peut toucher aussi.
 // Deux façons de suivre le téléphone : WebXR quand il existe (Android : on peut tourner autour de lui), sinon l'image de la
 // caméra et les capteurs d'orientation (iPhone : on reste sur place et on regarde autour de soi).
 import * as THREE from "three";
@@ -19,14 +19,16 @@ import type { Geste, Main } from "../magasin/parole";
 import { construireBoule } from "./boule";
 import { cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
-import { ECRAN, placerBoule, plateau } from "./plateau";
+import { ECRAN, placerBoule, plateau, RETRAIT } from "./plateau";
 import { angleVertical, cadrer, HAUTEUR, lacet } from "./regard";
 
 const VITESSE = 1.25;
 /** hauteur d'une photo de vêtement entière, en mètres, comme au magasin */
 const HAUT: Record<string, number> = { "T-shirt": 1.1, Chemise: 1.16, Pull: 1.12, Sweat: 1.12, Jean: 1.32, Pantalon: 1.34, Robe: 1.36, Veste: 1.16, "Maillot de bain": 0.8, "Sous-vêtement": 1 };
-/** debout devant l'écran, il garde le corps un peu tourné vers lui */
-const PROFIL = 0.24;
+/** debout près de l'écran, il a les pieds tournés vers lui : sa main s'y pose devant lui, pas sur le côté */
+const PROFIL = 0.74;
+/** le buste finit le mouvement : vers l'écran quand il le touche, vers nous quand il nous parle */
+const BUSTE = { ecran: 0.24, nous: -0.24 };
 
 interface Anime {
   objet: THREE.Object3D;
@@ -53,6 +55,8 @@ interface Repere {
 /** Un mouvement des mains, calculé : ouvrir l'écran, le balayer, écarter les mains. Places dans le repère du lieu. */
 interface Elan {
   mains: { main: Main; de: THREE.Vector3; a: THREE.Vector3; paume: THREE.Vector3 }[];
+  /** les places sont dans son repère à lui : x vers sa gauche, z devant lui */
+  alui?: boolean;
   age: number;
   /** le temps de lever la main */
   debut: number;
@@ -125,6 +129,10 @@ export class SceneGuide {
   /** le geste à faire dès qu'il est arrêté */
   private geste: Geste | null = null;
   private pos = new THREE.Vector3();
+  /** le buste, par rapport aux pieds */
+  private buste = 0;
+  /** il pivote sur place : ses pieds font de petits pas */
+  private pivot = 0;
   private cap = 0;
   private vitesse = 0;
   private but: THREE.Vector3 | null = null;
@@ -214,6 +222,10 @@ export class SceneGuide {
   private place(cote: number, devant = 0): THREE.Vector3 {
     return this.lieu.localToWorld(new THREE.Vector3(cote, 0, devant));
   }
+  /** Sa place à côté de l'écran. */
+  private poste(): THREE.Vector3 {
+    return this.place(this.plan.lui, -RETRAIT);
+  }
   /** Il entre dans l'image en marchant, s'arrête devant nous et se retourne. */
   entrer() {
     this.placer(this.direction());
@@ -245,7 +257,7 @@ export class SceneGuide {
   /** On le perd de vue, ou on a changé de pièce : il revient devant nous. */
   recentrer() {
     this.placer(this.direction());
-    this.aller(this.place(this.scene ? this.plan.lui : 0));
+    this.aller(this.scene ? this.poste() : this.place(0));
   }
   private direction(): number {
     return lacet(this.camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -282,17 +294,16 @@ export class SceneGuide {
     this.ranger();
     this.scene = scene;
     this.montrant = [scene, fiche, mieux];
-    this.aller(this.place(this.plan.lui));
+    this.aller(this.poste());
     // deux vêtements du même type n'ont jamais la même couleur
     const couleurs = teintes(mieux ? [fiche, mieux] : [fiche]);
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     // les places de sa main gauche, du côté de l'écran
-    const epaule = this.plan.lui + 0.18;
+    const epaule = this.plan.lui + 0.13;
     if (scene === "climat" && fiche.climate_kg) {
       for (const q of this.feuillets) q.but = 0;
       // les mains partent l'une contre l'autre et s'écartent : la boule grandit entre elles
-      const { lui } = this.plan;
-      this.elan = { age: 0, debut: 0.45, duree: 1.15, mains: [{ main: "G", de: v(lui + 0.1, 1.2, 0.4), a: v(lui + 0.4, 1.28, 0.36), paume: v(-1, 0.1, 0) }, { main: "D", de: v(lui - 0.06, 1.2, 0.4), a: v(lui - 0.34, 1.28, 0.36), paume: v(1, 0.1, 0) }] };
+      this.elan = { age: 0, debut: 0.45, duree: 1.15, alui: true, mains: [{ main: "G", de: v(0.08, 1.2, 0.4), a: v(0.36, 1.27, 0.38), paume: v(-1, 0.1, 0) }, { main: "D", de: v(-0.08, 1.2, 0.4), a: v(-0.36, 1.27, 0.38), paume: v(1, 0.1, 0) }] };
       return this.boule(fiche.climate_kg);
     }
     const vitre = this.dresser();
@@ -303,9 +314,9 @@ export class SceneGuide {
       // la page d'avant sort d'un côté, la nouvelle entre de l'autre
       for (const q of this.feuillets) if (q.part) q.but = -0.5 * sens * vitre.l;
       g.position.x = 0.5 * sens * vitre.l;
-      const [loin, pres] = [v(epaule + 0.66, 1.42, -0.1), v(epaule + 0.34, 1.42, -0.06)];
+      const [loin, pres] = [v(epaule + 0.64, 1.4, -0.06), v(epaule + 0.32, 1.38, 0.1)];
       if (!seul) this.elan = { age: 0, debut: 0.4, duree: 0.5, mains: [{ main: "G", de: sens > 0 ? loin : pres, a: sens > 0 ? pres : loin, paume: v(-0.6 * sens, 0.1, -0.8) }] };
-    } else this.elan = { age: 0, debut: 0.45, duree: 0.85, mains: [{ main: "G", de: v(epaule + 0.42, 0.98, 0), a: v(epaule + 0.48, 1.86, -0.05), paume: v(0.1, 1, 0.3) }] };
+    } else this.elan = { age: 0, debut: 0.45, duree: 0.85, mains: [{ main: "G", de: v(epaule + 0.42, 1, 0), a: v(epaule + 0.44, 1.84, -0.04), paume: v(0.1, 1, 0.3) }] };
     const { l } = vitre;
     if (scene === "note") this.note(g, l, fiche, couleurs[0].nom);
     else if (scene === "etapes") this.etapes(g, l, colonnes(fiche));
@@ -416,7 +427,7 @@ export class SceneGuide {
         if (Math.abs(tourne.elan) < 2.2) tourne.angle += (Math.round(tourne.angle / (2 * Math.PI)) * 2 * Math.PI - tourne.angle) * Math.min(1, dt * 2.6);
       }
       g.scale.setScalar(Math.max(0.001, rebond(k) * (1 + (avance > 0 ? 0.16 : 0.3) * avance)));
-      g.position.set(x * (nom === "mieux" ? 1 - 0.3 * avance : 1), y + Math.max(0, avance) * 0.03, FACE + 0.09 + Math.max(0, avance) * 0.2);
+      g.position.set(x * (nom === "mieux" ? 1 - 0.3 * avance : 1), y + Math.max(0, avance) * 0.03, FACE + 0.06 + Math.max(0, avance) * 0.2);
       g.rotation.set(0, tourne.angle + Math.sin(this.temps * 0.8) * 0.06, 0.16 * Math.exp(-age * 0.9) * Math.sin(age * 4.2));
     }, groupe);
   }
@@ -457,7 +468,7 @@ export class SceneGuide {
     this.reperer("points", groupe, [x - r, ECRAN.bas + 0.47, FACE]);
     this.reperer("echelle", groupe, [-l / 2 + 0.2, ECRAN.bas + 0.2, FACE], [-l / 2 + 0.4, ECRAN.bas + 0.2, FACE], true);
     if (!sorte) return;
-    this.reperer("vetement", groupe, [-l / 4 + 0.1, crochet - 0.42 * haut, FACE + 0.13], [-l / 4 - 0.1, crochet - 0.42 * haut, FACE + 0.13], true);
+    this.reperer("vetement", groupe, [-l / 4 + 0.1, crochet - 0.42 * haut, FACE + 0.15], [-l / 4 - 0.1, crochet - 0.42 * haut, FACE + 0.15], true);
     void this.pendre(groupe, p, couleur, haut, -l / 4, crochet, 0.1, "seul");
   }
 
@@ -513,8 +524,7 @@ export class SceneGuide {
       const [nait, va] = [doux(Math.min(1, k / 0.4)), doux(THREE.MathUtils.clamp((k - 0.42) / 0.58, 0, 1))];
       const q = Math.max(0.001, nait * petite + va * (r - petite));
       boule.scale.set(q * (1 + 0.012 * Math.sin(t * 1.3)), q * (1 - 0.012 * Math.sin(t * 1.3)), q);
-      if (va < 1) this.lieu.worldToLocal(main.copy(this.pos));
-      main.set(main.x + 0.02, 1.24, main.z + 0.4).sub(g.position);
+      if (va < 1) this.lieu.worldToLocal(main.copy(this.pos).add(new THREE.Vector3(Math.sin(this.cap + this.buste), 0, Math.cos(this.cap + this.buste)).multiplyScalar(0.42))).setY(1.24).sub(g.position);
       boule.position.set(main.x * (1 - va), main.y * (1 - va) + (r + 0.03) * va, main.z * (1 - va));
       ombre.scale.setScalar(Math.max(0.001, q * va));
       ombre.position.set(boule.position.x, 0.006, boule.position.z);
@@ -676,7 +686,7 @@ export class SceneGuide {
     this.repere.position.set(but.x, 0.01, but.z);
     (this.repere.material as THREE.MeshBasicMaterial).opacity = 1;
     this.poserLieu(but.x, but.z);
-    this.aller(this.place(this.plan.lui));
+    this.aller(this.poste());
     return "sol";
   }
 
@@ -815,7 +825,7 @@ export class SceneGuide {
     if (this.present) this.marcher(dt, oeil);
     this.presenter(dt, oeil);
     this.corps.aimable = this.arrive;
-    this.corps.vitesse = this.vitesse;
+    this.corps.vitesse = Math.max(this.vitesse, this.pivot * 0.24);
     this.corps.cap = this.cap;
     this.corps.groupe.position.copy(this.pos);
     this.corps.image(dt);
@@ -865,7 +875,12 @@ export class SceneGuide {
   }
   private marcher(dt: number, oeil: THREE.Vector3) {
     let voulue = 0;
-    const pivoter = (but: number, vif: number) => (this.cap += THREE.MathUtils.clamp(ecart(this.cap, but) * Math.min(1, dt * vif), -5 * dt, 5 * dt));
+    let tourne = 0;
+    const pivoter = (but: number, vif: number) => {
+      const a = THREE.MathUtils.clamp(ecart(this.cap, but) * Math.min(1, dt * vif), -4 * dt, 4 * dt);
+      this.cap += a;
+      tourne = dt ? Math.min(1, Math.abs(a / dt) / 1.6) : 0;
+    };
     if (this.but) {
       const d = Math.hypot(this.but.x - this.pos.x, this.but.z - this.pos.z);
       if (d < 0.03) this.but = null;
@@ -891,8 +906,9 @@ export class SceneGuide {
       }
     }
     this.vitesse += (voulue - this.vitesse) * Math.min(1, dt * 9);
+    this.pivot += (tourne - this.pivot) * Math.min(1, dt * 10);
   }
-  /** Comme à la météo : un coup d'œil vers ce qu'il montre, la main dessus, puis il nous reparle en face. */
+  /** Un coup d'œil vers ce qu'il montre, le buste et la main y vont, puis il se retourne vers nous. */
   private presenter(dt: number, oeil: THREE.Vector3) {
     const { corps, visee, elan } = this;
     if (this.geste && this.arrive && !elan && Math.abs(this.vitesse) < 0.1) {
@@ -906,7 +922,7 @@ export class SceneGuide {
       // la main se lève même s'il finit son pas
       if (this.arrive || elan.age > 0 || this.vitesse < 0.5) elan.age += dt;
       const k = doux(THREE.MathUtils.clamp((elan.age - elan.debut) / elan.duree, 0, 1));
-      if (elan.age > 0) for (const m of elan.mains) voulues[m.main] = { ou: this.lieu.localToWorld(m.de.clone().lerp(m.a, k)), paume: m.paume, index: 0 };
+      if (elan.age > 0) for (const m of elan.mains) voulues[m.main] = { ou: elan.alui ? this.devantLui(m.de.clone().lerp(m.a, k)) : this.lieu.localToWorld(m.de.clone().lerp(m.a, k)), paume: elan.alui ? m.paume.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cap + this.buste - this.sens) : m.paume, index: 0 };
       vu = voulues.G?.ou.clone() ?? null;
       if (elan.age > elan.debut + elan.duree + 0.12) this.elan = null;
     } else if (visee && q && this.arrive) {
@@ -930,7 +946,7 @@ export class SceneGuide {
         // la main s'arrête, pour notre œil, juste sur l'objet ; si l'objet est loin, elle reste pourtant près de lui
         const [e, o] = [this.lieu.worldToLocal(oeil.clone()), this.lieu.worldToLocal(p)];
         const epaule = this.lieu.worldToLocal(corps.epaule("G", new THREE.Vector3()));
-        const z = Math.max(epaule.z - (q.touche ? 0.3 : 0.12), o.z + (q.touche ? 0.07 : 0.015));
+        const z = Math.max(epaule.z + (q.touche ? -0.1 : 0.1), o.z + (q.touche ? 0.11 : 0.015));
         e.lerp(o, THREE.MathUtils.clamp((z - e.z) / (o.z - e.z || -1), 0, 1));
         // trop près de lui, il tendrait un bras plié : il le tend toujours franchement
         if (q.touche) e.x += 0.03;
@@ -957,7 +973,14 @@ export class SceneGuide {
       corps.montre[main].cible.copy(m.cible);
       corps.montre[main].paume.copy(m.paume);
     }
-    corps.torsion = 0.16 * doux(this.mains.G.force) * (this.mains.D.force > 0.3 ? 0 : 1);
+    // ses pieds restent en place ; c'est le buste qui va de l'écran à nous
+    const buste = !this.scene || !this.arrive ? 0 : elan?.alui ? -0.12 : voulues.G ? BUSTE.ecran : BUSTE.nous;
+    this.buste += (buste - this.buste) * Math.min(1, dt * 3.2);
+    corps.torsion = this.buste;
+  }
+  /** Un endroit devant lui : x vers sa gauche, z vers l'avant, selon son buste. */
+  private devantLui(v: THREE.Vector3): THREE.Vector3 {
+    return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cap + this.buste).add(this.pos);
   }
   /** La lumière au bout de son doigt, et l'écran qui la sent venir. */
   private eclairerDoigt() {
