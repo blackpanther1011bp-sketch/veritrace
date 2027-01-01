@@ -1,14 +1,14 @@
-// Le plateau, comme à la météo : lui d'un côté, ce qu'il montre de l'autre, et un vrai espace entre les deux. Les places sont
+// Le plateau, comme à la météo : lui d'un côté, l'écran de l'autre, et un vrai espace entre les deux. Les places sont
 // calculées pour l'image : « devant » lui, rien ne doit le toucher, même si l'objet est plus loin dans la pièce.
 
 /** la moitié de sa largeur, bras le long du corps */
 export const CARRURE = 0.27;
 /** l'espace vide entre lui et ce qu'il montre */
 export const JOUR = 0.24;
-/** l'écran est derrière lui, d'autant de mètres */
-export const RECUL = 0.5;
-/** l'écran, du sol */
-export const ECRAN = { bas: 0.42, haut: 1.62 };
+/** l'écran flotte un peu derrière lui, à portée de main */
+export const RECUL = 0.22;
+/** l'écran : sa hauteur au-dessus du sol, sa taille, et l'angle qui le tourne un peu vers lui */
+export const ECRAN = { bas: 0.66, haut: 1.46, angle: -0.14 };
 
 export interface Plateau {
   /** où il se tient, à gauche du milieu */
@@ -24,7 +24,7 @@ export function plateau(demi: number, distance: number): Plateau {
   const lui = CARRURE - bord;
   const debut = lui + CARRURE + JOUR;
   const k = (distance + RECUL) / distance;
-  return { lui, ecran: { x: ((debut + bord) / 2) * k, z: -RECUL, l: Math.min(2, (bord - debut) * k) }, libre: [debut, bord] };
+  return { lui, ecran: { x: ((debut + bord) / 2) * k, z: -RECUL, l: Math.min(1.9, (bord - debut) * k * 0.95) }, libre: [debut, bord] };
 }
 
 /** La boule, à sa vraie taille : assez loin pour se voir en entier à côté de lui, mais jamais à l'autre bout de la pièce. */

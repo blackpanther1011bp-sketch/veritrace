@@ -66,12 +66,14 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
 
   /** Ouvre une partie ; le bulletin s'enchaîne tout seul, sauf si l'on a choisi soi-même. */
   const ouvrir = useCallback(
-    (s: Scene, enchaine: boolean) => {
+    (s: Scene, enchaine: boolean, seul = false) => {
       const g = guide.current;
       const m = moments.current.find((x) => x.scene === s);
       if (!g || !m) return;
+      const rang = (x: Scene | null) => moments.current.findIndex((y) => y.scene === x);
+      const sens = rang(s) < rang(g.scene) ? -1 : 1;
       setScene(s);
-      g.montrer(s, product, mieux.current);
+      g.montrer(s, product, mieux.current, sens, seul);
       const apres = moments.current[moments.current.indexOf(m) + 1];
       dire(m.phrases, () => {
         if (enchaine && apres) suite.current = window.setTimeout(() => ouvrir(apres.scene, true), 900);
@@ -103,6 +105,10 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         v.onMot = (c) => g.mot(c);
         voix.current = v;
         g.onColonne = (c) => dire([direColonne(c, colonnes(product))]);
+        g.onLettre = () => {
+          const lettre = moments.current[0].phrases.find((p) => p.vise === "lettre");
+          if (lettre) dire([lettre]);
+        };
         g.onCote = setCote;
         g.attendre();
         g.tourne(true);
@@ -197,7 +203,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     if (guide.current) commencer(g);
   };
 
-  const glisse = useRef<{ x: number; y: number; loin: boolean } | null>(null);
+  /** le doigt posé sur l'image ; `tient` : il a pris la page de l'écran ou un vêtement */
+  const glisse = useRef<{ x: number; y: number; loin: boolean; tient: boolean; t: number } | null>(null);
   const placeDe = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2] as const;
@@ -222,22 +229,31 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         aria-hidden="true"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
-          glisse.current = { x: e.clientX, y: e.clientY, loin: false };
+          const tient = etape === "visite" && !!guide.current?.saisir(...placeDe(e));
+          glisse.current = { x: e.clientX, y: e.clientY, loin: false, tient, t: e.timeStamp };
         }}
         onPointerMove={(e) => {
           const q = glisse.current;
           if (!q || etape !== "visite") return;
           const [dx, dy] = [e.clientX - q.x, e.clientY - q.y];
           if (!q.loin && Math.hypot(dx, dy) < 9) return;
-          guide.current?.tourner(dx / e.currentTarget.clientWidth, dy / e.currentTarget.clientHeight);
-          glisse.current = { x: e.clientX, y: e.clientY, loin: true };
+          if (q.tient) guide.current?.glisser(dx / e.currentTarget.clientWidth, (e.timeStamp - q.t) / 1000);
+          else guide.current?.tourner(dx / e.currentTarget.clientWidth, dy / e.currentTarget.clientHeight);
+          glisse.current = { ...q, x: e.clientX, y: e.clientY, loin: true, t: e.timeStamp };
         }}
         onPointerUp={(e) => {
           const q = glisse.current;
           glisse.current = null;
-          if (q && !q.loin && etape === "visite") guide.current?.toucher(...placeDe(e));
+          const sens = guide.current?.lacher() ?? 0;
+          if (!q || etape !== "visite") return;
+          if (!q.loin) return void guide.current?.toucher(...placeDe(e));
+          const voisine = scene && parties[parties.indexOf(scene) + sens];
+          if (sens && voisine) ouvrir(voisine, false, true);
         }}
-        onPointerCancel={() => (glisse.current = null)}
+        onPointerCancel={() => {
+          glisse.current = null;
+          guide.current?.lacher();
+        }}
       />
 
       <div className="guide-haut">
@@ -324,7 +340,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
               ))}
             </div>
           )}
-          {scene && <p className="guide-mention">{scene === "note" || scene === "mieux" ? "Vêtement en photo d'illustration" : scene === "climat" ? "Volume du gaz pur à 15 °C" : "Parts du coût environnemental"}</p>}
+          {scene && <p className="guide-mention">{scene === "note" || scene === "mieux" ? "Vêtement en photo d'illustration" : scene === "climat" ? "Équivalent CO₂. Volume du gaz pur à 15 °C" : "Parts du coût environnemental"}</p>}
         </div>
       )}
     </div>

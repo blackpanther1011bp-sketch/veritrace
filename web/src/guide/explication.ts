@@ -26,10 +26,10 @@ export const diametreCO2 = (kg: number): number => 2 * Math.cbrt((3 * kg) / DENS
 const FEMININ = new Set(["Chemise", "Robe", "Veste", "Jupe"]);
 const PLURIEL = new Set(["Chaussettes"]);
 const CONNUS = new Set(["T-shirt", "Chemise", "Pull", "Sweat", "Robe", "Veste", "Jean", "Pantalon", "Maillot de bain", "Sous-vêtement", "Chaussettes", "Jupe"]);
-/** « Ce T-shirt », « Cette robe », « Ces chaussettes », « Ce vêtement ». */
-export function ceVetement(category: string): { sujet: string; a: string } {
+/** « Ce T-shirt », « Cette robe », « Ces chaussettes », « Ce vêtement », avec les verbes accordés. */
+export function ceVetement(category: string): { sujet: string; a: string; rejette: string } {
   const nom = CONNUS.has(category) ? (category === "T-shirt" ? category : category.toLowerCase()) : "vêtement";
-  return PLURIEL.has(category) ? { sujet: `Ces ${nom}`, a: "ont" } : { sujet: `${FEMININ.has(category) ? "Cette" : "Ce"} ${nom}`, a: "a" };
+  return PLURIEL.has(category) ? { sujet: `Ces ${nom}`, a: "ont", rejette: "rejettent dans l'air pendant leur vie" } : { sujet: `${FEMININ.has(category) ? "Cette" : "Ce"} ${nom}`, a: "a", rejette: "rejette dans l'air pendant sa vie" };
 }
 
 /** Un nombre comme on le lit : « 1 266 », « 4,1 ». */
@@ -105,9 +105,9 @@ export const BIENVENUE: Phrase = { texte: "Bonjour et bienvenue ! Voici le bulle
 
 /** Tout ce qu'il explique, dans l'ordre, comme un bulletin météo. Une partie sans donnée est sautée. */
 export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
-  const { sujet, a } = ceVetement(p.category);
-  const note: Phrase[] = [{ texte: `${sujet} ${a} la note ${p.global_grade}.`, vise: "lettre" }];
-  if (p.eco_cost) note.push({ texte: `Son impact : ${nombre(p.eco_cost)} points.`, vise: "points" }, { texte: SOURCE[p.data_source] });
+  const { sujet, a, rejette } = ceVetement(p.category);
+  const note: Phrase[] = [{ texte: "Voyons d'abord sa note." }, { texte: `${sujet} ${a} la note ${p.global_grade}.`, vise: "lettre" }];
+  if (p.eco_cost) note.push({ texte: `Son impact : ${nombre(p.eco_cost)} points.`, vise: "points" }, { texte: SOURCE[p.data_source], vise: "vetement" });
   else if (p.data_source === "demo") note.push({ texte: SOURCE.demo });
   if (p.social_grade && p.env_grade) note.push({ texte: `Je compte aussi le social. Environnement : ${p.env_grade}. Social : ${p.social_grade}. La note est la moyenne des deux.`, vise: "echelle" });
   else if (p.env_grade === p.global_grade && p.data_source !== "demo") note.push({ texte: genre(PLACE[p.global_grade], p.category), vise: "echelle" });
@@ -118,8 +118,9 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
     moments.push({
       scene: "climat",
       phrases: [
-        { texte: `Passons au climat : ${nombre(p.climate_kg, 1)} kg de CO₂, de la fibre jusqu'à la fin de vie.`, vise: "kilos" },
-        { texte: `En vrai, ce gaz remplit cette boule : ${enMetres(large)} de large.${jusquOu(large)}`, vise: "boule" },
+        { texte: "Passons au climat." },
+        { texte: `Cette boule, c'est tout le CO₂ que ${sujet[0].toLowerCase()}${sujet.slice(1)} ${rejette}.`, vise: "boule" },
+        { texte: `Il y en a ${nombre(p.climate_kg, 1)} kg. À sa vraie taille, la boule fait ${enMetres(large)} de large.${jusquOu(large)}`, vise: "kilos" },
       ],
     });
   }
@@ -134,7 +135,7 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
         { texte: `Tout en haut, le plus lourd : ${c[0].nom}, ${c[0].part} %.`, vise: "etape0" },
         ...(c.length > 3 ? [{ texte: `Juste après : ${c[1].nom}, ${c[1].part} %.`, vise: "etape1" }] : []),
         ...(leger.part <= 10 ? [{ texte: `Et tout en bas, le plus léger : ${leger.nom}, ${leger.part} %.`, vise: `etape${c.length - 1}` }] : []),
-        { texte: "Touchez une ligne, je vous l'explique." },
+        { texte: "Touchez une ligne, je vous l'explique. Ou balayez l'écran du doigt." },
       ],
     });
   }
