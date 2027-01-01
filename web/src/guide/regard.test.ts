@@ -37,7 +37,7 @@ test("il tient en entier entre le texte et les boutons, même sur un petit tél�
     const [bas, haut] = [-1 + 360 / h, 1 - 150 / h];
     const { distance, penche } = cadrer(t(fov), bas, haut, 2.5);
     const y = (hauteur: number, d: number) => Math.tan(Math.atan((hauteur - HAUTEUR) / d) + penche) / t(fov);
-    assert.ok(y(0, distance - 0.26) >= bas - 0.02, `${h} : pieds à ${y(0, distance - 0.26)}`);
+    assert.ok(y(0, distance - 0.14) >= bas - 0.02, `${h} : pieds à ${y(0, distance - 0.14)}`);
     assert.ok(y(1.8, distance) <= haut, `${h} : tête à ${y(1.8, distance)}`);
     assert.ok(distance >= 2.5 && distance <= 3.65);
   }

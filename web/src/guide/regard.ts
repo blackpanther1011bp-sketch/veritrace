@@ -1,5 +1,6 @@
 // Où regarde le téléphone : ses capteurs donnent trois angles, la scène 3D a besoin d'une rotation.
 import * as THREE from "three";
+import { ECRAN, RECUL } from "./plateau.ts";
 
 const [E, Q] = [new THREE.Euler(), new THREE.Quaternion()];
 /** la caméra est au dos du téléphone, pas sur sa tranche */
@@ -35,19 +36,19 @@ export function angleVertical(video: { l: number; h: number }, vue: { l: number;
 
 /** À quelle hauteur on tient le téléphone : sans WebXR, on ne peut pas la mesurer. */
 export const HAUTEUR = 1.45;
-/** le haut de ses cheveux, et de quoi respirer */
+/** le haut de ses cheveux, et de quoi respirer ; l'écran, un peu plus haut, est derrière lui */
 const CHEVEUX = 1.86;
-/** les colonnes sortent du sol un peu devant lui */
-const DEVANT = 0.26;
+/** le bout de ses chaussures */
+const DEVANT = 0.14;
 /**
- * Pour le voir en entier, lui et les colonnes à ses pieds, entre le texte du bas et les boutons du haut : à quelle distance
+ * Pour le voir en entier, lui et l'écran derrière lui, entre le texte du bas et les boutons du haut : à quelle distance
  * le placer, et de combien pencher la vue vers le sol quand les capteurs ne le disent pas.
  * `demi` : tangente du demi-angle de vue vertical ; `bas` et `haut` : la place libre, de -1 à 1.
  */
 export function cadrer(demi: number, bas: number, haut: number, auMoins: number): { distance: number; penche: number } {
   const [sous, sur] = [Math.atan(-bas * demi), Math.atan(haut * demi)];
   const pieds = (d: number) => Math.atan(HAUTEUR / (d - DEVANT));
-  const tete = (d: number) => Math.atan((CHEVEUX - HAUTEUR) / d);
+  const tete = (d: number) => Math.max(Math.atan((CHEVEUX - HAUTEUR) / d), Math.atan((ECRAN.bas + ECRAN.haut + 0.03 - HAUTEUR) / (d + RECUL)));
   let distance = auMoins;
   while (distance < 3.6 && pieds(distance) + tete(distance) > sous + sur) distance += 0.05;
   const [moins, plus] = [pieds(distance) - sous, sur - tete(distance)];

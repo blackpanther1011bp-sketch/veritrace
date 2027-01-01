@@ -1,27 +1,31 @@
-// Le guide en réalité augmentée : il est posé sur le sol de la pièce, à sa vraie taille, et montre ce qu'il explique.
+// Le guide en réalité augmentée : il est posé sur le sol de la pièce, à sa vraie taille, et présente le vêtement comme un
+// bulletin météo : lui d'un côté, ce qu'il montre de l'autre, la main sur ce dont il parle.
 // Deux façons de suivre le téléphone : WebXR quand il existe (Android : on peut tourner autour de lui), sinon l'image de la
 // caméra et les capteurs d'orientation (iPhone : on reste sur place et on regarde autour de soi).
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { GRADE_COLOR, LEVEL_COLOR } from "../lib/grades";
+import { GRADE_COLOR, GRADES, LEVEL_COLOR } from "../lib/grades";
 import { PHOTOS, teintes } from "../lib/teintes";
 import type { Grade, Product } from "../lib/types";
 import type { Allure } from "../magasin/allure";
 import { Apparence } from "../magasin/apparence";
+import { gain } from "../lib/gain";
 import { ecart } from "../magasin/chemin";
 import { Corps } from "../magasin/corps";
 import { etiquette } from "../magasin/dessins";
 import { fichier, lireImage } from "../magasin/fichiers";
-import { cintre, gonfler, NOEUD, TIGE } from "../magasin/habits";
+import { cintre, gonfler, NOEUD } from "../magasin/habits";
 import type { Geste } from "../magasin/parole";
+import { cadre, ecran, ENCRE, FACE, feuille, plaque, toile } from "./ecran";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
+import { ECRAN, placerBoule, plateau } from "./plateau";
 import { angleVertical, cadrer, HAUTEUR, lacet } from "./regard";
 
 const VITESSE = 1.25;
 /** hauteur d'une photo de vêtement entière, en mètres, comme au magasin */
 const HAUT: Record<string, number> = { "T-shirt": 1.1, Chemise: 1.16, Pull: 1.12, Sweat: 1.12, Jean: 1.32, Pantalon: 1.34, Robe: 1.36, Veste: 1.16, "Maillot de bain": 0.8, "Sous-vêtement": 1 };
-/** où il se tient pour chaque partie, à gauche (négatif) ou à droite du milieu, en mètres */
-const PAS: Record<Scene, number> = { note: 0.1, climat: -0.42, etapes: -0.5, mieux: 0.1 };
+/** debout devant l'écran, il garde le corps un peu tourné vers lui */
+const PROFIL = 0.24;
 
 interface Anime {
   objet: THREE.Object3D;
@@ -31,42 +35,17 @@ interface Anime {
   duree: number;
   /** il s'en va */
   part: boolean;
-  dessiner: (k: number, temps: number) => void;
+  dessiner: (k: number, temps: number, dt: number) => void;
+}
+/** Un endroit qu'il peut montrer : la main va de `de` à `a`, dans le repère de `objet`. */
+interface Repere {
+  objet: THREE.Object3D;
+  de: THREE.Vector3;
+  a: THREE.Vector3;
 }
 
 const rebond = (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
 const doux = (t: number) => t * t * (3 - 2 * t);
-
-function toile(l: number, h: number, dessiner: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const e = document.createElement("canvas");
-  [e.width, e.height] = [l, h];
-  dessiner(e.getContext("2d")!);
-  const x = new THREE.CanvasTexture(e);
-  x.colorSpace = THREE.SRGBColorSpace;
-  x.anisotropy = 4;
-  return x;
-}
-const plaque = (x: THREE.Texture, l: number, h: number) => new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ map: x, transparent: true, toneMapped: false, depthWrite: false }));
-/** Deux lignes de texte sur une plaque sombre, lisible devant n'importe quel mur. */
-function pancarte(grand: string, petit: string, largeur: number): THREE.Mesh {
-  const [l, h] = [420, 190];
-  const x = toile(l, h, (c) => {
-    c.fillStyle = "rgba(10,21,17,.9)";
-    c.beginPath();
-    c.roundRect(4, 4, l - 8, h - 8, 40);
-    c.fill();
-    c.textAlign = "center";
-    const ligne = (t: string, taille: number, gras: number, y: number, couleur: string) => {
-      c.font = `${gras} ${taille}px "IBM Plex Sans", sans-serif`;
-      c.font = `${gras} ${Math.floor(taille * Math.min(1, (l - 44) / c.measureText(t).width))}px "IBM Plex Sans", sans-serif`;
-      c.fillStyle = couleur;
-      c.fillText(t, l / 2, y);
-    };
-    ligne(grand, 88, 700, 92, "#fff");
-    ligne(petit, 54, 600, 155, "#d5ded8");
-  });
-  return plaque(x, largeur, (largeur * h) / l);
-}
 
 export class SceneGuide {
   readonly mesure = { images: 0, duree: 0 };
@@ -97,6 +76,16 @@ export class SceneGuide {
   private distance = 2.8;
   /** écran large : il se place à gauche, le texte est à droite */
   private biais = 0;
+  /** la moitié de la largeur visible à sa distance, en mètres */
+  private demi = 0.9;
+  private plan = plateau(0.9, 2.8);
+  private ecran: { groupe: THREE.Group; l: number; t: number } | null = null;
+  private reperes = new Map<string, Repere>();
+  private visee: { nom: string; age: number } | null = null;
+  private main = { force: 0, cible: new THREE.Vector3() };
+  private montrant: [Scene, Product, Product | null] | null = null;
+  /** le geste à faire dès qu'il est arrêté */
+  private geste: Geste | null = null;
   private pos = new THREE.Vector3();
   private cap = 0;
   private vitesse = 0;
@@ -106,7 +95,6 @@ export class SceneGuide {
 
   private decor: Anime[] = [];
   private cibles: { objet: THREE.Object3D; colonne: Colonne }[] = [];
-  private tenu: { groupe: THREE.Group; t: number; part: boolean; balance: number; elan: number; x: number; haut: number } | null = null;
   private repere: THREE.Mesh;
 
   private regardVoulu: THREE.Quaternion | null = null;
@@ -127,6 +115,7 @@ export class SceneGuide {
     s.apparence = new Apparence(avatar.scene, { tete, relief, poils }, s.gltf, lireImage);
     await s.apparence.appliquer(allure);
     s.corps = new Corps(avatar);
+    s.corps.vif = true;
     // l'image est transparente : un bord de cheveu à moitié couvert laisserait voir la pièce à travers la tête
     s.corps.groupe.traverse((o) => {
       if (o instanceof THREE.Mesh) (o.material as THREE.Material).alphaToCoverage = false;
@@ -148,7 +137,7 @@ export class SceneGuide {
     this.soleil.shadow.mapSize.set(1024, 1024);
     this.soleil.shadow.radius = 8;
     this.soleil.shadow.bias = -0.0004;
-    Object.assign(this.soleil.shadow.camera, { left: -1.7, right: 1.7, top: 1.7, bottom: -1.7, near: 0.5, far: 7 });
+    Object.assign(this.soleil.shadow.camera, { left: -1.9, right: 1.9, top: 1.9, bottom: -1.9, near: 0.5, far: 7 });
     const ombre = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.36, depthWrite: false }));
     ombre.rotation.x = -Math.PI / 2;
     ombre.receiveShadow = true;
@@ -179,8 +168,9 @@ export class SceneGuide {
     this.placer(this.direction());
     this.present = true;
     this.corps.groupe.visible = true;
-    const but = this.place(PAS.note);
-    this.pos.copy(this.place(-1.9, -0.9));
+    // il salue au milieu ; l'écran arrive ensuite, et il se range à côté
+    const but = this.place(0);
+    this.pos.copy(this.place(-1.15 - this.plan.libre[1], -0.3));
     this.cap = Math.atan2(but.x - this.pos.x, but.z - this.pos.z);
     this.aller(but);
   }
@@ -204,7 +194,7 @@ export class SceneGuide {
   /** On le perd de vue, ou on a changé de pièce : il revient devant nous. */
   recentrer() {
     this.placer(this.direction());
-    this.aller(this.place(PAS[this.scene ?? "note"]));
+    this.aller(this.place(this.scene ? this.plan.lui : 0));
   }
   private direction(): number {
     return lacet(this.camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -214,67 +204,179 @@ export class SceneGuide {
   private ranger() {
     for (const a of this.decor) a.part = true;
     this.cibles = [];
-    if (this.tenu) this.tenu.part = true;
+    this.reperes.clear();
+    this.visee = null;
   }
-  private animer(objet: THREE.Object3D, retard: number, duree: number, dessiner: Anime["dessiner"]) {
-    dessiner(0, 0);
-    this.lieu.add(objet);
+  private animer(objet: THREE.Object3D, retard: number, duree: number, dessiner: Anime["dessiner"], dans: THREE.Object3D = this.lieu) {
+    dessiner(0, 0, 0);
+    dans.add(objet);
     this.decor.push({ objet, t: 0, retard, duree, part: false, dessiner });
   }
-  /** Change de partie : le décor d'avant s'en va, il se déplace, le nouveau arrive. */
+  private reperer(nom: string, objet: THREE.Object3D, de: [number, number, number], a: [number, number, number] = de) {
+    this.reperes.set(nom, { objet, de: new THREE.Vector3(...de), a: new THREE.Vector3(...a) });
+  }
+  /** Change de partie : le décor d'avant s'en va, le nouveau arrive ; l'écran reste, sauf pour la boule. */
   montrer(scene: Scene, fiche: Product, mieux: Product | null) {
     this.ranger();
     this.scene = scene;
-    this.aller(this.place(PAS[scene]));
+    this.montrant = [scene, fiche, mieux];
+    this.aller(this.place(this.plan.lui));
     // deux vêtements du même type n'ont jamais la même couleur
     const couleurs = teintes(mieux ? [fiche, mieux] : [fiche]);
-    if (scene === "note") {
-      this.lettre(fiche.global_grade, fiche.eco_cost);
-      void this.prendre(fiche, couleurs[0].nom);
-    } else if (scene === "climat" && fiche.climate_kg) this.boule(fiche.climate_kg);
-    else if (scene === "etapes") this.colonnes(colonnes(fiche));
-    else if (mieux) {
-      this.lettre(mieux.global_grade, mieux.eco_cost);
-      void this.prendre(mieux, couleurs[1].nom);
-    }
+    if (scene === "climat" && fiche.climate_kg) return this.boule(fiche.climate_kg);
+    const { groupe, l } = this.dresser();
+    if (scene === "note") this.note(groupe, l, fiche, couleurs[0].nom);
+    else if (scene === "etapes") this.etapes(groupe, l, colonnes(fiche));
+    else if (mieux) this.mieux(groupe, l, fiche, mieux, couleurs.map((c) => c.nom));
   }
 
-  /** La note, en relief, à côté de son épaule. */
-  private lettre(grade: Grade, points: number | null) {
-    const g = new THREE.Group();
-    const r = 0.17;
+  /** L'écran, à sa place derrière lui ; refait si l'image a changé de forme. */
+  private dresser() {
+    const { l } = this.plan.ecran;
+    if (this.ecran && Math.abs(this.ecran.l - l) > 0.02) {
+      this.ecran.groupe.removeFromParent();
+      this.jeter(this.ecran.groupe);
+      this.ecran = null;
+    }
+    if (!this.ecran) {
+      this.ecran = { groupe: ecran(l), l, t: 0 };
+      this.ecran.groupe.visible = false;
+      this.lieu.add(this.ecran.groupe);
+    }
+    this.ecran.groupe.position.set(this.plan.ecran.x, 0, this.plan.ecran.z);
+    return this.ecran;
+  }
+  /** Une feuille de dessin sur toute la page, qui apparaît doucement. */
+  private page(groupe: THREE.Group, l: number, titre: string, dessiner: Parameters<typeof feuille>[2]) {
+    const f = feuille(l, ECRAN.haut, (k) => {
+      k.texte(titre, 0.07, ECRAN.haut - 0.155, 0.105, { gras: 700, large: l - 0.14 });
+      dessiner(k);
+    });
+    f.position.set(0, ECRAN.bas + ECRAN.haut / 2, FACE);
+    this.animer(f, 0.35, 0.5, (k) => (f.material.opacity = doux(k)), groupe);
+  }
+  /** La lettre, en relief, qui arrive en tournant sur elle-même. */
+  private medaille(groupe: THREE.Group, grade: Grade, r: number, x: number, y: number, retard: number) {
     const c = new THREE.Color(GRADE_COLOR[grade]);
     const disque = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.035, 64), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.12, roughness: 0.55 }));
     disque.rotation.x = Math.PI / 2;
     disque.castShadow = true;
-    const texte = toile(256, 256, (x) => {
-      x.fillStyle = "#0f1a14";
-      x.font = '700 190px "IBM Plex Sans", sans-serif';
-      x.textAlign = "center";
-      x.fillText(grade, 128, 196);
+    const texte = toile(256, 256, (q) => {
+      q.fillStyle = "#0f1a14";
+      q.font = '700 190px "IBM Plex Sans", sans-serif';
+      q.textAlign = "center";
+      q.fillText(grade, 128, 196);
     });
     const devant = plaque(texte, r * 1.75, r * 1.75);
     devant.position.z = 0.019;
+    devant.renderOrder = 4;
     const derriere = devant.clone();
     derriere.position.z = -0.019;
     derriere.rotation.y = Math.PI;
-    const medaille = new THREE.Group();
-    medaille.add(disque, devant, derriere);
-    g.add(medaille);
-    if (points) {
-      const p = pancarte(Math.round(points).toLocaleString("fr-FR").replace(/\u202f/g, " "), "points d'impact", 0.34);
-      p.position.y = -0.28;
-      g.add(p);
-    }
-    this.animer(g, 0.5, 0.8, (k, t) => {
+    const g = new THREE.Group();
+    g.add(disque, devant, derriere);
+    this.animer(g, retard, 0.8, (k, t) => {
       g.scale.setScalar(Math.max(0.001, rebond(k)));
-      g.position.set(0.53, 1.62 + Math.sin(t * 1.6) * 0.012, 0.05);
-      // elle arrive en tournant sur elle-même
-      medaille.rotation.y = (1 - doux(k)) * -Math.PI * 2 + Math.sin(t * 0.9) * 0.16;
-    });
+      g.position.set(x, y, FACE + 0.07);
+      g.rotation.y = (1 - doux(k)) * -Math.PI * 2 + Math.sin(t * 0.9) * 0.1;
+    }, groupe);
+  }
+  /** Un vêtement suspendu devant la page, qui se balance encore un peu. */
+  private async pendre(groupe: THREE.Group, p: Product, couleur: string, haut: number, x: number, y: number, retard: number, nom = "") {
+    const sorte = PHOTOS[p.category];
+    if (!sorte) return;
+    const pour = this.montrant;
+    const src = `/vetements/${sorte.photo}-${couleur}.webp`;
+    if (!this.photos.has(src)) this.photos.set(src, lireImage(src));
+    const photo = await this.photos.get(src)!.catch(() => null);
+    if (!photo || this.montrant !== pour) return;
+    const m = new THREE.Texture(photo);
+    m.colorSpace = THREE.SRGBColorSpace;
+    m.anisotropy = 8;
+    m.needsUpdate = true;
+    const tissu = new THREE.Mesh(gonfler(photo, p.category, haut), new THREE.MeshStandardMaterial({ map: m, alphaTest: 0.5, roughness: 0.95 }));
+    tissu.castShadow = true;
+    const support = cintre(!!sorte.pinces, haut);
+    const carte = new THREE.Mesh(new THREE.PlaneGeometry(0.136 * haut, 0.204 * haut), new THREE.MeshBasicMaterial({ map: etiquette(p.global_grade), alphaTest: 0.5, color: 0xf2efe8, toneMapped: false }));
+    carte.position.set(0.036 * haut, -(sorte.pinces ? NOEUD.pinces : NOEUD.cintre) * haut - 0.136 * haut, 0.085 * haut + 0.01);
+    carte.rotation.set(-0.06, 0, -0.08);
+    const clou = new THREE.Mesh(new THREE.SphereGeometry(0.016, 16, 12), new THREE.MeshStandardMaterial({ color: ENCRE, roughness: 0.5 }));
+    const g = new THREE.Group();
+    g.add(tissu, new THREE.Mesh(support.acier, new THREE.MeshStandardMaterial({ color: 0xb9b4a6, metalness: 0.85, roughness: 0.35 })), new THREE.Mesh(support.bois, new THREE.MeshStandardMaterial({ color: 0xb98250, roughness: 0.6 })), carte, clou);
+    let [age, taille] = [0, 1];
+    this.animer(g, retard, 0.7, (k, _, dt) => {
+      age += k > 0 ? dt : 0;
+      // celui qu'il montre s'avance, l'autre recule
+      taille += ((this.scene === "mieux" && this.visee?.nom === "mieux" ? (nom === "mieux" ? 1.12 : 0.86) : 1) - taille) * Math.min(1, dt * 4);
+      g.scale.setScalar(Math.max(0.001, rebond(k) * taille));
+      g.position.set(x, y, FACE + 0.075 + (taille - 1) * 0.4);
+      g.rotation.set(0, Math.sin(this.temps * 0.8) * 0.05, 0.16 * Math.exp(-age * 0.9) * Math.sin(age * 4.2));
+    }, groupe);
   }
 
-  /** La place que prend vraiment ce gaz : une boule qui se gonfle, posée sur le sol. */
+  /** La note : le vêtement, sa lettre, ses points, et l'échelle de A à E où un cadre glisse jusqu'à elle. */
+  private note(groupe: THREE.Group, l: number, p: Product, couleur: string) {
+    const photo = !!PHOTOS[p.category];
+    const r = Math.min(0.21, l * 0.155);
+    const x = photo ? -l / 2 + 0.1 + r : 0;
+    const centre = ECRAN.bas + 0.98;
+    const pas = (l - 0.14) / 5;
+    this.page(groupe, l, "La note", (k) => {
+      if (p.eco_cost) {
+        k.texte(Math.round(p.eco_cost).toLocaleString("fr-FR").replace(/\u202f/g, " "), l / 2 + x, 0.56, 0.135, { gras: 700, cale: "center", large: r * 2.4 });
+        k.texte("points d'impact", l / 2 + x, 0.455, 0.072, { cale: "center", large: r * 2.5 });
+      }
+      GRADES.forEach((g, i) => {
+        k.bloc(0.07 + i * pas + 0.012, 0.1, pas - 0.024, 0.19, 0.03, GRADE_COLOR[g]);
+        k.texte(g, 0.07 + (i + 0.5) * pas, 0.145, 0.13, { gras: 700, couleur: "#0f1a14", cale: "center" });
+      });
+    });
+    this.medaille(groupe, p.global_grade, r, x, centre, 0.6);
+    const q = cadre(pas + 0.014, 0.236, 0.018);
+    const rang = GRADES.indexOf(p.global_grade);
+    this.animer(q, 0.9, 1.5, (k) => {
+      q.position.set(-l / 2 + 0.07 + (0.5 + rang * doux(k)) * pas, ECRAN.bas + 0.195, FACE + 0.004);
+      q.scale.setScalar(Math.max(0.001, Math.min(1, k * 6)));
+    }, groupe);
+    const ici = -l / 2 + 0.07 + (rang + 0.5) * pas;
+    this.reperer("lettre", groupe, [x - r * 0.95, centre - r * 0.5, 0]);
+    this.reperer("points", groupe, [x - r * 0.9, ECRAN.bas + 0.47, 0], [x + r * 0.5, ECRAN.bas + 0.47, 0]);
+    this.reperer("echelle", groupe, [-l / 2 + 0.1, ECRAN.bas + 0.1, 0], [ici - 0.03, ECRAN.bas + 0.1, 0]);
+    if (photo) void this.pendre(groupe, p, couleur, Math.min((HAUT[p.category] ?? 1.1) * 0.78, (l / 2 + 0.06) / 0.75), l * 0.2, ECRAN.bas + ECRAN.haut - 0.24, 0.5);
+  }
+
+  /** Mieux : les deux vêtements côte à côte, et la différence. */
+  private mieux(groupe: THREE.Group, l: number, p: Product, m: Product, couleurs: string[]) {
+    const r = Math.min(0.12, l * 0.1);
+    const haut = Math.min(0.92, (l / 2 - 0.05) / 0.75);
+    const g = gain(p, m);
+    const [x, y] = [l / 4, ECRAN.bas + ECRAN.haut - 0.25];
+    this.page(groupe, l, "Mieux", (k) => {
+      k.bloc(0.07, 0.08, l - 0.14, 0.2, 0.05, "#1F6B4A");
+      if (g) k.texte(`${g.pourcent} % d'impact en moins`, l / 2, 0.145, 0.1, { gras: 700, couleur: "#fff", cale: "center", large: l - 0.24 });
+      // une flèche, de l'un vers l'autre
+      const [q, f] = [k.c, 600];
+      q.strokeStyle = ENCRE;
+      q.lineWidth = 0.022 * f;
+      q.lineCap = q.lineJoin = "round";
+      q.beginPath();
+      const [cx, cy] = [(l / 2) * f, (ECRAN.haut - 0.45) * f];
+      q.moveTo(cx - 0.09 * f, cy);
+      q.lineTo(cx + 0.09 * f, cy);
+      q.moveTo(cx + 0.03 * f, cy - 0.06 * f);
+      q.lineTo(cx + 0.09 * f, cy);
+      q.lineTo(cx + 0.03 * f, cy + 0.06 * f);
+      q.stroke();
+    });
+    this.medaille(groupe, p.global_grade, r, -x, ECRAN.bas + 0.45, 0.5);
+    this.medaille(groupe, m.global_grade, r, x, ECRAN.bas + 0.45, 1.5);
+    void this.pendre(groupe, p, couleurs[0], haut, -x, y, 0.4);
+    void this.pendre(groupe, m, couleurs[1], haut, x, y, 1.3, "mieux");
+    this.reperer("mieux", groupe, [x - haut * 0.3, y - haut * 0.5, 0]);
+    this.reperer("gain", groupe, [-l / 2 + 0.14, ECRAN.bas + 0.1, 0], [l * 0.1, ECRAN.bas + 0.1, 0]);
+  }
+
+  /** La place que prend vraiment ce gaz : une boule qui se gonfle, posée sur le sol, plus loin que lui. */
   private boule(kg: number) {
     const r = diametreCO2(kg) / 2;
     const g = new THREE.Group();
@@ -295,107 +397,117 @@ export class SceneGuide {
     const boule = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), m);
     const ombre = plaque(toile(128, 128, (c) => {
       const d = c.createRadialGradient(64, 64, 2, 64, 64, 64);
-      d.addColorStop(0, "rgba(0,0,0,.5)");
+      d.addColorStop(0, "rgba(0,0,0,.55)");
       d.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = d;
       c.fillRect(0, 0, 128, 128);
-    }), 1.7, 1.7);
+    }), 1.9, 1.9);
     ombre.rotation.x = -Math.PI / 2;
     ombre.position.y = 0.006;
-    const mot = pancarte(`${kg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`, "de CO₂", 0.42);
-    g.add(ombre, boule, mot);
-    // plus elle est grande, plus elle est loin, pour tenir à peu près dans l'image
-    const [x, z] = [0.14 + r * 0.4, -0.3 - r * 0.95];
-    this.animer(g, 0.9, 2.6, (k, t) => {
+    const { x, z } = placerBoule(r, this.distance, this.plan.libre);
+    // plus elle est loin, plus ses mots sont grands : on les lit toujours aussi bien
+    const loin = (this.distance - z) / 3;
+    // trop grande pour l'image : ses mots restent au milieu de ce que l'on voit d'elle
+    const vue = Math.min(r, (this.plan.libre[1] / this.distance) * (this.distance - z) - x);
+    const milieu = (vue - r) / 2;
+    const mot = feuille(0.62, 0.3, (k) => {
+      k.bloc(0, 0, 0.62, 0.3, 0.06, "rgba(10,21,17,.9)");
+      k.texte(`${kg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg`, 0.31, 0.145, 0.125, { gras: 700, couleur: "#fff", cale: "center" });
+      k.texte("de CO₂", 0.31, 0.05, 0.075, { couleur: "#d5ded8", cale: "center" });
+    });
+    // sa largeur, au sol, comme une règle
+    const regle = feuille(2 * r, 0.2 * loin, (k) => {
+      const trait = 0.014 * loin;
+      k.bloc(0, 0.155 * loin, 2 * r, trait, trait / 2, "#fff");
+      for (const bout of [0, 2 * r - trait]) k.bloc(bout, 0.12 * loin, trait, 0.08 * loin, trait / 2, "#fff");
+      const t = `${(Math.round(r * 20) / 10).toLocaleString("fr-FR", { minimumFractionDigits: 1 })} m`;
+      const large = Math.min(0.3 * loin, r);
+      k.bloc(r + milieu - large / 2, 0, large, 0.125 * loin, 0.04 * loin, "rgba(10,21,17,.9)");
+      k.texte(t, r + milieu, 0.032 * loin, 0.09 * loin, { gras: 700, couleur: "#fff", cale: "center", large: large - 0.04 });
+    });
+    regle.material.depthTest = false;
+    g.add(ombre, boule, mot, regle);
+    const sommet = Math.min(2 * r + 0.24, ECRAN.bas + ECRAN.haut + 0.1);
+    this.animer(g, 0.5, 2.6, (k, t) => {
       u.temps.value = t;
       const q = Math.max(0.001, doux(k)) * r;
       boule.scale.set(q * (1 + 0.012 * Math.sin(t * 1.3)), q * (1 - 0.012 * Math.sin(t * 1.3)), q);
-      boule.position.y = q;
+      boule.position.y = q + 0.03;
       ombre.scale.setScalar(Math.max(0.001, q));
       g.position.set(x, 0, z);
-      mot.position.set(0, Math.min(q * 2 + 0.16, 2.1), q * 0.3);
-      mot.scale.setScalar(Math.max(0.001, doux(Math.min(1, k * 2))) * Math.max(1, r * 1.1));
+      mot.position.set(milieu, Math.min(q * 2 + 0.24, sommet), q * 0.3);
+      mot.scale.setScalar(Math.max(0.001, doux(Math.min(1, k * 2))) * loin);
+      // au sol, devant elle, mais pas plus près de nous que lui
+      regle.position.set(0, 0.04, Math.min(q, -0.05 - z));
+      regle.scale.x = Math.max(0.001, doux(k));
+      regle.material.opacity = doux(Math.max(0, k * 2 - 1));
     });
+    this.reperer("kilos", g, [milieu - 0.3 * loin, sommet - 0.06, r * 0.3]);
+    this.reperer("boule", g, [-r * 0.98, r * 1.05, 0], [-r * 0.35, r * 1.55, r * 0.5]);
   }
 
-  /** Les étapes sortent du sol, à la hauteur de leur part. */
-  private colonnes(liste: Colonne[]) {
+  /** Les étapes, comme les prévisions des jours à venir : une ligne chacune, la plus lourde en haut. */
+  private etapes(groupe: THREE.Group, l: number, liste: Colonne[]) {
     const plus = Math.max(...liste.map((c) => c.part));
-    const pas = Math.min(0.22, 0.86 / liste.length);
-    const hauts = liste.map((c) => Math.max(0.035, (c.part / plus) * 1.28));
-    // les pancartes sont plus larges que les colonnes : de la plus basse à la plus haute, aucune n'en couvre une autre
-    const mots = [...hauts];
-    for (let i = mots.length - 1, dessous = -1; i >= 0; i--) dessous = mots[i] = Math.max(hauts[i] + 0.1, dessous + 0.165);
+    const ligne = Math.min(0.3, (ECRAN.haut - 0.3) / liste.length);
+    const [bord, large] = [0.07, l - 0.14];
+    this.page(groupe, l, "D'où vient l'impact", (k) => liste.forEach((_, i) => k.bloc(bord, ECRAN.haut - 0.25 - (i + 1) * ligne + 0.03, large, 0.062, 0.031, "#e6dfcf")));
     liste.forEach((c, i) => {
       const g = new THREE.Group();
-      const haut = hauts[i];
+      const long = Math.max(0.06, (c.part / plus) * large);
       const couleur = new THREE.Color(LEVEL_COLOR[c.niveau]);
-      const m = new THREE.MeshStandardMaterial({ color: couleur, emissive: couleur, emissiveIntensity: 0.35, roughness: 0.4 });
-      const barre = new THREE.Mesh(new THREE.BoxGeometry(pas * 0.8, 1, pas * 0.8), m);
+      const m = new THREE.MeshStandardMaterial({ color: couleur, emissive: couleur, emissiveIntensity: 0.3, roughness: 0.4, transparent: true });
+      const geo = new THREE.CapsuleGeometry(0.031, 1, 8, 20);
+      geo.rotateZ(Math.PI / 2);
+      const barre = new THREE.Mesh(geo, m);
       barre.castShadow = true;
-      const mot = pancarte(`${c.part} %`, c.court, 0.335);
-      // une zone plus large que la barre, pour le doigt
-      const zone = new THREE.Mesh(new THREE.BoxGeometry(pas, Math.max(0.4, haut + 0.2), pas), new THREE.MeshBasicMaterial({ visible: false }));
-      zone.position.y = Math.max(0.4, haut + 0.2) / 2;
-      g.add(barre, mot, zone);
-      const place = -0.17 + (i + 0.5) * pas;
-      let force = 0;
-      this.animer(g, 0.7 + i * 0.28, 0.75, (k) => {
-        const h = Math.max(0.002, haut * rebond(k));
-        force += ((this.choisie === c ? 1 : 0) - force) * 0.18;
-        barre.scale.set(1 + 0.16 * force, h, 1 + 0.16 * force);
-        barre.position.y = h / 2;
-        m.emissiveIntensity = (this.choisie && this.choisie !== c ? 0.1 : 0.35) + 0.5 * force;
-        mot.position.set(i === liste.length - 1 ? -0.035 : 0.02, h - haut + mots[i] + 0.03 * force, pas * 0.55 + i * 0.012);
-        mot.scale.setScalar(Math.max(0.001, doux(k)) * (1 + 0.2 * force));
-        mot.renderOrder = force > 0.5 ? 3 : 1;
-        g.position.set(place, 0, 0.26 - i * 0.02 + 0.05 * force);
+      const mot = feuille(large, 0.14, (k) => {
+        k.texte(`${c.part} %`, large, 0.035, 0.115, { gras: 700, cale: "right", large: 0.34 });
+        k.texte(c.court, 0, 0.035, 0.092, { large: large - 0.36 });
       });
+      // toute la ligne, pour le doigt
+      const zone = new THREE.Mesh(new THREE.PlaneGeometry(l, ligne), new THREE.MeshBasicMaterial({ visible: false }));
+      zone.position.set(0, 0.03 + ligne / 2 - 0.045, 0.03);
+      g.add(barre, mot, zone);
+      const y = ECRAN.bas + ECRAN.haut - 0.25 - (i + 1) * ligne + 0.061;
+      // la barre : deux bouts ronds qui gardent leur forme, et un milieu qui s'allonge
+      const base = (geo.attributes.position.array as Float32Array).slice();
+      const allonger = (longueur: number) => {
+        const a = geo.attributes.position as THREE.BufferAttribute;
+        for (let j = 0; j < a.count; j++) a.setX(j, base[j * 3] < 0 ? base[j * 3] + 0.5 + 0.031 : base[j * 3] - 0.5 + Math.max(0.032, longueur - 0.031));
+        a.needsUpdate = true;
+      };
+      let [force, vue] = [0, -1];
+      this.animer(g, 0.5 + i * 0.22, 0.9, (k) => {
+        force += ((this.choisie === c ? 1 : 0) - force) * 0.18;
+        const autre = this.choisie && this.choisie !== c;
+        if (k !== vue) allonger(long * doux((vue = k)));
+        barre.position.x = -large / 2;
+        barre.scale.set(1, 1 + 0.35 * force, 1 + 0.35 * force);
+        m.emissiveIntensity = 0.3 + 0.35 * force;
+        m.opacity += ((autre ? 0.35 : Math.min(1, k * 5)) - m.opacity) * 0.2;
+        mot.position.set(0, 0.031 + 0.07 + 0.012 * force, 0.004);
+        mot.material.opacity += ((autre ? 0.4 : doux(k)) - mot.material.opacity) * 0.2;
+        g.position.set(0, y, FACE + 0.03);
+      }, groupe);
       this.cibles.push({ objet: zone, colonne: c });
+      this.reperer(`etape${i}`, g, [-large / 2 + 0.1, -0.02, 0], [-large / 2 + Math.max(0.1, Math.min(long * 0.6, large * 0.45)), -0.02, 0]);
     });
     this.choisie = null;
   }
   private choisie: Colonne | null = null;
-  choisir(c: Colonne | null) {
-    this.choisie = c;
-  }
-
-  /** Il tient le vêtement par son cintre, avec sa note au bout de la ficelle. */
-  private async prendre(p: Product, couleur: string) {
-    const sorte = PHOTOS[p.category];
-    // pas de photo pour ce type : il explique les mains vides
-    if (!sorte) return;
-    const scene = this.scene;
-    const src = `/vetements/${sorte.photo}-${couleur}.webp`;
-    if (!this.photos.has(src)) this.photos.set(src, lireImage(src));
-    const photo = await this.photos.get(src)!.catch(() => null);
-    if (!photo || this.scene !== scene) return;
-    const haut = HAUT[p.category] ?? 1.1;
-    const x = new THREE.Texture(photo);
-    x.colorSpace = THREE.SRGBColorSpace;
-    x.anisotropy = 8;
-    x.needsUpdate = true;
-    const tissu = new THREE.Mesh(gonfler(photo, p.category, haut), new THREE.MeshStandardMaterial({ map: x, alphaTest: 0.5, roughness: 0.95 }));
-    tissu.castShadow = true;
-    const support = cintre(!!sorte.pinces, haut);
-    const y = -(sorte.pinces ? NOEUD.pinces : NOEUD.cintre) * haut;
-    const carte = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.225), new THREE.MeshBasicMaterial({ map: etiquette(p.global_grade), alphaTest: 0.5, color: 0xf2efe8, toneMapped: false }));
-    carte.position.set(0.04, y - 0.15, 0.1);
-    carte.rotation.set(-0.06, 0, -0.08);
-    const groupe = new THREE.Group();
-    groupe.add(tissu, new THREE.Mesh(support.acier, new THREE.MeshStandardMaterial({ color: 0xb9b4a6, metalness: 0.85, roughness: 0.35 })), new THREE.Mesh(support.bois, new THREE.MeshStandardMaterial({ color: 0xb98250, roughness: 0.6 })), carte);
-    groupe.visible = false;
-    this.monde.add(groupe);
-    this.tenu?.groupe.removeFromParent();
-    this.tenu = { groupe, t: 0, part: false, balance: 0, elan: 0, x: 0, haut };
-  }
 
   // ── parler ──────────────────────────────────────────────────────────────────────────────────────────────────────
   parler(actif: boolean, geste?: Geste) {
     this.corps.parle = actif;
     if (!actif) this.corps.dire("");
-    // les mains prises, il ne fait pas de grands gestes
-    if (geste && !(this.tenu && !this.tenu.part && geste === "expliquer")) this.corps.jouer(geste);
+    this.geste = actif ? (geste ?? null) : null;
+  }
+  /** Il montre de la main ce dont il parle ; rien : il baisse le bras et nous parle. */
+  viser(nom?: string) {
+    this.visee = nom && this.reperes.has(nom) ? { nom, age: 0 } : null;
+    // l'étape qu'il montre s'éclaire, les autres attendent
+    if (this.scene === "etapes") this.choisie = nom?.startsWith("etape") ? (this.cibles[Number(nom.slice(5))]?.colonne ?? null) : null;
   }
   levres(texte: string) {
     this.corps.dire(texte);
@@ -435,7 +547,7 @@ export class SceneGuide {
     this.repere.position.set(but.x, 0.01, but.z);
     (this.repere.material as THREE.MeshBasicMaterial).opacity = 1;
     this.poserLieu(but.x, but.z);
-    this.aller(this.place(PAS[this.scene ?? "note"]));
+    this.aller(this.place(this.plan.lui));
     return "sol";
   }
 
@@ -481,11 +593,22 @@ export class SceneGuide {
     // écran large : le texte occupe la droite (guide.css), lui et son décor tiennent dans ce qui reste
     const libre = l < h ? 1 : 1 - (Math.min(400, 0.44 * l) + 40) / l;
     // assez loin pour que lui et ce qu'il montre tiennent dans la largeur, puis dans la hauteur : écran debout, le texte est en bas
-    const large = THREE.MathUtils.clamp((l < h ? 0.8 : 0.95) / (demi * libre), 2.5, 3.3);
+    const large = THREE.MathUtils.clamp(0.95 / (demi * libre), 2.6, 3.4);
     const cadre = cadrer(haut, l < h ? -1 + 360 / h : -0.97, l < h ? 1 - 150 / h : 0.94, large);
     this.distance = cadre.distance;
     if (!this.regardVoulu && !this.tournee) this.camera.rotation.x = -cadre.penche;
-    this.biais = Math.atan(demi * (1 - libre));
+    // sans l'image de la pièce, on décale le dessin : il reste vu de face ; avec elle, on tourne vers la gauche
+    this.biais = this.video ? Math.atan(demi * (1 - libre)) : 0;
+    if (!this.video && libre < 1) this.camera.setViewOffset(l, h, ((1 - libre) * l) / 2, 0, l, h);
+    else this.camera.clearViewOffset();
+    this.demi = demi * libre;
+    const avant = this.plan.ecran.l;
+    this.plan = plateau(this.demi * this.distance, this.distance);
+    // le téléphone a tourné : tout reprend sa place
+    if (this.montrant && Math.abs(this.plan.ecran.l - avant) > 0.05) {
+      this.recentrer();
+      this.montrer(...this.montrant);
+    }
   }
 
   // ── WebXR ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -534,7 +657,8 @@ export class SceneGuide {
       this.camera.position.y -= p.y;
       this.sol = true;
       const loin = Math.hypot(p.x - oeil.x, p.z - oeil.z);
-      this.distance = THREE.MathUtils.clamp(loin, 2.2, 3.2);
+      this.distance = THREE.MathUtils.clamp(loin, 2.7, 3.4);
+      this.plan = plateau(1, this.distance);
       this.onSol(true);
       return;
     }
@@ -559,14 +683,12 @@ export class SceneGuide {
     this.camera.updateMatrixWorld();
     const oeil = this.camera.getWorldPosition(new THREE.Vector3());
     if (this.present) this.marcher(dt, oeil);
-    this.corps.regard = this.arrive || this.corps.parle ? oeil : null;
+    this.presenter(dt, oeil);
     this.corps.aimable = this.arrive;
     this.corps.vitesse = this.vitesse;
     this.corps.cap = this.cap;
     this.corps.groupe.position.copy(this.pos);
-    this.porter(dt);
     this.corps.image(dt);
-    this.accrocher(dt);
 
     for (const a of [...this.decor]) {
       if (a.part) a.t = Math.max(0, a.t - (dt / a.duree) * 2.6);
@@ -575,14 +697,15 @@ export class SceneGuide {
       if (a.part && a.t <= 0) {
         a.objet.removeFromParent();
         this.decor.splice(this.decor.indexOf(a), 1);
-        a.objet.traverse((o) => {
-          if (!(o instanceof THREE.Mesh)) return;
-          o.geometry.dispose();
-          const m = o.material as THREE.MeshBasicMaterial;
-          m.map?.dispose();
-          m.dispose();
-        });
-      } else a.dessiner(a.t, this.temps);
+        this.jeter(a.objet);
+      } else a.dessiner(a.t, this.temps, dt);
+    }
+    if (this.ecran) {
+      const q = this.ecran;
+      q.t = THREE.MathUtils.clamp(q.t + (this.present && this.scene && this.scene !== "climat" ? dt / 0.9 : -dt / 0.5), 0, 1);
+      q.groupe.visible = q.t > 0;
+      // il monte du sol, comme un store
+      q.groupe.scale.set(1, Math.max(0.001, doux(q.t)), 1);
     }
     const r = this.repere.material as THREE.MeshBasicMaterial;
     r.opacity = Math.max(0, r.opacity - dt * 0.9);
@@ -619,7 +742,7 @@ export class SceneGuide {
       }
     }
     if (!this.but) {
-      const face = Math.atan2(oeil.x - this.pos.x, oeil.z - this.pos.z);
+      const face = Math.atan2(oeil.x - this.pos.x, oeil.z - this.pos.z) + (this.scene ? PROFIL : 0);
       // il nous suit des yeux, et ne tourne le corps que si l'on se déplace vraiment
       if (!this.arrive || Math.abs(ecart(this.cap, face)) > 0.5) pivoter(face, 7);
       if (!this.arrive && Math.abs(ecart(this.cap, face)) < 0.06) {
@@ -629,33 +752,39 @@ export class SceneGuide {
     }
     this.vitesse += (voulue - this.vitesse) * Math.min(1, dt * 9);
   }
-  /** Le bras se lève pour tenir le cintre. */
-  private porter(dt: number) {
-    const b = this.corps.bras.D;
-    const oui = this.tenu && !this.tenu.part && this.arrive ? 1 : 0;
-    b.tenir += (oui - b.tenir) * Math.min(1, dt * 5);
-    b.poing += (oui - b.poing) * Math.min(1, dt * 7);
-  }
-  private accrocher(dt: number) {
-    const q = this.tenu;
-    if (!q) return;
-    q.t = THREE.MathUtils.clamp(q.t + (q.part ? -dt * 4 : this.corps.bras.D.tenir > 0.7 ? dt * 2.2 : 0), 0, 1);
-    if (q.part && q.t <= 0) {
-      q.groupe.removeFromParent();
-      this.tenu = null;
-      return;
+  /** Comme à la météo : un coup d'œil vers ce qu'il montre, la main dessus, puis il nous reparle en face. */
+  private presenter(dt: number, oeil: THREE.Vector3) {
+    const { corps, main, visee } = this;
+    if (this.geste && this.arrive && Math.abs(this.vitesse) < 0.1) {
+      corps.jouer(this.geste);
+      this.geste = null;
     }
-    const v = this.corps.poing("D", new THREE.Vector3());
-    v.y += TIGE * q.haut;
-    const x = v.x * Math.cos(this.cap) - v.z * Math.sin(this.cap);
-    const pousse = dt > 0 && q.t > 0 ? (x - q.x) / dt : 0;
-    q.x = x;
-    q.elan += (-(q.balance + THREE.MathUtils.clamp(pousse, -1.5, 1.5) * 0.08) * 40 - q.elan * 5) * Math.min(0.05, dt);
-    q.balance += q.elan * dt;
-    q.groupe.visible = q.t > 0;
-    q.groupe.position.copy(v);
-    q.groupe.scale.setScalar(Math.max(0.001, rebond(q.t)));
-    q.groupe.rotation.set(0, this.cap - 0.16, q.balance);
+    const q = visee && this.reperes.get(visee.nom);
+    let [voulue, cote] = [0, false];
+    if (visee && q && this.arrive) {
+      visee.age += dt;
+      const { age } = visee;
+      const p = new THREE.Vector3().lerpVectors(q.de, q.a, doux(THREE.MathUtils.clamp((age - 0.7) / 1.5, 0, 1)));
+      q.objet.updateWorldMatrix(true, false);
+      q.objet.localToWorld(p);
+      cote = age < 0.85 || (age > 2.7 && age < 3.2);
+      if (cote) corps.regard = p.clone();
+      voulue = corps.parle && age < 5 ? 1 : 0;
+      // la main s'arrête, pour notre œil, juste sur l'objet ; elle reste pourtant près de lui, loin devant
+      const [e, o] = [this.lieu.worldToLocal(oeil.clone()), this.lieu.worldToLocal(p)];
+      const epaule = this.lieu.worldToLocal(corps.epaule("G", new THREE.Vector3()));
+      e.add(o.sub(e).multiplyScalar(THREE.MathUtils.clamp((epaule.z - 0.06 - e.z) / (o.z - e.z || -1), 0, 1)));
+      // trop près de lui, il tendrait un bras plié : il le tend toujours franchement
+      e.x = Math.max(e.x, epaule.x + 0.56);
+      const but = this.lieu.localToWorld(e);
+      if (main.force < 0.03) main.cible.copy(but);
+      else main.cible.lerp(but, Math.min(1, dt * 5));
+    }
+    if (!cote) corps.regard = this.arrive || corps.parle ? oeil : null;
+    main.force += (voulue - main.force) * Math.min(1, dt * (voulue ? 4.5 : 3));
+    corps.montre.G.force = doux(main.force);
+    corps.montre.G.cible.copy(main.cible);
+    corps.torsion = 0.16 * doux(main.force);
   }
   /** Est-il dans l'image ? Sinon, de quel côté ? */
   private chercher() {
@@ -668,10 +797,20 @@ export class SceneGuide {
     if (cote !== this.cote) this.onCote((this.cote = cote));
   }
 
+  private jeter(objet: THREE.Object3D) {
+    objet.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      const m = o.material as THREE.MeshBasicMaterial;
+      m.map?.dispose();
+      m.dispose();
+    });
+  }
+
   /** Pour les essais automatiques. */
   etat() {
     const e = this.corps.bouche(new THREE.Vector3()).project(this.camera);
-    return { scene: this.scene, arrive: this.arrive, present: this.present, tete: [e.x, e.y] as const, colonnes: this.cibles.map(({ objet, colonne }) => { const v = objet.getWorldPosition(new THREE.Vector3()).project(this.camera); return { nom: colonne.court, x: v.x, y: v.y }; }), tient: !!this.tenu && !this.tenu.part && this.tenu.t > 0.5, pos: this.pos.toArray(), xr: !!this.session, sol: this.sol };
+    return { scene: this.scene, arrive: this.arrive, present: this.present, tete: [e.x, e.y] as const, colonnes: this.cibles.map(({ objet, colonne }) => { const v = objet.getWorldPosition(new THREE.Vector3()).project(this.camera); return { nom: colonne.court, x: v.x, y: v.y }; }), montre: this.main.force > 0.6 ? (this.visee?.nom ?? null) : null, pos: this.pos.toArray(), xr: !!this.session, sol: this.sol };
   }
   fermer() {
     this.tourne(false);

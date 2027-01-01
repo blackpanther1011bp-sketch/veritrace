@@ -8,7 +8,7 @@ test.use({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 1, launchOp
 
 interface Essai {
   avancer(dt: number): void;
-  etat(): { scene: string | null; arrive: boolean; tient: boolean; tete: [number, number]; pos: [number, number, number]; colonnes: { nom: string; x: number; y: number }[] };
+  etat(): { scene: string | null; arrive: boolean; montre: string | null; tete: [number, number]; pos: [number, number, number]; colonnes: { nom: string; x: number; y: number }[] };
 }
 type Fenetre = { __guide: Essai; __avancer: (dt: number) => void; __piste: MediaStreamTrack };
 
@@ -48,17 +48,20 @@ const passer = (page: Page, s: number) => page.evaluate((s) => { for (let i = 0;
 const etat = (page: Page) => page.evaluate(() => (window as unknown as Fenetre).__guide.etat());
 const bulle = (page: Page) => page.locator(".guide-bulle");
 
-test("le guide entre dans la pièce, explique la note et montre les étapes", async ({ page }) => {
+test("le guide entre dans la pièce et présente le vêtement comme un bulletin météo", async ({ page }) => {
   const erreurs = await ouvrir(page);
   await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
   await expect(page.locator(".guide-ra[data-etape=visite][data-filme]")).toBeVisible();
   expect((await etat(page)).arrive).toBe(false);
   await passer(page, 6);
-  await expect(bulle(page)).toHaveText("Bonjour ! Ce T-shirt a la note D.");
-  // il tient le vêtement, et il est dans l'image
-  await expect.poll(async () => { await passer(page, 0.5); return (await etat(page)).tient; }).toBe(true);
+  await expect(bulle(page)).toHaveText("Bonjour et bienvenue ! Voici le bulletin de votre vêtement.");
+  await expect(bulle(page)).toHaveText("Ce T-shirt a la note D.", { timeout: 15_000 });
+  // sa main va vers la lettre ; il se tient à gauche, dans l'image, et laisse la place à l'écran
+  await passer(page, 4);
+  expect((await etat(page)).montre).toBe("lettre");
   const [x, y] = (await etat(page)).tete;
-  expect(Math.abs(x)).toBeLessThan(0.6);
+  expect(x).toBeGreaterThan(-0.85);
+  expect(x).toBeLessThan(-0.3);
   expect(y).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Le climat" }).click();
@@ -77,7 +80,8 @@ test("le guide entre dans la pièce, explique la note et montre les étapes", as
   await expect(bulle(page)).toContainText("Le transport : 5 % de l'impact");
 
   await page.getByRole("button", { name: "Mieux", exact: true }).click();
-  await expect(bulle(page)).toContainText(`de ${ALTERNATIVE.brand.name}, a la note B`);
+  await expect(bulle(page)).toContainText("une bonne nouvelle");
+  await expect(bulle(page)).toContainText(`de ${ALTERNATIVE.brand.name}, a la note B`, { timeout: 15_000 });
 
   // fermé : la caméra s'éteint
   await page.getByRole("button", { name: "Fermer" }).click();
@@ -105,7 +109,7 @@ test("il vient là où l'on touche le sol, et revient devant nous", async ({ pag
   await page.getByRole("button", { name: "Devant moi" }).click();
   await passer(page, 8);
   await expect(page.locator(".guide-cote")).toHaveCount(0);
-  expect(Math.abs((await etat(page)).tete[0])).toBeLessThan(0.6);
+  expect(Math.abs((await etat(page)).tete[0])).toBeLessThan(0.9);
 });
 
 test("caméra refusée : il explique quand même ; le panneau 3D reste accessible", async ({ page }) => {
@@ -113,7 +117,7 @@ test("caméra refusée : il explique quand même ; le panneau 3D reste accessibl
   await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
   await expect(page.getByText("La caméra n'est pas disponible")).toBeVisible();
   await passer(page, 6);
-  await expect(bulle(page)).toHaveText("Bonjour ! Ce T-shirt a la note D.");
+  await expect(bulle(page)).toHaveText("Bonjour et bienvenue ! Voici le bulletin de votre vêtement.");
   await page.keyboard.press("Escape");
   await expect(page.locator(".guide-ra")).toHaveCount(0);
 

@@ -8,6 +8,8 @@ export type Scene = "note" | "climat" | "etapes" | "mieux";
 export interface Phrase {
   texte: string;
   geste?: Geste;
+  /** ce qu'il montre de la main en le disant */
+  vise?: string;
 }
 export interface Moment {
   scene: Scene;
@@ -62,7 +64,7 @@ const genre = (t: string, category: string) => (PLURIEL.has(category) ? t.replac
 interface Nom {
   /** dans une phrase */
   nom: string;
-  /** sous sa colonne */
+  /** à l'écran */
   court: string;
   /** quand on la touche */
   detail: string;
@@ -85,30 +87,42 @@ export function colonnes(p: Pick<Product, "carbon_breakdown">): Colonne[] {
     .map((b) => ({ ...(ETAPES[b.label] ?? { nom: b.label.toLowerCase(), court: b.label, detail: b.detail }), part: Math.round(b.share), niveau: b.level }))
     .sort((a, b) => b.part - a.part);
 }
-/** Ce qu'il dit quand on touche une colonne. */
-export const direColonne = (c: Colonne): Phrase => ({ texte: `${c.nom[0].toUpperCase()}${c.nom.slice(1)} : ${c.part} % de l'impact. ${c.detail}`, geste: "expliquer" });
+/** Ce qu'il dit quand on touche une étape. */
+export const direColonne = (c: Colonne, liste: readonly Colonne[]): Phrase => ({ texte: `${c.nom[0].toUpperCase()}${c.nom.slice(1)} : ${c.part} % de l'impact. ${c.detail}`, vise: `etape${liste.findIndex((x) => x.court === c.court)}` });
 
 /** Le premier vêtement mieux noté dont l'impact est vraiment plus faible. */
 export const choisirMieux = <T extends Mieux>(p: Fiche, liste: readonly T[]): T | null => liste.find((x) => x.global_grade < p.global_grade && gain(p, x)) ?? null;
 
-/** Tout ce qu'il explique, dans l'ordre. Une partie sans donnée est sautée. */
+/** Jusqu'où lui arrive une boule de cette taille : il mesure 1,80 m. */
+export function jusquOu(metres: number): string {
+  if (metres < 0.35) return "";
+  const [, ou] = ([[0.75, "m'arrive aux genoux"], [1.25, "m'arrive à la taille"], [1.5, "m'arrive aux épaules"], [1.72, "m'arrive au menton"], [1.95, "est aussi haute que moi"], [Infinity, "est plus haute que moi"]] as const).find(([max]) => metres < max)!;
+  return ` Elle ${ou}.`;
+}
+
+/** Il l'annonce au milieu de l'image, avant d'aller se placer à côté de l'écran. */
+export const BIENVENUE: Phrase = { texte: "Bonjour et bienvenue ! Voici le bulletin de votre vêtement.", geste: "saluer" };
+
+/** Tout ce qu'il explique, dans l'ordre, comme un bulletin météo. Une partie sans donnée est sautée. */
 export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
   const { sujet, a } = ceVetement(p.category);
-  const note: Phrase[] = [{ texte: `Bonjour ! ${sujet} ${a} la note ${p.global_grade}.`, geste: "saluer" }];
-  if (p.eco_cost) note.push({ texte: `Son impact : ${nombre(p.eco_cost)} points. ${SOURCE[p.data_source]}`, geste: "expliquer" });
+  const note: Phrase[] = [{ texte: `${sujet} ${a} la note ${p.global_grade}.`, vise: "lettre" }];
+  if (p.eco_cost) note.push({ texte: `Son impact : ${nombre(p.eco_cost)} points.`, vise: "points" }, { texte: SOURCE[p.data_source] });
   else if (p.data_source === "demo") note.push({ texte: SOURCE.demo });
-  if (p.social_grade && p.env_grade) note.push({ texte: `Je compte aussi le social. Environnement : ${p.env_grade}. Social : ${p.social_grade}. La note est la moyenne des deux.` });
-  else if (p.env_grade === p.global_grade && p.data_source !== "demo") note.push({ texte: genre(PLACE[p.global_grade], p.category) });
+  if (p.social_grade && p.env_grade) note.push({ texte: `Je compte aussi le social. Environnement : ${p.env_grade}. Social : ${p.social_grade}. La note est la moyenne des deux.`, vise: "echelle" });
+  else if (p.env_grade === p.global_grade && p.data_source !== "demo") note.push({ texte: genre(PLACE[p.global_grade], p.category), vise: "echelle" });
   const moments: Moment[] = [{ scene: "note", phrases: note }];
 
-  if (p.climate_kg && p.climate_kg >= 0.1)
+  if (p.climate_kg && p.climate_kg >= 0.1) {
+    const large = diametreCO2(p.climate_kg);
     moments.push({
       scene: "climat",
       phrases: [
-        { texte: `Et pour le climat ? ${nombre(p.climate_kg, 1)} kg de CO₂, de la fibre jusqu'à la fin de vie.`, geste: "expliquer" },
-        { texte: `En vrai, ce gaz remplit cette boule : ${enMetres(diametreCO2(p.climate_kg))} de large.` },
+        { texte: `Passons au climat : ${nombre(p.climate_kg, 1)} kg de CO₂, de la fibre jusqu'à la fin de vie.`, vise: "kilos" },
+        { texte: `En vrai, ce gaz remplit cette boule : ${enMetres(large)} de large.${jusquOu(large)}`, vise: "boule" },
       ],
     });
+  }
 
   const c = colonnes(p);
   if (c.length > 1) {
@@ -116,9 +130,11 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
     moments.push({
       scene: "etapes",
       phrases: [
-        { texte: `D'où vient cet impact ? Le plus lourd, c'est ${c[0].nom} : ${c[0].part} %.`, geste: "expliquer" },
-        ...(leger.part <= 10 ? [{ texte: `Et le plus léger, c'est ${leger.nom} : ${leger.part} %.` }] : []),
-        { texte: "Touchez une colonne, je vous l'explique." },
+        { texte: "Et maintenant, d'où vient cet impact ?" },
+        { texte: `Tout en haut, le plus lourd : ${c[0].nom}, ${c[0].part} %.`, vise: "etape0" },
+        ...(c.length > 3 ? [{ texte: `Juste après : ${c[1].nom}, ${c[1].part} %.`, vise: "etape1" }] : []),
+        ...(leger.part <= 10 ? [{ texte: `Et tout en bas, le plus léger : ${leger.nom}, ${leger.part} %.`, vise: `etape${c.length - 1}` }] : []),
+        { texte: "Touchez une ligne, je vous l'explique." },
       ],
     });
   }
@@ -128,8 +144,10 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
     moments.push({
       scene: "mieux",
       phrases: [
-        { texte: `J'ai trouvé mieux. ${ceVetement(mieux.category).sujet}, de ${nomMarque(mieux.brand.name)}, ${ceVetement(mieux.category).a} la note ${mieux.global_grade}.` },
-        { texte: `Son impact est ${g.pourcent} % plus faible.${g.kg ? ` C'est ${nombre(g.kg, 1)} kg de CO₂ en moins.` : ""}` },
+        { texte: "Et pour finir, une bonne nouvelle : j'ai trouvé mieux !" },
+        { texte: `${ceVetement(mieux.category).sujet}, de ${nomMarque(mieux.brand.name)}, ${ceVetement(mieux.category).a} la note ${mieux.global_grade}.`, vise: "mieux" },
+        { texte: `Son impact est ${g.pourcent} % plus faible.${g.kg ? ` C'est ${nombre(g.kg, 1)} kg de CO₂ en moins.` : ""}`, vise: "gain" },
+        { texte: "C'était votre bulletin. À vous de choisir !", geste: "oui" },
       ],
     });
   return moments;

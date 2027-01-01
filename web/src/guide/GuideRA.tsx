@@ -6,7 +6,7 @@ import { fetchAlternatives } from "../lib/api";
 import { gardee } from "../magasin/allure";
 import { Voix } from "../magasin/voix";
 import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
-import { choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
+import { BIENVENUE, choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
 import "./guide.css";
 import type { SceneGuide } from "./scene";
 
@@ -57,13 +57,14 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         () => {
           setBulle(p.texte);
           g.parler(true, p.geste);
+          g.viser(p.vise);
         },
         i === phrases.length - 1 ? fini : undefined,
       ),
     );
   }, []);
 
-  /** Ouvre une partie ; les trois premières s'enchaînent toutes seules, sauf si l'on a choisi soi-même. */
+  /** Ouvre une partie ; le bulletin s'enchaîne tout seul, sauf si l'on a choisi soi-même. */
   const ouvrir = useCallback(
     (s: Scene, enchaine: boolean) => {
       const g = guide.current;
@@ -73,7 +74,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       g.montrer(s, product, mieux.current);
       const apres = moments.current[moments.current.indexOf(m) + 1];
       dire(m.phrases, () => {
-        if (enchaine && apres && apres.scene !== "mieux") suite.current = window.setTimeout(() => ouvrir(apres.scene, true), 900);
+        if (enchaine && apres) suite.current = window.setTimeout(() => ouvrir(apres.scene, true), 900);
       });
     },
     [dire, product],
@@ -101,7 +102,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         v.onPhrase = (t) => g.levres(t);
         v.onMot = (c) => g.mot(c);
         voix.current = v;
-        g.onColonne = (c) => dire([direColonne(c)]);
+        g.onColonne = (c) => dire([direColonne(c, colonnes(product))]);
         g.onCote = setCote;
         g.attendre();
         g.tourne(true);
@@ -137,7 +138,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     setBulle("");
     g.onArrive = () => {
       g.onArrive = () => undefined;
-      ouvrir("note", true);
+      dire([BIENVENUE], () => (suite.current = window.setTimeout(() => ouvrir("note", true), 250)));
     };
     g.entrer();
   };
@@ -271,7 +272,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           {etape === "charge" && <p role="status">Il arrive…</p>}
           {etape === "erreur" && <p role="alert">Le guide n'a pas pu s'ouvrir sur ce téléphone. Le panneau 3D montre les mêmes chiffres.</p>}
           {etape === "sol" && <p role="status">Visez le sol devant vous et bougez doucement le téléphone. Le guide viendra s'y poser.</p>}
-          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous montre d'où vient l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
+          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous présente ce vêtement comme un bulletin météo. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
           {etape === "accueil" && (
             <>
               <button type="button" className="guide-oui" onClick={() => void demarrer(true)}>
@@ -312,14 +313,11 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           {scene === "etapes" && (
             // les colonnes sont dessinées dans la scène : voici les mêmes pour le clavier et les lecteurs d'écran
             <div className="guide-cache" role="group" aria-label="Les étapes">
-              {colonnes(product).map((c) => (
+              {colonnes(product).map((c, _, liste) => (
                 <button
                   key={c.court}
                   type="button"
-                  onClick={() => {
-                    guide.current?.choisir(c);
-                    dire([direColonne(c)]);
-                  }}
+                  onClick={() => dire([direColonne(c, liste)])}
                 >
                   {c.court} : {c.part} %
                 </button>

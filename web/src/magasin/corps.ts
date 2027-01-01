@@ -39,8 +39,14 @@ export class Corps {
   parle = false;
   /** il nous sourit */
   aimable = false;
+  /** il parle avec les mains, comme un présentateur */
+  vif = false;
   /** le buste se penche vers ce qu'il attrape, 0 à 1 */
   penche = 0;
+  /** la main ouverte montre `cible` du bout des doigts, comme devant une carte météo : 0 à 1 */
+  readonly montre: Record<Main, { force: number; cible: THREE.Vector3 }> = { D: { force: 0, cible: new THREE.Vector3() }, G: { force: 0, cible: new THREE.Vector3() } };
+  /** le buste se tourne sans bouger les pieds, en radians */
+  torsion = 0;
 
   private mixeur: THREE.AnimationMixer;
   private clips = {} as Record<Clip, THREE.AnimationAction>;
@@ -124,6 +130,9 @@ export class Corps {
     const s = COTE[main];
     return this.os[`${s}_Finger1`].getWorldPosition(v).add(this.os[`${s}_Finger3`].getWorldPosition(V5)).multiplyScalar(0.5);
   }
+  epaule(main: Main, v: THREE.Vector3): THREE.Vector3 {
+    return this.os[`${COTE[main]}_UpperArm`].getWorldPosition(v);
+  }
   /** Où est la tête, pour y accrocher sa bulle. */
   bouche(v: THREE.Vector3): THREE.Vector3 {
     return this.os.Head.getWorldPosition(v);
@@ -136,7 +145,11 @@ export class Corps {
     this.groupe.rotation.y = this.cap;
     this.groupe.updateMatrixWorld(true);
     if (this.penche > 0.001) this.pencher(this.penche);
-    for (const main of ["D", "G"] as const) if (this.bras[main].tendre > 0.001) this.tendre(main);
+    if (Math.abs(this.torsion) > 0.001) for (const nom of ["Spine", "Spine1", "Spine2"]) this.pivoter(this.os[nom], Q1.setFromAxisAngle(HAUT, this.torsion / 3));
+    for (const main of ["D", "G"] as const) {
+      if (this.bras[main].tendre > 0.001) this.tendre(main);
+      if (this.montre[main].force > 0.001) this.montrer(main);
+    }
     this.tourner(dt);
     this.visage(dt);
     this.groupe.updateMatrixWorld(true);
@@ -155,7 +168,7 @@ export class Corps {
     if (this.geste && (this.geste.reste -= dt) < 0) this.geste = null;
     if (this.parle && !this.geste && m < 0.1) {
       // d'une phrase à l'autre, il ne reprend pas le même geste au même endroit
-      this.clips.parler.time = (this.temps * 3.7) % 9;
+      this.clips.parler.time = this.vif ? 5 + ((this.temps * 1.7) % 1.2) : (this.temps * 3.7) % 9;
       this.geste = { clip: "parler", reste: 30, boucle: true };
     }
     if (this.geste?.boucle && !this.parle) this.geste = null;
@@ -236,6 +249,61 @@ export class Corps {
     }
     [H, A, M].forEach((o, i) => o.quaternion.copy(Q3.copy(h0[i]).slerp(o.quaternion, t)));
     H.updateMatrixWorld(true);
+  }
+
+  /** Le bras se lève, coude souple, et la main ouverte s'arrête sur `cible` ; trop loin, elle la désigne. */
+  private montrer(main: Main) {
+    const { cible, force } = this.montre[main];
+    const s = COTE[main];
+    const cote = main === "D" ? -1 : 1;
+    const [clav, H, A, M, F] = ["Clavicle", "UpperArm", "Forearm", "Hand", "Finger2"].map((n) => this.os[`${s}_${n}`]);
+    const avant = [clav, H, A, M].map((o) => o.quaternion.clone());
+    const [epaule, coude, poignet, doigts] = Array.from({ length: 4 }, () => new THREE.Vector3());
+    H.getWorldPosition(epaule);
+    const vers = new THREE.Vector3().copy(cible).sub(epaule);
+    // l'épaule accompagne un bras levé
+    V1.set(Math.sin(this.cap), 0, Math.cos(this.cap));
+    this.pivoter(clav, Q1.setFromAxisAngle(V1, cote * THREE.MathUtils.clamp(0.1 + vers.y * 0.35, 0, 0.3)));
+    H.getWorldPosition(epaule);
+    A.getWorldPosition(coude);
+    M.getWorldPosition(poignet);
+    F.getWorldPosition(doigts);
+    const [l1, l2] = [coude.distanceTo(epaule), poignet.distanceTo(coude)];
+    // de la paume au bout des doigts
+    const paume = doigts.distanceTo(poignet) + 0.08;
+    vers.copy(cible).sub(epaule);
+    const loin = vers.length();
+    const dir = vers.clone().normalize();
+    const d = THREE.MathUtils.clamp(loin - paume, 0.24, 0.95 * (l1 + l2));
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    // le coude reste bas, un peu écarté du corps
+    const pole = new THREE.Vector3(-Math.sin(this.cap) * 0.3, -1, -Math.cos(this.cap) * 0.3);
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const coude2 = new THREE.Vector3().copy(epaule).addScaledVector(dir, x).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+    const poignet2 = new THREE.Vector3().copy(epaule).addScaledVector(dir, d);
+    this.pivoter(H, Q1.setFromUnitVectors(coude.sub(epaule).normalize(), coude2.clone().sub(epaule).normalize()));
+    A.getWorldPosition(coude);
+    M.getWorldPosition(poignet);
+    this.pivoter(A, Q1.setFromUnitVectors(poignet.sub(coude).normalize(), poignet2.clone().sub(coude).normalize()));
+    // la paume se présente : vers le haut, et un peu vers nous
+    const tordre = (o: THREE.Object3D, part: number) => {
+      M.getWorldPosition(poignet);
+      const axe = F.getWorldPosition(doigts).sub(poignet).normalize();
+      const index = this.os[`${s}_Finger1`].getWorldPosition(new THREE.Vector3()).sub(poignet);
+      const petit = this.os[`${s}_Finger4`].getWorldPosition(new THREE.Vector3()).sub(poignet);
+      const face = index.cross(petit).multiplyScalar(-cote).normalize();
+      const voulu = new THREE.Vector3(Math.sin(this.cap) * 0.9, 0.8, Math.cos(this.cap) * 0.9);
+      voulu.addScaledVector(axe, -voulu.dot(axe)).normalize();
+      const a = Math.atan2(new THREE.Vector3().crossVectors(face, voulu).dot(axe), face.dot(voulu));
+      this.pivoter(o, Q1.setFromAxisAngle(axe, THREE.MathUtils.clamp(a * part, -1.4, 1.4)));
+    };
+    tordre(A, 0.6);
+    M.getWorldPosition(poignet);
+    F.getWorldPosition(doigts);
+    this.pivoter(M, Q1.setFromUnitVectors(doigts.sub(poignet).normalize(), V2.copy(cible).sub(poignet).normalize()).slerp(Q3.identity(), 0.35));
+    tordre(M, 1);
+    [clav, H, A, M].forEach((o, i) => o.quaternion.copy(Q3.copy(avant[i]).slerp(o.quaternion, force)));
+    clav.updateMatrixWorld(true);
   }
 
   private tourner(dt: number) {

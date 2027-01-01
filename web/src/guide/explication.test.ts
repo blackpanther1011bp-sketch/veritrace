@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { choisirMieux, colonnes, ceVetement, diametreCO2, direColonne, enMetres, expliquer, nomMarque, type Fiche } from "./explication.ts";
+import { choisirMieux, colonnes, ceVetement, diametreCO2, direColonne, enMetres, expliquer, jusquOu, nomMarque, type Fiche } from "./explication.ts";
 
 const TSHIRT: Fiche = {
   category: "T-shirt", global_grade: "D", env_grade: "D", social_grade: null, eco_cost: 853.8, climate_kg: 4.07, data_source: "registre",
@@ -17,7 +17,7 @@ const dit = (p: Fiche, m: typeof MIEUX | null = null) => expliquer(p, m).flatMap
 
 test("il donne la note, le chiffre et son origine", () => {
   const t = dit(TSHIRT, MIEUX);
-  for (const x of ["Ce T-shirt a la note D", "854 points", "registre officiel français", "au moins 6 vêtements du même type sur 10 font mieux", "4,1 kg de CO₂", "1 mètre 60", "la teinture et les finitions : 49 %", "le transport : 2 %", "Lagoped, a la note A", "58 % plus faible", "2,5 kg de CO₂ en moins"]) assert.ok(t.includes(x), `${x} — ${t}`);
+  for (const x of ["Ce T-shirt a la note D", "854 points", "registre officiel français", "au moins 6 vêtements du même type sur 10 font mieux", "4,1 kg de CO₂", "1 mètre 60", "la teinture et les finitions, 49 %", "l'utilisation et la fin de vie, 24 %", "le transport, 2 %", "m'arrive au menton", "Lagoped, a la note A", "58 % plus faible", "2,5 kg de CO₂ en moins"]) assert.ok(t.includes(x), `${x} — ${t}`);
   assert.deepEqual(expliquer(TSHIRT, MIEUX).map((m) => m.scene), ["note", "climat", "etapes", "mieux"]);
 });
 
@@ -58,11 +58,17 @@ test("la boule de CO₂ a la taille du vrai gaz", () => {
 test("les colonnes vont de la plus lourde à la plus légère, et chacune s'explique", () => {
   const c = colonnes(TSHIRT);
   assert.deepEqual(c.map((x) => x.part), [49, 24, 16, 10, 2]);
-  assert.equal(direColonne(c[0]).texte, "La teinture et les finitions : 49 % de l'impact. C'est la teinture, l'impression et les apprêts du tissu.");
+  assert.equal(direColonne(c[0], c).vise, "etape0");
+  assert.equal(direColonne(c[0], c).texte, "La teinture et les finitions : 49 % de l'impact. C'est la teinture, l'impression et les apprêts du tissu.");
 });
 
 test("il ne propose mieux que si c'est vraiment mieux", () => {
   assert.equal(choisirMieux(TSHIRT, [{ ...MIEUX, global_grade: "D" as never }, { ...MIEUX, eco_cost: 845 }]), null);
   assert.equal(choisirMieux(TSHIRT, [{ ...MIEUX, eco_cost: 845 }, MIEUX]), MIEUX);
   assert.deepEqual(expliquer(TSHIRT, null).map((m) => m.scene), ["note", "climat", "etapes"]);
+});
+
+test("il compare la boule à sa propre taille", () => {
+  assert.equal(jusquOu(0.2), "");
+  assert.deepEqual([0.6, 1, 1.4, 1.6, 1.8, 2.6].map(jusquOu), [" Elle m'arrive aux genoux.", " Elle m'arrive à la taille.", " Elle m'arrive aux épaules.", " Elle m'arrive au menton.", " Elle est aussi haute que moi.", " Elle est plus haute que moi."]);
 });
