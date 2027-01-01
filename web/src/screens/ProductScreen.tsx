@@ -8,7 +8,7 @@ import { fetchAlternatives, fetchProduct, getCachedProduct } from "../lib/api";
 import { formatEan } from "../lib/barcode";
 import { lienBoutique } from "../lib/boutiques";
 import { carbonSummary, GRADE_TINT, isBadGrade, STATUS_LABEL, VERDICT } from "../lib/grades";
-import { dateLocale, t, td, tn, tv } from "../lib/i18n";
+import { dateLocale, getLang, t, td, tn, tv } from "../lib/i18n";
 import { formatNumber } from "../lib/reliability";
 import { formatPoints, isSourced, samplePoints, SOCIAL_MAX_POINTS, socialScore } from "../lib/social";
 import { navigate } from "../lib/router";
@@ -20,6 +20,8 @@ import { ErrorState, LoadingState } from "./States";
 
 // Réalité augmentée ancrée (moteur 3D) : chargée seulement quand on l'ouvre.
 const ArPanel = lazy(() => import("../components/ArPanel"));
+// Le guide qui explique la note : il ne parle que français, les autres langues gardent le panneau.
+const GuideRA = lazy(() => import("../guide/GuideRA"));
 
 // Une vue de fiche n'est comptée qu'une fois par session (pas à chaque retour arrière).
 const viewedThisSession = new Set<string>();
@@ -62,6 +64,7 @@ export function ProductScreen({ ean }: { ean: string }) {
   const { product, failed, retry } = useProduct(ean);
   const [altCount, setAltCount] = useState<number | null>(null);
   const [arOpen, setArOpen] = useState(false);
+  const [panneau, setPanneau] = useState(() => getLang() !== "fr");
 
   // Produit absent de la base : écran « introuvable »
   useEffect(() => {
@@ -132,6 +135,11 @@ export function ProductScreen({ ean }: { ean: string }) {
     );
   }
 
+  const fermerAr = () => {
+    setArOpen(false);
+    setPanneau(getLang() !== "fr");
+    if (/[?&]ra=1\b/.test(window.location.hash)) navigate(`/p/${product.ean}`, { replace: true });
+  };
   const verdict = VERDICT[product.global_grade];
   const cost = formatNumber(product.eco_cost, 0);
   const hasAlternatives = altCount !== null && altCount > 0;
@@ -188,7 +196,7 @@ export function ProductScreen({ ean }: { ean: string }) {
           </span>
           <span className="row-text">
             <span className="row-title">{t("product.arTitle")}</span>
-            <span className="row-sub">{t("product.arSub")}</span>
+            <span className="row-sub">{getLang() === "fr" ? "Un guide apparaît et vous explique la note" : t("product.arSub")}</span>
           </span>
           <IconChevron size={20} className="row-chevron" />
         </button>
@@ -255,13 +263,7 @@ export function ProductScreen({ ean }: { ean: string }) {
             </div>
           }
         >
-          <ArPanel
-            product={product}
-            onClose={() => {
-              setArOpen(false);
-              if (/[?&]ra=1\b/.test(window.location.hash)) navigate(`/p/${product.ean}`, { replace: true });
-            }}
-          />
+          {panneau ? <ArPanel product={product} onClose={fermerAr} /> : <GuideRA product={product} onClose={fermerAr} onPanneau={() => setPanneau(true)} />}
         </Suspense>
       )}
     </div>

@@ -82,3 +82,17 @@ export const COULEURS_TYPES: Record<string, Teinte> = {
   Veste: T.marine,
   Pantalon: T.sauge,
 };
+
+/** Début du nom des photos de public/vetements, par type, et la façon dont le vêtement est pendu. */
+export const PHOTOS: Record<string, { photo: string; pinces?: boolean; capuche?: boolean }> = {
+  "T-shirt": { photo: "t-shirt" },
+  Chemise: { photo: "chemise" },
+  Pull: { photo: "pull" },
+  Sweat: { photo: "sweat", capuche: true },
+  Robe: { photo: "robe" },
+  Veste: { photo: "veste" },
+  Jean: { photo: "jean", pinces: true },
+  Pantalon: { photo: "pantalon", pinces: true },
+  "Maillot de bain": { photo: "maillot", pinces: true },
+  "Sous-vêtement": { photo: "debardeur" },
+};

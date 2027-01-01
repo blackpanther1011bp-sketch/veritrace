@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { openBackCamera } from "../lib/camera";
+import { track } from "../lib/track";
+import type { Product } from "../lib/types";
+import { fetchAlternatives } from "../lib/api";
+import { gardee } from "../magasin/allure";
+import { Voix } from "../magasin/voix";
+import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
+import { choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
+import "./guide.css";
+import type { SceneGuide } from "./scene";
+
+type Etape = "charge" | "accueil" | "sol" | "visite" | "erreur";
+const NOMS: Record<Scene, string> = { note: "La note", climat: "Le climat", etapes: "Les étapes", mieux: "Mieux" };
+
+/** Safari demande la permission d'utiliser les capteurs ; ailleurs, aucune question. */
+const IPHONE = /iPhone|iPad/.test(navigator.userAgent);
+
+/**
+ * Le guide en réalité augmentée : il apparaît dans la pièce, à taille réelle, et explique la note du vêtement. En français
+ * seulement ; les autres langues gardent le panneau 3D (ArPanel). L'image de la caméra ne quitte pas le téléphone.
+ */
+export default function GuideRA({ product, onClose, onPanneau }: { product: Product; onClose: () => void; onPanneau: () => void }) {
+  const page = useRef<HTMLDivElement>(null);
+  const toile = useRef<HTMLCanvasElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const titre = useRef<HTMLHeadingElement>(null);
+  const guide = useRef<SceneGuide | null>(null);
+  const voix = useRef<Voix | null>(null);
+  const moments = useRef<Moment[]>([]);
+  const mieux = useRef<Product | null>(null);
+  const arrets = useRef<(() => void)[]>([]);
+  const suite = useRef(0);
+  const [etape, setEtape] = useState<Etape>("charge");
+  const [scene, setScene] = useState<Scene | null>(null);
+  const [parties, setParties] = useState<Scene[]>([]);
+  const [bulle, setBulle] = useState("");
+  const [muette, setMuette] = useState(false);
+  const [filme, setFilme] = useState(false);
+  const [cote, setCote] = useState<"gauche" | "droite" | null>(null);
+  const [avis, setAvis] = useState<string | null>(null);
+  const [xr, setXr] = useState(false);
+  /** WebXR est ouvert : le téléphone montre la pièce lui-même */
+  const [ancre, setAncre] = useState(false);
+  const fermer = useRef(onClose);
+  fermer.current = onClose;
+
+  /** Dit ces phrases l'une après l'autre, puis `fini`. */
+  const dire = useCallback((phrases: Phrase[], fini: () => void = () => undefined) => {
+    const [v, g] = [voix.current, guide.current];
+    if (!v || !g) return;
+    window.clearTimeout(suite.current);
+    v.taire();
+    phrases.forEach((p, i) =>
+      v.dire(
+        p.texte,
+        () => {
+          setBulle(p.texte);
+          g.parler(true, p.geste);
+        },
+        i === phrases.length - 1 ? fini : undefined,
+      ),
+    );
+  }, []);
+
+  /** Ouvre une partie ; les trois premières s'enchaînent toutes seules, sauf si l'on a choisi soi-même. */
+  const ouvrir = useCallback(
+    (s: Scene, enchaine: boolean) => {
+      const g = guide.current;
+      const m = moments.current.find((x) => x.scene === s);
+      if (!g || !m) return;
+      setScene(s);
+      g.montrer(s, product, mieux.current);
+      const apres = moments.current[moments.current.indexOf(m) + 1];
+      dire(m.phrases, () => {
+        if (enchaine && apres && apres.scene !== "mieux") suite.current = window.setTimeout(() => ouvrir(apres.scene, true), 900);
+      });
+    },
+    [dire, product],
+  );
+
+  useEffect(() => {
+    let fini = false;
+    track("ar3d_view", { ean: product.ean, grade: product.global_grade });
+    titre.current?.focus();
+    void (async () => {
+      try {
+        const [{ SceneGuide: Classe }, liste] = await Promise.all([import("./scene"), fetchAlternatives(product.ean).catch(() => [])]);
+        if (fini || !toile.current) return;
+        mieux.current = choisirMieux(product, liste);
+        moments.current = expliquer(product, mieux.current);
+        setParties(moments.current.map((m) => m.scene));
+        const sait = await Classe.saitXR();
+        const g = await Classe.ouvrir(toile.current, gardee());
+        if (fini) return g.fermer();
+        setXr(sait);
+        guide.current = g;
+        (window as unknown as { __guide?: SceneGuide }).__guide = g;
+        const v = new Voix();
+        v.onParle = (oui) => !oui && g.parler(false);
+        v.onPhrase = (t) => g.levres(t);
+        v.onMot = (c) => g.mot(c);
+        voix.current = v;
+        g.onColonne = (c) => dire([direColonne(c)]);
+        g.onCote = setCote;
+        g.attendre();
+        g.tourne(true);
+        setEtape("accueil");
+      } catch (e) {
+        console.warn("Guide indisponible", e);
+        if (!fini) setEtape("erreur");
+      }
+    })();
+    const taille = () => guide.current?.taille();
+    window.addEventListener("resize", taille);
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && fermer.current();
+    window.addEventListener("keydown", touche);
+    // l'écran se verrouille ou on change d'application : il se tait
+    const cache = () => document.hidden && voix.current?.taire();
+    document.addEventListener("visibilitychange", cache);
+    return () => {
+      fini = true;
+      window.removeEventListener("resize", taille);
+      window.removeEventListener("keydown", touche);
+      document.removeEventListener("visibilitychange", cache);
+      window.clearTimeout(suite.current);
+      arrets.current.forEach((f) => f());
+      arrets.current = [];
+      voix.current?.taire();
+      guide.current?.fermer();
+      guide.current = null;
+    };
+  }, [product, dire]);
+
+  const commencer = (g: SceneGuide) => {
+    setEtape("visite");
+    setBulle("");
+    g.onArrive = () => {
+      g.onArrive = () => undefined;
+      ouvrir("note", true);
+    };
+    g.entrer();
+  };
+
+  /** Pendant l'appui : la voix, les capteurs et la caméra doivent être demandés tout de suite. */
+  const demarrer = async (avecCamera: boolean) => {
+    const [g, v] = [guide.current, voix.current];
+    if (!g || !v) return;
+    v.reveiller();
+    setAvis(null);
+    track("ar3d_place", { ean: product.ean, grade: product.global_grade });
+    if (avecCamera && xr && page.current) {
+      try {
+        g.onSol = (trouve) => {
+          if (!trouve) return setEtape("sol");
+          commencer(g);
+        };
+        // la session finie, l'écran de la pièce disparaît : on revient à la fiche
+        g.onFinXR = () => fermer.current();
+        g.cacher();
+        setAncre(true);
+        await g.ouvrirXR(page.current);
+        setFilme(true);
+        return;
+      } catch (e) {
+        console.warn("Réalité augmentée ancrée indisponible, caméra simple", e);
+        setXr(false);
+        setAncre(false);
+      }
+    }
+    if (avecCamera) {
+      const capteurs = demanderCapteurs();
+      const flux = openBackCamera();
+      await capteurs;
+      try {
+        const s = await flux;
+        if (!guide.current || !video.current) return s.getTracks().forEach((t) => t.stop());
+        const e = video.current;
+        e.srcObject = s;
+        arrets.current.push(() => s.getTracks().forEach((t) => t.stop()));
+        await e.play();
+        const taille = () => g.filmer(e.videoWidth ? { l: e.videoWidth, h: e.videoHeight } : null);
+        e.addEventListener("resize", taille);
+        taille();
+        arrets.current.push(mesurerLumiere(e, (c, t) => g.eclairer(c, t)));
+        setFilme(true);
+      } catch {
+        setAvis("La caméra n'est pas disponible : le guide vous explique quand même, sans la pièce.");
+      }
+      // le premier angle arrive tout de suite, ou jamais : il doit entrer du bon côté
+      await new Promise<void>((ok) => {
+        arrets.current.push(suivre((q) => (g.orienter(q), ok())));
+        window.setTimeout(ok, 400);
+      });
+    }
+    if (guide.current) commencer(g);
+  };
+
+  const glisse = useRef<{ x: number; y: number; loin: boolean } | null>(null);
+  const placeDe = (e: React.PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2] as const;
+  };
+
+  const son = () => {
+    const v = voix.current;
+    if (!v) return;
+    v.muette = !muette;
+    setMuette(!muette);
+    // la phrase en cours reprend, avec ou sans voix
+    if (scene) ouvrir(scene, false);
+  };
+  const suivante = scene && parties[parties.indexOf(scene) + 1];
+
+  return (
+    <div className="guide-ra" ref={page} role="dialog" aria-modal="true" aria-labelledby="guide-titre" data-etape={etape} data-filme={filme || undefined} data-xr={ancre || undefined}>
+      <video ref={video} className="guide-video" playsInline muted aria-hidden="true" />
+      <canvas
+        ref={toile}
+        className="guide-toile"
+        aria-hidden="true"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          glisse.current = { x: e.clientX, y: e.clientY, loin: false };
+        }}
+        onPointerMove={(e) => {
+          const q = glisse.current;
+          if (!q || etape !== "visite") return;
+          const [dx, dy] = [e.clientX - q.x, e.clientY - q.y];
+          if (!q.loin && Math.hypot(dx, dy) < 9) return;
+          guide.current?.tourner(dx / e.currentTarget.clientWidth, dy / e.currentTarget.clientHeight);
+          glisse.current = { x: e.clientX, y: e.clientY, loin: true };
+        }}
+        onPointerUp={(e) => {
+          const q = glisse.current;
+          glisse.current = null;
+          if (q && !q.loin && etape === "visite") guide.current?.toucher(...placeDe(e));
+        }}
+        onPointerCancel={() => (glisse.current = null)}
+      />
+
+      <div className="guide-haut">
+        <button type="button" onClick={onClose}>
+          Fermer
+        </button>
+        {etape === "visite" && (
+          <span>
+            <button type="button" aria-pressed={muette} onClick={son}>
+              {muette ? "Remettre le son" : "Couper le son"}
+            </button>
+            {filme && (
+              <button type="button" onClick={() => guide.current?.recentrer()}>
+                Devant moi
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+
+      {cote && etape === "visite" && (
+        <p className="guide-cote" data-cote={cote}>
+          Le guide est à {cote}
+        </p>
+      )}
+
+      {etape !== "visite" && (
+        <section className="guide-accueil">
+          <h2 id="guide-titre" ref={titre} tabIndex={-1}>
+            {etape === "sol" ? "Cherchez le sol" : "Votre guide vous explique la note"}
+          </h2>
+          {etape === "charge" && <p role="status">Il arrive…</p>}
+          {etape === "erreur" && <p role="alert">Le guide n'a pas pu s'ouvrir sur ce téléphone. Le panneau 3D montre les mêmes chiffres.</p>}
+          {etape === "sol" && <p role="status">Visez le sol devant vous et bougez doucement le téléphone. Le guide viendra s'y poser.</p>}
+          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous montre d'où vient l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
+          {etape === "accueil" && (
+            <>
+              <button type="button" className="guide-oui" onClick={() => void demarrer(true)}>
+                Ouvrir la caméra
+              </button>
+              <button type="button" className="guide-non" onClick={() => void demarrer(false)}>
+                Continuer sans caméra
+              </button>
+            </>
+          )}
+          {(etape === "accueil" || etape === "erreur") && (
+            <button type="button" className="guide-lien" onClick={onPanneau}>
+              Voir le panneau 3D
+            </button>
+          )}
+        </section>
+      )}
+
+      {etape === "visite" && (
+        <div className="guide-bas">
+          {avis && (
+            <p className="guide-avis" role="status">
+              {avis}
+            </p>
+          )}
+          {bulle && (
+            <p className="guide-bulle" role="status">
+              {bulle}
+            </p>
+          )}
+          <div className="guide-parties" role="group" aria-label="Ce que le guide explique">
+            {parties.map((s) => (
+              <button key={s} type="button" aria-pressed={s === scene} data-suivante={s === suivante || undefined} onClick={() => ouvrir(s, false)}>
+                {NOMS[s]}
+              </button>
+            ))}
+          </div>
+          {scene === "etapes" && (
+            // les colonnes sont dessinées dans la scène : voici les mêmes pour le clavier et les lecteurs d'écran
+            <div className="guide-cache" role="group" aria-label="Les étapes">
+              {colonnes(product).map((c) => (
+                <button
+                  key={c.court}
+                  type="button"
+                  onClick={() => {
+                    guide.current?.choisir(c);
+                    dire([direColonne(c)]);
+                  }}
+                >
+                  {c.court} : {c.part} %
+                </button>
+              ))}
+            </div>
+          )}
+          {scene && <p className="guide-mention">{scene === "note" || scene === "mieux" ? "Vêtement en photo d'illustration" : scene === "climat" ? "Volume du gaz pur à 15 °C" : "Parts du coût environnemental"}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

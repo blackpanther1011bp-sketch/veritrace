@@ -1,4 +1,4 @@
-import type { Teinte } from "../lib/teintes";
+import { PHOTOS, type Teinte } from "../lib/teintes";
 
 // Vêtements du portant : photos de vrais vêtements du même type, jamais le modèle exact (les photos des marques leur
 // appartiennent). Source : « Clothing dataset » d'Alexey Grigorev, licence CC0 ; détourées, sans étiquette de marque, teintes
@@ -109,19 +109,7 @@ function Chaussettes() {
   );
 }
 
-/** Début du nom des photos de public/vetements. Aucune photo libre pour les chaussettes : elles restent dessinées. */
-const PHOTOS: Record<string, { photo: string; pinces?: boolean; capuche?: boolean }> = {
-  "T-shirt": { photo: "t-shirt" },
-  Chemise: { photo: "chemise" },
-  Pull: { photo: "pull" },
-  Sweat: { photo: "sweat", capuche: true },
-  Robe: { photo: "robe" },
-  Veste: { photo: "veste" },
-  Jean: { photo: "jean", pinces: true },
-  Pantalon: { photo: "pantalon", pinces: true },
-  "Maillot de bain": { photo: "maillot", pinces: true },
-  "Sous-vêtement": { photo: "debardeur" },
-};
+/** Aucune photo libre pour les chaussettes : elles restent dessinées. */
 const DESSINEES = "Chaussettes";
 
 /** Vrai si ce type est montré par la photo d'un vrai vêtement (jamais le modèle exact), faux s'il est dessiné. */

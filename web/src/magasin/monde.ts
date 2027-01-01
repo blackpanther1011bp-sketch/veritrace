@@ -10,7 +10,7 @@ import { articlesDe, type Article } from "./articles";
 import { auPlusPres, chemin, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
 import { Corps } from "./corps";
 import { dessinerRue, Ecran, etiquette } from "./dessins";
-import { fichier } from "./fichiers";
+import { fichier, lireImage as image } from "./fichiers";
 import { cintre, gonfler, NOEUD, TIGE } from "./habits";
 import type { Geste, Main, Ordre } from "./parole";
 import { PLAN } from "./plan";
@@ -56,13 +56,6 @@ export interface Etat {
 }
 
 const charger = <T>(p: Promise<T>, fini: () => void) => p.then((x) => (fini(), x));
-const image = (src: string) =>
-  new Promise<HTMLImageElement>((ok, non) => {
-    const i = new Image();
-    i.onload = () => ok(i);
-    i.onerror = () => non(new Error(src));
-    i.src = src;
-  });
 
 export class Magasin {
   readonly articles = new Map<string, Article>();

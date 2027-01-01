@@ -7,3 +7,12 @@ export function fichier(nom: string): string {
   if (!adresse) throw new Error(`fichier absent : ${nom}`);
   return adresse;
 }
+
+/** Télécharge une image, prête à être dessinée. */
+export const lireImage = (src: string) =>
+  new Promise<HTMLImageElement>((ok, non) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => non(new Error(src));
+    i.src = src;
+  });
