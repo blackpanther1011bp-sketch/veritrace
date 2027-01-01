@@ -172,11 +172,19 @@ async function fausseDictee(page: Page) {
         d.onresult({ resultIndex: 0, results: [Object.assign(l.map((transcript) => ({ transcript })), { isFinal: true })] });
       }, lectures);
     },
+    /** La dictée coupe une phrase en deux : les morceaux se suivent sans attendre, même sur une machine lente. */
+    parlerEnDeux: async (debut: string, suite: string) => {
+      await expect(page.getByRole("button", { name: "Je t'écoute" })).toBeVisible({ timeout: 20_000 });
+      await page.evaluate(([debut, suite]) => {
+        const d = (window as unknown as { __dictee: { onresult: (e: unknown) => void } }).__dictee;
+        for (const transcript of [debut, suite]) d.onresult({ resultIndex: 0, results: [Object.assign([{ transcript }], { isFinal: true })] });
+      }, [debut, suite]);
+    },
   };
 }
 
 test("on lui parle : micro sur appui seulement, mots mal entendus redressés, « oui » suffit", async ({ page }) => {
-  const { ouvertures, parler } = await fausseDictee(page);
+  const { ouvertures, parler, parlerEnDeux } = await fausseDictee(page);
   const erreurs = await entrer(page);
   await page.waitForTimeout(500);
   expect(await ouvertures()).toBe(0);
@@ -190,8 +198,7 @@ test("on lui parle : micro sur appui seulement, mots mal entendus redressés, «
   await page.getByRole("button", { name: "Oui, vas-y" }).click();
   await finir(page);
   expect((await etat(page)).mains.D).toBe("3663791021738");
-  await parler("montre-moi les");
-  await parler("robes");
+  await parlerEnDeux("montre-moi les", "robes");
   await expect(bulle(page)).toContainText("montre-moi les robes");
   await finir(page);
 
