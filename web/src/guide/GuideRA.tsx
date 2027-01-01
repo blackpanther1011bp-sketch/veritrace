@@ -98,7 +98,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         const [{ SceneGuide: Classe }, liste] = await Promise.all([import("./scene"), fetchAlternatives(product.ean).catch(() => [])]);
         if (fini || !toile.current) return;
         mieux.current = choisirMieux(product, liste);
-        moments.current = expliquer(product, mieux.current);
+        moments.current = expliquer(product, mieux.current, gardee().sexe);
         setParties(moments.current.map((m) => m.scene));
         const sait = await Classe.saitXR();
         const g = await Classe.ouvrir(toile.current, gardee());
@@ -175,6 +175,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   }, [miroir, etape]);
 
   const commencer = (g: SceneGuide) => {
+    // « elle m'arrive au menton » : cela dépend de qui le dit
+    moments.current = expliquer(product, mieux.current, allure.sexe);
     setEtape("visite");
     setBulle("");
     g.onArrive = () => {

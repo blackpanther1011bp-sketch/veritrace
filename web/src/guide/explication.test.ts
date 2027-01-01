@@ -69,5 +69,8 @@ test("il ne propose mieux que si c'est vraiment mieux", () => {
 
 test("il compare la boule à sa propre taille", () => {
   assert.equal(jusquOu(0.2), "");
-  assert.deepEqual([0.6, 1, 1.4, 1.6, 1.8, 2.6].map(jusquOu), [" Elle m'arrive aux genoux.", " Elle m'arrive à la taille.", " Elle m'arrive aux épaules.", " Elle m'arrive au menton.", " Elle est aussi haute que moi.", " Elle est plus haute que moi."]);
+  // elle est un peu plus petite
+  assert.equal(jusquOu(1.6, "femme"), " Elle m'arrive aux yeux.");
+  assert.equal(jusquOu(1.5, "femme"), " Elle m'arrive au menton.");
+  assert.deepEqual([0.6, 1, 1.4, 1.6, 1.8, 2.6].map((x) => jusquOu(x)), [" Elle m'arrive aux genoux.", " Elle m'arrive à la taille.", " Elle m'arrive aux épaules.", " Elle m'arrive au menton.", " Elle est aussi haute que moi.", " Elle est plus haute que moi."]);
 });

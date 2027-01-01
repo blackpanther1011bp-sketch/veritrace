@@ -93,10 +93,10 @@ export const direColonne = (c: Colonne, liste: readonly Colonne[]): Phrase => ({
 /** Le premier vêtement mieux noté dont l'impact est vraiment plus faible. */
 export const choisirMieux = <T extends Mieux>(p: Fiche, liste: readonly T[]): T | null => liste.find((x) => x.global_grade < p.global_grade && gain(p, x)) ?? null;
 
-/** Jusqu'où lui arrive une boule de cette taille : il mesure 1,80 m. */
-export function jusquOu(metres: number): string {
+/** Jusqu'où lui arrive une boule de cette taille : il mesure 1,80 m, elle 1,71 m. */
+export function jusquOu(metres: number, sexe = "homme"): string {
   if (metres < 0.35) return "";
-  const [, ou] = ([[0.75, "m'arrive aux genoux"], [1.25, "m'arrive à la taille"], [1.5, "m'arrive aux épaules"], [1.72, "m'arrive au menton"], [1.95, "est aussi haute que moi"], [Infinity, "est plus haute que moi"]] as const).find(([max]) => metres < max)!;
+  const [, ou] = ([[0.75, "m'arrive aux genoux"], [1.25, "m'arrive à la taille"], [1.5, "m'arrive aux épaules"], [1.65, "m'arrive au menton"], [1.73, "m'arrive aux yeux"], [1.95, "est aussi haute que moi"], [Infinity, "est plus haute que moi"]] as const).find(([max]) => (metres * 1.8) / (sexe === "femme" ? 1.71 : 1.8) < max)!;
   return ` Elle ${ou}.`;
 }
 
@@ -104,7 +104,7 @@ export function jusquOu(metres: number): string {
 export const BIENVENUE: Phrase = { texte: "Bonjour ! Je vous présente l'impact de votre vêtement.", geste: "saluer" };
 
 /** Tout ce qu'il explique, dans l'ordre. Une partie sans donnée est sautée. */
-export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
+export function expliquer(p: Fiche, mieux: Mieux | null, sexe = "homme"): Moment[] {
   const { sujet, a, rejette } = ceVetement(p.category);
   const note: Phrase[] = [{ texte: "Voyons d'abord sa note." }, { texte: `${sujet} ${a} la note ${p.global_grade}.`, vise: "lettre" }];
   if (p.eco_cost) note.push({ texte: `Son impact : ${nombre(p.eco_cost)} points.`, vise: "points" }, { texte: SOURCE[p.data_source], vise: "vetement" });
@@ -120,7 +120,7 @@ export function expliquer(p: Fiche, mieux: Mieux | null): Moment[] {
       phrases: [
         { texte: "Passons au climat." },
         { texte: `Cette boule, c'est tout le CO₂ que ${sujet[0].toLowerCase()}${sujet.slice(1)} ${rejette}.`, vise: "boule" },
-        { texte: `Il y en a ${nombre(p.climate_kg, 1)} kg. À sa vraie taille, la boule fait ${enMetres(large)} de large.${jusquOu(large)}`, vise: "kilos" },
+        { texte: `Il y en a ${nombre(p.climate_kg, 1)} kg. À sa vraie taille, la boule fait ${enMetres(large)} de large.${jusquOu(large, sexe)}`, vise: "kilos" },
       ],
     });
   }
