@@ -134,7 +134,8 @@ def peau_et_cheveux(n, code):
     c = lire(n, f'{code}_head_color'); l = lum(c); ecart = c[..., 0] - c[..., 2]; voile = code == 'f202'
     or_ = (c[..., 2] < .42 * c[..., 0]) & (c[..., 1] > .6 * c[..., 0]) & (l > .2) & (Y < .16) & (code == 'f011') if code != 'f022' else (X > .4) & (X < .5) & (Y > .7) & (Y < .84)
     or_ = gros(nd.binary_closing(or_, iterations=3), 1200) & ~INTERIEUR
-    if voile: tissu = nd.binary_opening((ecart < .075) & (l > .3), iterations=2); tissu = gros(tissu | nd.binary_dilation(tissu, iterations=2), 1500) & ~INTERIEUR; return c, np.zeros_like(tissu), tissu, or_
+    # le tissu touche les dents et les yeux dans l'image : on les sépare à la couleur
+    if voile: visage = gros(nd.binary_opening((flou(ecart, 1.5) > .1) & (l > .12), iterations=3), 9000); visage |= (abs(X - .5) < .17) & (Y > .17) & (Y < .5); tissu = ~nd.binary_dilation(visage, iterations=2) & (~INTERIEUR | nd.binary_dilation((l > .33) & (ecart < .09) & ~((X < .145) & (Y > .7) & (Y < .92)) & ((X - .265) ** 2 + (Y - .935) ** 2 > .062 ** 2), iterations=2)); return c, np.zeros_like(tissu), tissu, or_
     peau = (flou(ecart, 2.5) > .135) & (flou(l, 2.5) > .3); ch = gros(~peau & ~INTERIEUR & ~or_ & ~((abs(X - .5) < .2) & (Y > .4) & (Y < .62)), 9000); ch = ~gros(~ch, 2500); return c, ch & ~or_ & ~INTERIEUR, np.zeros_like(ch), or_
 def hauteurs(me, F):
     """la hauteur de chaque point de l'image, pour effacer le grain près de la coupe du cou"""
@@ -165,10 +166,16 @@ def tetes(cou):
                 tete.add(p.index)
         F = [p for p in me.polygons if p.index in tete]; z = hauteurs(me, F); vu = couverture([uvs(me, p) for p in F]); k = etendre(vu)
         o = morceau(corps, 'tete', tete, 'tete'); part = (lambda q: 0) if nom == 'voile' else (lambda q: (1 - doux(COUPE + .006, COUPE + .038, q.z)) if abs(q.x) < .075 and q.y < .125 else 0)
+        if nom == 'voile':   # un peu d'ampleur sur les épaules : il passe aussi par-dessus une veste ou un gilet
+            for v in o.data.vertices: v.co += v.normal * .02 * (1 - doux(1.40, 1.50, v.co.z))
         cheveu = {v for p in o.data.polygons if pixel(ch, *np.mean(uvs(o.data, p), 0)) for v in p.vertices}
         finir(o, cou.ajuster(o, lambda q: part(q)) if not cheveu else ajuster_sauf(cou, o, part, cheveu)); objets = [o]
         for quoi, faces in (('meches', meches), ('cils', cils), ('bijou', bijou)):
-            if faces: o = morceau(corps, quoi, faces, quoi); finir(o); objets.append(o)
+            if not faces: continue
+            o = morceau(corps, quoi, faces, quoi)
+            if nom == 'voile' and quoi == 'meches':   # les franges suivent
+                for v in o.data.vertices: q = Vector((v.co.x, v.co.y - .05, 0)); v.co += q.normalized() * .018
+            finir(o); objets.append(o)
         bpy.data.objects.remove(corps); exporter(objets, arm, f'femme-tete-{nom}')
         # l'image : la peau sans ses ombres peintes, les cheveux et le tissu en relief gris
         C = lin(c); L = lum(C); visage = vu & ~INTERIEUR & ~ch & ~tissu & ~or_; centre = visage & (L > .02)
@@ -176,7 +183,7 @@ def tetes(cou):
         plat = np.clip((z - COUPE - .002) / .03, 0, 1)[..., None]; g = .5 + (g - .5) * (flou(plat[..., 0], 2)[..., None] if nom != 'voile' else 1); s = C.copy(); s[visage] = g[visage]
         for m, f in ((ch, .62), (tissu, .9)):
             if m.any(): s[m] = relief(C, m & vu, f)[m]
-        mch, mt, mk = flou(ch, 1.6), flou(tissu, 1.), flou(INTERIEUR | or_, .6)
+        mch, mt, mk = flou(ch, 1.6), flou(tissu, 1.), flou((INTERIEUR & ~tissu) | or_, .6)
         if ch.any():   # la naissance des cheveux : un fondu qui suit les mèches dessinées, sans liseré clair
             d = nd.distance_transform_edt(ch) - nd.distance_transform_edt(~ch); bande = (abs(d) < 20) & ~INTERIEUR & ~or_; clair, sombre = np.percentile(L[centre], 30), np.median(L[ch & vu]); w = np.clip((clair - flou(L, .7)) / (clair - sombre), 0, 1); force = np.clip((20 - abs(d)) / 9, 0, 1)
             w = np.where(d > 0, np.maximum(w, np.clip((d - 9) / 9, 0, 1)), np.minimum(w, np.clip((16 + d) / 11, 0, 1))); mch = np.where(bande, w * force + mch * (1 - force), mch); s = np.where(bande[..., None], .5 * force[..., None] + np.minimum(s, .62) * (1 - force[..., None]), s)
@@ -228,6 +235,10 @@ def tenues(cou):
         finir(o, cou.ajuster(o, lambda q: doux(COUPE - .035, COUPE - .008, q.z) if q.y < .125 else 0, .0004)); o.data.color_attributes.active_color = o.data.color_attributes['relief']; t = o.data.materials[0].node_tree; q = t.nodes.new('ShaderNodeVertexColor'); q.layer_name = 'relief'; t.links.new(q.outputs[0], next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color'])
         h = morceau(corps, 'tenue', habit, 'tenue'); finir(h); bpy.data.objects.remove(corps); exporter([h, o], arm, f'femme-tenue-{nom}')
         c, r = lire(n, f'{code}_body_color'), lire(n, f'{code}_body_normal')
+        if nom == 'tshirt':   # deux signatures brodées
+            for x0, y0, x1, y1 in ((.515, .555, .575, .588), (.585, .76, .65, .79)):
+                q = np.s_[int(y0 * N):int(y1 * N), int(x0 * N):int(x1 * N)]; g = np.s_[int(y0 * N) - 30:int(y1 * N) + 30, int(x0 * N) - 30:int(x1 * N) + 30]
+                for t in (c, r): t[q] = np.stack([nd.median_filter(t[g][..., i], 31) for i in range(3)], -1)[30:-30, 30:-30][:q[0].stop - q[0].start, :q[1].stop - q[1].start]
         if nom == 'tshirt': c[:, (X[0] > .938) & (X[0] < .965)] = np.where(((Y > .29) & (Y < .5))[:, :1, None], c[:, [int(.93 * N)]], c[:, (X[0] > .938) & (X[0] < .965)])   # un bracelet peint sur le poignet
         C = lin(c); z = zones(nom, c, os_); s = C.copy()
         for i, f in ((1, .75 if nom in ('robe', 'tailleur') else 1.), (2, .7)):
