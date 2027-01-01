@@ -5,7 +5,7 @@ import type { Product } from "../lib/types";
 import { fetchAlternatives } from "../lib/api";
 import { garder, gardee, type Allure, type Page } from "../magasin/allure";
 import { PanneauAllure } from "../magasin/PanneauAllure";
-import { Voix } from "../magasin/voix";
+import { Conteur } from "./conteur";
 import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
 import { BIENVENUE, choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
 import "./guide.css";
@@ -27,7 +27,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   const video = useRef<HTMLVideoElement>(null);
   const titre = useRef<HTMLHeadingElement>(null);
   const guide = useRef<SceneGuide | null>(null);
-  const voix = useRef<Voix | null>(null);
+  const voix = useRef<Conteur | null>(null);
   const moments = useRef<Moment[]>([]);
   const mieux = useRef<Product | null>(null);
   const arrets = useRef<(() => void)[]>([]);
@@ -60,7 +60,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     v.taire();
     phrases.forEach((p, i) =>
       v.dire(
-        p.texte,
+        p,
         () => {
           setBulle(p.texte);
           g.parler(true, p.geste);
@@ -70,6 +70,15 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       ),
     );
   }, []);
+
+  /** Télécharge d'avance tout ce qu'il ou elle dira de ce vêtement, et ce qui se dit si l'on touche l'écran. */
+  const preparerVoix = useCallback(
+    (v: Conteur, sexe: string) => {
+      const c = colonnes(product);
+      void v.preparer([BIENVENUE, ...expliquer(product, mieux.current, sexe).flatMap((m) => m.phrases), ...c.map((x) => direColonne(x, c))]);
+    },
+    [product],
+  );
 
   /** Ouvre une partie ; tout s'enchaîne, sauf si l'on a choisi soi-même. */
   const ouvrir = useCallback(
@@ -106,12 +115,13 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         setXr(sait);
         guide.current = g;
         (window as unknown as { __guide?: SceneGuide }).__guide = g;
-        const v = new Voix();
+        const v = new Conteur();
         v.sexe = gardee().sexe;
         v.onParle = (oui) => !oui && g.parler(false);
-        v.onPhrase = (t) => g.levres(t);
+        v.onPhrase = (t, duree) => g.levres(t, duree);
         v.onMot = (c) => g.mot(c);
         voix.current = v;
+        preparerVoix(v, gardee().sexe);
         g.onColonne = (c) => dire([direColonne(c, colonnes(product))]);
         g.onLettre = () => {
           const lettre = moments.current[0].phrases.find((p) => p.vise === "lettre");
@@ -147,13 +157,16 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       guide.current?.fermer();
       guide.current = null;
     };
-  }, [product, dire]);
+  }, [product, dire, preparerVoix]);
 
   const changer = (a: Allure) => {
     setAllure(a);
     garder(a);
     setSouci(null);
-    if (voix.current) voix.current.sexe = a.sexe;
+    if (voix.current && a.sexe !== allure.sexe) {
+      voix.current.sexe = a.sexe;
+      preparerVoix(voix.current, a.sexe);
+    }
     guide.current?.habiller(a).catch(() => setSouci("Ce choix n'a pas pu se télécharger. Vérifiez la connexion, puis choisissez-le de nouveau."));
   };
   // le panneau est ouvert : la caméra montre le guide dans la place qu'il laisse

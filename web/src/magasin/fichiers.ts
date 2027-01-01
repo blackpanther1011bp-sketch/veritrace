@@ -8,6 +8,10 @@ export function fichier(nom: string): string {
   return adresse;
 }
 
+const VIGNETTES = import.meta.glob<string>("./vignettes/*.webp", { query: "?url", import: "default", eager: true });
+/** La petite image d'une tenue, pour la choisir. */
+export const vignette = (nom: string): string | undefined => VIGNETTES[`./vignettes/${nom}.webp`];
+
 /** Télécharge une image, prête à être dessinée. */
 export const lireImage = (src: string) =>
   new Promise<HTMLImageElement>((ok, non) => {

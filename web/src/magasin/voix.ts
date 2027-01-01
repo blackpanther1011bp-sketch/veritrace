@@ -94,7 +94,8 @@ export class Voix {
       u.voice = voix;
       u.lang = voix.lang;
       // à sa vitesse et à sa hauteur d'origine : les changer la fait résonner
-      u.rate = 1;
+      // un peu plus lent que la normale : on l'écoute dans un magasin, en regardant autre chose
+      u.rate = 0.9;
       u.pitch = choisie!.accord ? 1 : this.sexe === "femme" ? 1.25 : 0.8;
       u.onstart = () => {
         entendue = true;

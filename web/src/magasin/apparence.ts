@@ -54,7 +54,7 @@ export abstract class Apparence {
   private lunettes = new Map<string, THREE.Group>();
   private voulue = 0;
   protected u = {
-    cPeau: { value: new THREE.Color() }, cCheveux: { value: new THREE.Color() }, cVoile: { value: new THREE.Color() }, cHaut: { value: new THREE.Color() }, cBas: { value: new THREE.Color() },
+    cPeau: { value: new THREE.Color() }, cCheveux: { value: new THREE.Color() }, cVoile: { value: new THREE.Color() }, cHaut: { value: new THREE.Color() }, cBas: { value: new THREE.Color() }, cDessous: { value: new THREE.Color() },
     ombre: { value: 0 }, bouc: { value: 0 }, grain: { value: 1 },
   };
   /** la peau du raccord entre le cou et l'encolure */
@@ -177,17 +177,19 @@ export abstract class Apparence {
     }
     return m;
   }
-  /** Une tenue : haut et bas prennent la couleur choisie, les mains et les bras celle de la peau. */
+  /** Une tenue : haut, bas et dessous prennent la couleur choisie, les mains et les bras celle de la peau. */
   protected async habit(nom: string): Promise<THREE.SkinnedMesh> {
     const [m, map, relief, zones] = await this.prendre(nom, ["", "-relief", "-zones"]);
     const [cou, habit] = [m.get("cou"), [...m.values()].find((o) => o !== m.get("cou"))!];
-    const { cPeau, cHaut, cBas, grain } = this.u;
+    const { cPeau, cHaut, cBas, cDessous, grain } = this.u;
     habit.material = this.matiere(
-      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86 },
-      { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, grain },
-      "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform float grain;",
-      `vec3 zone=texture2D(tZones,vMapUv).rgb;
-      diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*(vec3(max(0.,1.-zone.r-zone.g-zone.b))+2.*(cHaut*zone.r+cBas*zone.g+cPeau*zone.b));`,
+      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86, side: THREE.DoubleSide, shadowSide: THREE.BackSide },
+      { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, cDessous, grain },
+      "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform vec3 cDessous;uniform float grain;",
+      // haut et bas à la fois : ce qui se porte dessous, une chemise sous une veste
+      `vec3 zone=texture2D(tZones,vMapUv).rgb;float dessous=max(0.,zone.r+zone.g-1.);zone.rg-=dessous;
+      float total=max(1.,zone.r+zone.g+zone.b+dessous);zone/=total;dessous/=total;
+      diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*(vec3(max(0.,1.-zone.r-zone.g-zone.b-dessous))+2.*(cHaut*zone.r+cBas*zone.g+cPeau*zone.b+cDessous*dessous));`,
     );
     if (!cou) return this.monter([habit]);
     cou.material = this.peauDuCou();
@@ -218,6 +220,7 @@ export abstract class Apparence {
     // les couleurs du vêtement changent avec lui, pas avant
     u.cHaut.value.copy(teinte("haut"));
     u.cBas.value.copy(teinte("bas"));
+    u.cDessous.value.copy(teinte("dessous"));
     voulus.forEach(({ place, nom }, i) => {
       if (place === "tenue") this.tenue = nom;
       const [avant, m] = [this.portes.get(place), arrives[i]];

@@ -99,15 +99,26 @@ test("on personnalise le guide, à la main ou en le lui disant, et il s'en souvi
   await expect(page.getByRole("heading", { name: "Ton guide" })).toBeFocused();
   await page.getByRole("group", { name: "Coiffure" }).getByLabel("Afro").check();
   await page.getByRole("button", { name: "Tenue" }).click();
-  await page.getByLabel("Pull").check();
-  await page.getByLabel("Vert VeriTrace").check();
+  await page.getByLabel("Pull col V").check();
+  await page.getByRole("button", { name: "Couleurs" }).click();
+  const haut = page.getByRole("group", { name: "Couleur du haut" });
+  await haut.getByLabel("Vert VeriTrace").check();
   await expect.poll(tenue).toBe("pull");
   expect(await gardee()).toMatchObject({ coiffure: "afro", tenue: "pull", haut: "vert", peau: "cacao" });
   // au clavier : les flèches choisissent la couleur, elles ne le font pas marcher
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByLabel("Rouge garance")).toBeChecked();
+  await expect(haut.getByLabel("Vert sauge")).toBeChecked();
   await passer(page, 1);
   expect((await etat(page)).route).toBe(0);
+  // deux couleurs d'un seul geste, puis l'inverse ; et une couleur à soi
+  const accord = page.getByRole("button", { name: "Bleu marine et bordeaux" });
+  await accord.click();
+  expect(await gardee()).toMatchObject({ haut: "bordeaux", bas: "marine" });
+  await accord.click();
+  await expect(accord).toHaveAttribute("aria-pressed", "true");
+  expect(await gardee()).toMatchObject({ haut: "marine", bas: "bordeaux" });
+  await haut.getByLabel("une autre couleur").fill("#12ab9f");
+  expect(await gardee()).toMatchObject({ haut: "#12ab9f", bas: "bordeaux" });
   await page.getByRole("button", { name: "Terminer" }).click();
   await expect(page.locator(".magasin-allure")).toHaveCount(0);
 

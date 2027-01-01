@@ -1,16 +1,18 @@
-# La guide (femme) : python3 avatar-femme.py <dossier Microsoft-Rocketbox> <src/magasin/fichiers> [étapes : corps têtes tenues]
+# La guide (femme) : python3 avatar-femme.py <dossier Microsoft-Rocketbox> <src/magasin/fichiers> [étapes : corps têtes tenues, ou des noms de tenues]
 # Modèles et mouvements : Microsoft Rocketbox (licence MIT, https://github.com/microsoft/Microsoft-Rocketbox).
 # Toutes les femmes de la bibliothèque partagent le même squelette : chaque coiffure est la tête d'un modèle, chaque tenue le
 # corps d'un autre. Leurs cous ne sont pas identiques : près de la coupe, ils sont ramenés sur un même cou (celui du modèle 11).
 # Les images deviennent un relief gris, comme celles de l'homme (avatar-textures.py) : 0,5 = la couleur choisie telle quelle.
-import bpy, bmesh, sys, glob, math, numpy as np
+import bpy, bmesh, cv2, sys, glob, math, numpy as np
 from mathutils import Matrix, Vector, Quaternion
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
-R, P = (x.rstrip('/') for x in sys.argv[1:3]); FAIRE = sys.argv[3:] or ['corps', 'têtes', 'tenues']
+from avatar_ajouts import Surface, bas_du_manteau
+R, P = (x.rstrip('/') for x in sys.argv[1:3]); FAIRE = sys.argv[3:] or ['corps', 'têtes', 'tenues']; SEULES = [x for x in FAIRE if x not in ('corps', 'têtes', 'tenues')]; FAIRE += ['tenues'] if SEULES else []; PAR_ILE = {'blazer', 'veston', 'torsade', 'roule', 'ceinture', 'blouson', 'cache', 'sweat', 'jupe'}
 TETES = dict(longs=('Female_Adult_08', 'f008'), carre=('Female_Adult_05', 'f005'), courts=('Business_Female_01', 'f014'), chignon=('Female_Adult_11', 'f011'), afro=('Female_Party_02', 'f022'), voile=('Female_Adult_06', 'f202'))
-TENUES = dict(tshirt=('Female_Adult_17', 'f006'), chemise=('Female_Adult_15', 'f018'), robe=('Female_Adult_11', 'f011'), gilet=('Female_Adult_09', 'f009'), tailleur=('Business_Female_01', 'f014'))
+TENUES = dict(tshirt=('Female_Adult_17', 'f006'), chemise=('Female_Adult_15', 'f018'), robe=('Female_Adult_11', 'f011'), gilet=('Female_Adult_09', 'f009'), tailleur=('Business_Female_01', 'f014'),
+    blazer=('Female_Adult_05', 'f005'), veston=('Female_Adult_13', 'f019'), torsade=('Female_Adult_02', 'f002'), roule=('Business_Female_02', 'f015'), ceinture=('Female_Adult_07', 'f007'), blouson=('Female_Adult_04', 'f004'), cache=('Female_Adult_14', 'f017'), sweat=('Female_Adult_12', 'f012'), jupe=('Business_Female_03', 'f016'), manteau=('Business_Female_01', 'f014'))
 COUPE = 1.487   # hauteur où la tête et le cou se rejoignent, en mètres
 doux = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
 dossier = lambda n: glob.glob(f'{R}/Assets/Avatars/*/{n}')[0]
@@ -201,11 +203,54 @@ def zones(nom, c, os_):
     if nom == 'tshirt': z[(Y > .29) & (Y < .54) & ((X < .274) | (X > .726))] = 3; z[bord & (Y >= .545)] = 2; z[((X < .335) | (X > .665)) & (Y >= .6)] = 2; z[gros(col & (ecart > .2) & (Y > .42) & (Y < .55), 300)] = 3; z[(X > .33) & (X < .54) & (Y > .865) & (Y < .98) & (ecart > .03)] = 4
     if nom == 'chemise': z[col & (Y > .44) & (Y < .58)] = 3; z[bord & (Y > .495)] = 2; z[bord & (Y > .712)] = 3; z[bord & (Y > .84) & ~nd.binary_erosion(gros(peau, 2000), iterations=2)] = 4
     if nom == 'robe': z[col & (Y > .48) & (Y < .62)] = 3; z[bord & (Y > .61) & (Y < .88) & gros(peau & (l > .33), 2000)] = 3; z[bord & (Y > .84) & (z != 3)] = 4; z[bord & (Y > .255) & (Y < .395)] = 4
-    if nom == 'gilet': z[col & (Y > .44) & (Y < .58)] = 3; z[bord & (Y > .52)] = 2; z[gros((ecart < .05) & (l > .22) & (abs(X - .5) < .23) & (Y > .5), 300)] = 4; z[(Y < .29) & (((X > .275) & (X < .365)) | ((X < .725) & (X > .635))) & (ecart < .05)] = 4
-    if nom == 'tailleur': z[bord & (Y > .52)] = 2; z[gros((l > .4) & (ecart < .03), 200) & (z != 3)] = 4
+    if nom == 'gilet': z[col & (Y > .44) & (Y < .58)] = 3; z[bord & (Y > .52)] = 2; z[gros((ecart < .05) & (l > .22) & (abs(X - .5) < .23) & (Y > .5), 300)] = 5; z[(Y < .29) & (((X > .275) & (X < .365)) | ((X < .725) & (X > .635))) & (ecart < .05)] = 4
+    if nom in ('tailleur', 'manteau'): z[bord & (Y > .52)] = 2; z[gros((l > .4) & (ecart < .03), 200) & (z != 3)] = 5
     return z
+def zones_par_ile(nom, c, os_, vu):
+    """les autres tenues : chaque morceau d'image d'un seul tenant est classé d'après sa place, l'os qui le commande et sa couleur"""
+    l, ecart = flou(lum(c), 1.5), flou(c[..., 0] - c[..., 2], 1.5); z = np.ones((N, N), int); iles, n = nd.label(vu); bleu = ecart < -.03; peau = (ecart > .13) & (l > .3)
+    for i, s in enumerate(nd.find_objects(iles), 1):
+        q = iles == i; x0, x1, y0, y1 = s[1].start / N, s[1].stop / N, s[0].start / N, s[0].stop / N; x, y = (x0 + x1) / 2, (y0 + y1) / 2; coin = x < .32 or x > .68; part = lambda m: m[q].mean(); pied, main = part(os_ == 4), part(os_ == 3); k = 1
+        if y1 < .31 and coin and main > .5 and y0 < .05: k = 3
+        elif y1 < .31 and coin and (pied > .4 or part(os_ == 2) > .5 or x1 - x0 < .08) and not (nom in ('blazer', 'ceinture', 'veston', 'cache', 'jupe') and .28 < x0 < .72 and pied < .3): k = 3 if part(peau) > .7 else 4
+        elif coin and y0 > .5 and (x1 - x0 > .1 or x < .05 or x > .95): k = 3 if part(peau) > .7 else 2
+        elif y0 > .9 and x1 - x0 < .25 and nom != 'cache' or main > .9 and x1 - x0 < .07 and nom != 'torsade': k = 4
+        elif nom == 'roule' and abs(x - .5) < .1 and y > .5 and part(ecart < .11) > .5: k = 5
+        elif nom in ('blazer', 'torsade') and part(bleu) > .5: k = 2 if y0 > .84 and nom != 'blazer' else 5
+        elif abs(x - .5) < .08 and y > .4 and y < .56 and x1 - x0 < .17 and part(peau) > .6: k = 3
+        elif nom == 'blouson' and (y1 < .08 or y0 > .74 and y1 < .84 and x1 - x0 > .2): k = 5
+        elif nom in ('veston', 'cache') and part(l < .215) > .6 and (abs(x - .5) < .2 or nom == 'veston'): k = 5
+        elif nom == 'jupe' and abs(x - .5) < .1 and .4 < y0 and y1 < .62 and x1 - x0 < .12: k = 5
+        elif nom == 'ceinture' and abs(x - .5) < .05 and y0 > .5 and y1 < .63: k = 5
+        elif nom in ('ceinture', 'blouson') and coin and y0 > .87: k = 4
+        z[q] = k
+    if nom == 'veston': z[(z != 2) & (z != 4) & gros(peau & vu, 1500)] = 3; z[(z == 1) & gros((l < .2) & vu & (abs(X - .5) < .4), 900)] = 5
+    if nom in ('blazer', 'veston'): z[(z == 2) & (Y < (.618 if nom == 'blazer' else .612)) & (l < .33)] = 4   # la ceinture
+    if nom in ('ceinture', 'blouson'): z[(z == 2) & (Y > .882)] = 4   # les bottes
+    return z
+def torsader(c, r, m):
+    """des torsades calculées sur le buste : elles creusent la lumière"""
+    Xp, Yp = X * N, Y * N; buste = (abs(X - .5) < .14) & (Y < .76)
+    def brins(dx, y, P_=56, A=8., w=7.):
+        h = np.full(dx.shape, -.25)
+        for i in range(3): f = 2 * np.pi * (y / P_ + i / 3); e = dx - A * np.sin(f); h = np.maximum(h, np.where(abs(e) < w, np.sqrt(np.clip(1 - (e / w) ** 2, 0, 1)) * .62 + .38 * np.cos(f), -9))
+        return h
+    h = np.zeros((N, N))
+    for k in (-84, 84, 0, -42, 42): e = Xp - .5 * N - k; h = np.where(buste & (abs(e) < 17), brins(e, Yp + k * 3), h); h = np.where(buste & (abs(abs(e) - 19.5) < 2.3), -.45, h)
+    h = flou(h, .6); p, q = [flou((r[..., i] - .5) / np.maximum(r[..., 2] - .5, .1), 1.5) for i in (0, 1)]; a, b = np.gradient(p, axis=0), np.gradient(q, axis=1); s = 1 if np.abs(a - b)[60:-60, 60:-60].mean() < np.abs(a + b)[60:-60, 60:-60].mean() else -1
+    f, o = 1.5, .3; gy, gx = np.gradient(h); n = r * 2 - 1; n[..., 0] -= f * gx; n[..., 1] -= s * f * gy; n /= np.linalg.norm(n, axis=-1, keepdims=True); k = flou(m, 1.)[..., None]
+    return c * (1 - k) + c * (1 - o + 2 * o * np.clip(h[..., None] * .6 + .5, 0, 1)) * k, r * (1 - k) + (n * .5 + .5) * k
+def unir(c, nom):
+    """efface rayures, dessins et couleurs vives : il reste les plis"""
+    if nom == 'blazer':
+        q = ((X > .3) & (X < .7) | (Y > .28) & (Y < .5)) & (Y < .78) & (flou(c[..., 0] - c[..., 2], 2) > .03); g = lum(c); base, large = flou(g, 5) + 1e-3, flou(g, 24) + 1e-3; sombre = flou(g, 1.2) < base * .7; k = base * np.clip(g / base, .5, 2) ** .15 * (large / base) ** .3 / np.maximum(g, 1e-3); return np.where((q & ~sombre)[..., None], c * k[..., None], c)
+    if nom == 'sweat':
+        vif = c.max(-1) - c.min(-1); m = (X > .33) & (X < .67) | (Y > .28) & (Y < .5); vif = nd.binary_dilation((vif > .13) & m & ~((abs(X - .5) < .07) & (Y > .42) & (Y < .57)), iterations=3); t = cv2.inpaint((np.clip(c, 0, 1) * 255).astype(np.uint8), vif.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA).astype(np.float32) / 255; haut = (Y < .31) & (abs(X - .5) > .15) & ~((c[..., 0] - c[..., 2] > .1) & (c[..., 0] > c[..., 1] * 1.08)); t[haut] = lum(t)[haut][:, None]; return t
+    return c
 def tenues(cou):
+    if {'manteau'} & set(SEULES or ['manteau']): _, q = ouvrir(TENUES['robe'][0]); ROBE = Surface(q, 'body', .2, 1.1)
     for nom, (n, code) in TENUES.items():
+        if SEULES and nom not in SEULES: continue
         arm, corps = ouvrir(n); me = corps.data; c, ch, _, or_ = peau_et_cheveux(n, code); g = {q.index: q.name.replace('Bip01 ', '') for q in corps.vertex_groups}
         habit = {p.index for p in me.polygons if partie(me, p) == 'body'}; gorge = {p.index for p in me.polygons if partie(me, p) == 'head' and min(me.vertices[v].co.z for v in p.vertices) < COUPE + .008 and not pixel(ch | or_ | INTERIEUR | ((X < .09) & (Y < .05)), *np.mean(uvs(me, p), 0))}
         gorge = {i for i in gorge if max(me.vertices[v].co.z for v in me.polygons[i].vertices) < COUPE + .045 and max(abs(me.vertices[v].co.x) for v in me.polygons[i].vertices) < .2}
@@ -233,22 +278,25 @@ def tenues(cou):
         for p in o.data.polygons:
             for v, (x, y) in zip(p.vertices, uvs(o.data, p)): r = 1 + (float(lisse[min(255, int(y * 256)), min(255, int(x * 256))]) - 1) * (1 - doux(COUPE - .05, COUPE - .005, o.data.vertices[v].co.z)); coul.data[v].color = (r, r, r, 1)
         finir(o, cou.ajuster(o, lambda q: doux(COUPE - .035, COUPE - .008, q.z) if q.y < .125 else 0, .0004)); o.data.color_attributes.active_color = o.data.color_attributes['relief']; t = o.data.materials[0].node_tree; q = t.nodes.new('ShaderNodeVertexColor'); q.layer_name = 'relief'; t.links.new(q.outputs[0], next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color'])
-        h = morceau(corps, 'tenue', habit, 'tenue'); finir(h); bpy.data.objects.remove(corps); exporter([h, o], arm, f'femme-tenue-{nom}')
+        h = morceau(corps, 'tenue', habit, 'tenue'); finir(h)
+        if nom == 'manteau': bas_du_manteau(h, ROBE, (.33, .67), Z=(.935, .918, .90, .87, .84, .79, .73, .66, .59, .53, .485, .48), ourlet=(.86, .875, .89), image=(.365, .49, .10, .27))
+        bpy.data.objects.remove(corps); exporter([h, o], arm, f'femme-tenue-{nom}')
         c, r = lire(n, f'{code}_body_color'), lire(n, f'{code}_body_normal')
         if nom == 'tshirt':   # deux signatures brodées
             for x0, y0, x1, y1 in ((.515, .555, .575, .588), (.585, .76, .65, .79)):
                 q = np.s_[int(y0 * N):int(y1 * N), int(x0 * N):int(x1 * N)]; g = np.s_[int(y0 * N) - 30:int(y1 * N) + 30, int(x0 * N) - 30:int(x1 * N) + 30]
                 for t in (c, r): t[q] = np.stack([nd.median_filter(t[g][..., i], 31) for i in range(3)], -1)[30:-30, 30:-30][:q[0].stop - q[0].start, :q[1].stop - q[1].start]
         if nom == 'tshirt': c[:, (X[0] > .938) & (X[0] < .965)] = np.where(((Y > .29) & (Y < .5))[:, :1, None], c[:, [int(.93 * N)]], c[:, (X[0] > .938) & (X[0] < .965)])   # un bracelet peint sur le poignet
-        C = lin(c); z = zones(nom, c, os_); s = C.copy()
-        for i, f in ((1, .75 if nom in ('robe', 'tailleur') else 1.), (2, .7)):
+        c = unir(c, nom); C = lin(c); z = zones_par_ile(nom, c, os_, vu) if nom in PAR_ILE else zones(nom, c, os_); s = C.copy()
+        for i, f in ((1, .75 if nom in ('robe', 'tailleur', 'manteau') else .6 if nom == 'blazer' else .8 if nom in PAR_ILE else 1.), (2, .7), (5, .8)):
             q = (z == i) & vu
             if q.any(): s[z == i] = relief(C, q, f)[z == i]
+        if nom == 'torsade': s, r = torsader(s, r, z == 1)
         q = z == 3; main = q & vu & (os_ == 3); moy = C[main].mean(0); pe = np.clip((C / moy) ** .7 * .5, 0, 1); autre = q & (os_ != 3)
         if (autre & vu).any():   # bras, jambes, encolure : sans leurs ombres peintes
             q2 = autre & vu; g = lum(C); fond = flou(np.where(q2, g, 0), 14) / np.maximum(flou(q2, 14), 1e-3); pe[autre] = (np.clip(g / np.maximum(fond, 1e-3), .75, 1.25)[..., None] * .5)[autre]
         s[q] = pe[q]; s = s[k[0], k[1]]; ecrire(srgb(s), f'femme-tenue-{nom}', 82); ecrire(r[k[0], k[1]], f'femme-tenue-{nom}-relief', 80, 768)
-        ecrire(np.stack([flou((z == i)[k[0], k[1]], .8) for i in (1, 2, 3)], -1)[::2, ::2], f'femme-tenue-{nom}-zones', 90); print(nom, 'habit', len(habit), 'gorge', len(gorge), [round(float((z[vu] == i).mean()), 2) for i in (1, 2, 3, 4)])
+        ecrire(np.stack([flou(np.isin(z, i)[k[0], k[1]], .8) for i in ((1, 5), (2, 5), (3,))], -1)[::2, ::2], f'femme-tenue-{nom}-zones', 90); print(nom, 'habit', len(habit), 'gorge', len(gorge), [round(float((z[vu] == i).mean()), 2) for i in (1, 2, 3, 4, 5)])
 if 'corps' in FAIRE: corps_et_mouvements()
 if {'têtes', 'tenues'} & set(FAIRE):
     cou = Cou()

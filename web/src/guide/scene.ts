@@ -684,8 +684,8 @@ export class SceneGuide {
     // l'étape qu'il montre s'éclaire, les autres attendent
     if (this.scene === "etapes") this.choisie = nom?.startsWith("etape") ? (this.cibles.filter((c) => c.colonne)[Number(nom.slice(5))]?.colonne ?? null) : null;
   }
-  levres(texte: string) {
-    this.corps.dire(texte);
+  levres(texte: string, duree?: number) {
+    this.corps.dire(texte, duree);
   }
   mot(caractere: number) {
     this.corps.caler(caractere);

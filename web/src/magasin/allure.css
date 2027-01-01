@@ -6,7 +6,7 @@
 /* homme ou femme : toujours visible, avant tout le reste */
 .magasin-allure .magasin-allure-qui { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; }
 .magasin-allure-qui label > span { justify-content: center; min-height: 48px; font-size: 16.5px; }
-.magasin-allure-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 16px; padding: 4px; border-radius: 14px; background: #e6e1d3; }
+.magasin-allure-pages { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0 16px; padding: 4px; border-radius: 14px; background: #e6e1d3; }
 .magasin-allure-pages button { min-height: 44px; border: 0; border-radius: 11px; background: none; color: #33463b; font: 600 16px var(--font-display); }
 .magasin-allure-pages button[aria-pressed="true"] { background: #fff; color: #14281e; box-shadow: 0 2px 6px rgba(20, 40, 30, 0.16); }
 .magasin-allure-traits { overflow-y: auto; padding: 6px 20px 14px; }
@@ -17,8 +17,26 @@
 .magasin-allure input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .magasin-allure label > span { display: flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 14px; background: #ece7db; font: 600 15px var(--font-display); }
 .magasin-allure input:checked + span { background: #14281e; color: #fff; }
-.magasin-allure [data-couleurs] label > span { width: 44px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(20, 40, 30, 0.25); }
-.magasin-allure [data-couleurs] input:checked + span { box-shadow: 0 0 0 3px #fdfbf5, 0 0 0 6px #1f6b49; }
+/* les couleurs : sept par ligne, la pastille plus petite que l'endroit où l'on touche */
+.magasin-allure [data-couleurs], .magasin-allure-accords { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 2px 0; justify-items: center; }
+.magasin-allure [data-couleurs] legend, .magasin-allure-accords p { float: none; grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; }
+.magasin-allure [data-couleurs] label, .magasin-allure-accords button { display: grid; place-items: center; width: 44px; height: 44px; }
+.magasin-allure [data-couleurs] label > span, .magasin-allure-accords button span { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(20, 40, 30, 0.25); }
+.magasin-allure [data-couleurs] input:checked + span, .magasin-allure-accords button[aria-pressed="true"] span, .magasin-allure .magasin-allure-libre[data-choisie] > span { box-shadow: 0 0 0 2.5px #fdfbf5, 0 0 0 5px #1f6b49; }
+.magasin-allure .magasin-allure-libre > span { background: conic-gradient(#d8453b, #e0a52d, #5f9a4a, #2f8f93, #4560b0, #9a4a9a, #d8453b); }
+.magasin-allure-accords { padding: 14px 0 0; }
+.magasin-allure fieldset[data-couleurs], .magasin-allure fieldset[data-images] { margin-top: 16px; padding-top: 0; }
+.magasin-allure-traits > fieldset:first-child { margin-top: 10px; }
+.magasin-allure-accords p { margin: 0 0 4px; font: 700 15.5px var(--font-display); }
+.magasin-allure-accords p span { margin-left: 8px; font-weight: 500; font-size: 14px; color: #55685d; }
+.magasin-allure-accords button { padding: 0; border: 0; background: none; cursor: pointer; }
+.magasin-allure-accords button span { width: 38px; height: 38px; border-radius: 12px; }
+.magasin-allure-accords button:focus-visible { outline: 3px solid #17a866; border-radius: 14px; }
+/* les tenues : on choisit l'image */
+.magasin-allure [data-images] { display: grid; grid-template-columns: repeat(3, 1fr); }
+.magasin-allure [data-images] legend { float: none; grid-column: 1 / -1; margin-bottom: 2px; }
+.magasin-allure [data-images] label > span { flex-direction: column; justify-content: flex-start; gap: 6px; height: 100%; padding: 8px 6px 9px; font-size: 13.5px; line-height: 1.15; text-align: center; }
+.magasin-allure [data-images] img { width: auto; height: 104px; }
 .magasin-allure input:focus-visible + span { outline: 3px solid #17a866; outline-offset: 7px; }
 .magasin-allure label:has(input:not(:checked)):hover > span { filter: brightness(0.94); }
 .magasin-allure footer { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #e0dac9; }

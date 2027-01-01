@@ -14,7 +14,8 @@ export interface Gain {
  */
 export function gain(actuel: Pick<Product, "eco_cost" | "climate_kg"> | null, p: Pick<Product, "eco_cost" | "climate_kg">): Gain | null {
   if (!actuel?.eco_cost || !p.eco_cost) return null;
-  const pourcent = Math.round((1 - p.eco_cost / actuel.eco_cost) * 100);
+  // jamais « 100 % » : un vêtement a toujours un impact
+  const pourcent = Math.min(99, Math.round((1 - p.eco_cost / actuel.eco_cost) * 100));
   if (pourcent < 5) return null;
   const kg = actuel.climate_kg && p.climate_kg ? actuel.climate_kg - p.climate_kg : 0;
   return { pourcent, kg: kg >= 0.5 ? kg : null };

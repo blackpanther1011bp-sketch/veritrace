@@ -55,7 +55,7 @@ test("le guide entre dans la pièce et présente le vêtement sur son écran", a
   expect((await etat(page)).arrive).toBe(false);
   await passer(page, 6);
   await expect(bulle(page)).toHaveText("Bonjour ! Je vous présente l'impact de votre vêtement.");
-  await expect(bulle(page)).toHaveText("Ce T-shirt a la note D.", { timeout: 15_000 });
+  await expect(bulle(page)).toHaveText("Ce T-shirt a la note D. C'est une note faible.", { timeout: 15_000 });
   // sa main va vers la lettre ; il se tient à gauche, dans l'image, et laisse la place à l'écran
   await expect.poll(async () => { await passer(page, 0.5); return (await etat(page)).montre; }, { intervals: [10] }).toBe("lettre");
   expect((await etat(page)).ouvert).toBe(1);
@@ -189,7 +189,7 @@ test("homme ou femme, et sa tenue : on choisit le guide, et il revient pareil", 
   await expect.poll(async () => (await etat(page)).sexe, { timeout: 60_000 }).toBe("femme");
   await expect(page.getByRole("group", { name: "Barbe" })).toHaveCount(0);
   await page.getByRole("button", { name: "Tenue" }).click();
-  await page.getByRole("radio", { name: "Tailleur" }).check({ force: true });
+  await page.getByRole("radio", { name: "Tailleur pantalon" }).check({ force: true });
   await expect.poll(async () => (await etat(page)).tenue, { timeout: 30_000 }).toBe("tailleur");
   // Échap ferme le panneau, pas le guide
   await page.keyboard.press("Escape");
@@ -216,7 +216,8 @@ test("homme ou femme, et sa tenue : on choisit le guide, et il revient pareil", 
   expect(erreurs).toEqual([]);
 });
 
-test("sa voix : une seule phrase à la fois, jamais deux l'une sur l'autre, et pas de voix métallique", async ({ page }) => {
+test("la voix du téléphone, quand l'enregistrée n'arrive pas : une seule phrase à la fois, jamais deux l'une sur l'autre, et pas de voix métallique", async ({ page }) => {
+  await page.route("**/voix/**", (r) => r.abort());
   await page.addInitScript(() => {
     const suivi = { dites: 0, ensemble: 0, colle: 0, voix: new Set<string>(), hauteurs: new Set<number>() };
     Object.assign(window, { __suivi: suivi });
@@ -268,6 +269,37 @@ test("sa voix : une seule phrase à la fois, jamais deux l'une sur l'autre, et p
     const { dites, ensemble, colle, voix, hauteurs } = (window as unknown as { __suivi: { dites: number; ensemble: number; colle: number; voix: Set<string>; hauteurs: Set<number> } }).__suivi;
     return { dites, ensemble, colle, voix: [...voix], hauteurs: [...hauteurs] };
   });
-  expect(s).toEqual({ dites: s.dites, ensemble: 0, colle: 0, voix: ["Thomas"], hauteurs: [1] });
+  expect(s).toEqual({ dites: s.dites, ensemble: 0, colle: 0, voix: ["Thomas"], hauteurs: [1, 0.9] });
   expect(s.dites).toBeGreaterThan(6);
+});
+
+test("sa voix est enregistrée : la même sur tous les téléphones, sans deux phrases à la fois", async ({ page }) => {
+  await page.addInitScript(() => {
+    const f = window as unknown as { __sons: [number, number][]; __telephone: number };
+    [f.__sons, f.__telephone] = [[], 0];
+    const jouer = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      if (this.buffer && this.buffer.duration > 0.1) f.__sons.push([performance.now() / 1000, this.buffer.duration]);
+      return jouer.apply(this, a);
+    };
+    // un essai sans texte réveille le haut-parleur : seules les phrases comptent
+    speechSynthesis.speak = (u) => void (u.text.trim() && f.__telephone++);
+  });
+  const demandes: string[] = [];
+  page.on("response", (r) => r.url().includes("/voix/") && demandes.push(`${new URL(r.url()).pathname.split("/")[2]} ${r.status()} ${r.headers()["content-type"]}`));
+  const erreurs = await ouvrir(page);
+  await expect.poll(() => demandes.length, { timeout: 30_000 }).toBeGreaterThan(25);
+  await page.waitForTimeout(1500);
+  // une seule demande sans réponse : le nom de la marque de cet essai, qui n'existe pas au registre ; il le saute et dit le reste
+  expect(demandes.filter((d) => d !== "homme 200 audio/mpeg").length).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
+  await expect(page.locator(".guide-ra[data-etape=visite][data-filme]")).toBeVisible();
+  await passer(page, 6);
+  const sons = () => page.evaluate(() => (window as unknown as { __sons: [number, number][] }).__sons);
+  await expect.poll(async () => (await sons()).length, { timeout: 40_000 }).toBeGreaterThan(5);
+  // chaque morceau attend la fin du précédent
+  const s = await sons();
+  for (let i = 1; i < s.length; i++) expect(s[i][0]).toBeGreaterThan(s[i - 1][0] + s[i - 1][1]);
+  expect(await page.evaluate(() => (window as unknown as { __telephone: number }).__telephone)).toBe(0);
+  expect(erreurs).toEqual([]);
 });

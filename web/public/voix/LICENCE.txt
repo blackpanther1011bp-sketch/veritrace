@@ -1,0 +1,10 @@
+Les voix du guide (homme/*.mp3, femme/*.mp3) sont des voix de synthèse, fabriquées pour VeriTrace avec des outils libres.
+
+Synthèse : Piper, https://github.com/rhasspy/piper (licence MIT).
+Voix d'homme : modèle fr_FR-upmc-medium, appris sur les enregistrements « UPMC Pierre » (Université Pierre et Marie Curie, MaryTTS),
+  https://github.com/marytts/upmc-pierre-data — licence Creative Commons Attribution - Partage dans les mêmes conditions 4.0 (CC BY-SA 4.0),
+  https://creativecommons.org/licenses/by-sa/4.0/deed.fr. Les fichiers de homme/ sont proposés sous cette même licence.
+Voix de femme : modèle fr_FR-siwis-medium, appris sur « The SIWIS French Speech Synthesis Database » (Honnet, Lazaridis, Garner, Yamagishi),
+  https://datashare.ed.ac.uk/handle/10283/2353 — licence Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/deed.fr.
+Modifications : textes de VeriTrace, débit ralenti, niveau et clarté réglés, conversion en MP3.
+Fabrication et contrôle : web/scripts/voix-guide.ts et web/scripts/voix-guide.py.

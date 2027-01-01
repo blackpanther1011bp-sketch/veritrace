@@ -118,8 +118,8 @@ export class Corps {
     this.geste = null;
   }
 
-  /** Prépare la bouche pour cette phrase : un mouvement par son, au rythme d'une voix normale. */
-  dire(texte: string) {
+  /** Prépare la bouche pour cette phrase : un mouvement par son, au rythme d'une voix normale, ou sur `duree` secondes. */
+  dire(texte: string, duree?: number) {
     const suite: (typeof this.phrase)["sons"] = [];
     let t = 0;
     for (const m of texte.matchAll(/[\p{L}\p{N}'’-]+|[,;:.!?…]/gu)) {
@@ -136,6 +136,8 @@ export class Corps {
       }
       t += 0.015;
     }
+    const k = duree && t ? duree / t : 1;
+    for (const x of suite) [x.debut, x.duree] = [x.debut * k, x.duree * k];
     this.phrase = { sons: suite, t: 0, i: 0 };
   }
   /** La voix en est à ce caractère : la bouche la rattrape. */
