@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openBackCamera } from "../lib/camera";
 import { track } from "../lib/track";
 import type { Product } from "../lib/types";
 import { fetchAlternatives } from "../lib/api";
-import { gardee } from "../magasin/allure";
+import { garder, gardee, type Allure, type Page } from "../magasin/allure";
+import { PanneauAllure } from "../magasin/PanneauAllure";
 import { Voix } from "../magasin/voix";
 import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
 import { BIENVENUE, choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
@@ -42,6 +43,12 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   const [xr, setXr] = useState(false);
   /** WebXR est ouvert : le téléphone montre la pièce lui-même */
   const [ancre, setAncre] = useState(false);
+  /** homme ou femme, visage, tenue : gardé sur ce téléphone, comme au magasin */
+  const [allure, setAllure] = useState<Allure>(gardee);
+  const [miroir, setMiroir] = useState<Page | null>(null);
+  const [souci, setSouci] = useState<string | null>(null);
+  const panneau = useRef<Page | null>(null);
+  const choisir = useRef<HTMLButtonElement>(null);
   const fermer = useRef(onClose);
   fermer.current = onClose;
 
@@ -100,6 +107,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         guide.current = g;
         (window as unknown as { __guide?: SceneGuide }).__guide = g;
         const v = new Voix();
+        v.sexe = gardee().sexe;
         v.onParle = (oui) => !oui && g.parler(false);
         v.onPhrase = (t) => g.levres(t);
         v.onMot = (c) => g.mot(c);
@@ -110,6 +118,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           if (lettre) dire([lettre]);
         };
         g.onCote = setCote;
+        await g.preparer(moments.current.map((m) => m.scene), product, mieux.current);
+        if (fini) return;
         g.attendre();
         g.tourne(true);
         setEtape("accueil");
@@ -120,7 +130,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     })();
     const taille = () => guide.current?.taille();
     window.addEventListener("resize", taille);
-    const touche = (e: KeyboardEvent) => e.key === "Escape" && fermer.current();
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && (panneau.current ? setMiroir(null) : fermer.current());
     window.addEventListener("keydown", touche);
     // l'écran se verrouille ou on change d'application : il se tait
     const cache = () => document.hidden && voix.current?.taire();
@@ -133,11 +143,36 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       window.clearTimeout(suite.current);
       arrets.current.forEach((f) => f());
       arrets.current = [];
-      voix.current?.taire();
+      voix.current?.fermer();
       guide.current?.fermer();
       guide.current = null;
     };
   }, [product, dire]);
+
+  const changer = (a: Allure) => {
+    setAllure(a);
+    garder(a);
+    setSouci(null);
+    if (voix.current) voix.current.sexe = a.sexe;
+    guide.current?.habiller(a).catch(() => setSouci("Ce choix n'a pas pu se télécharger. Vérifiez la connexion, puis choisissez-le de nouveau."));
+  };
+  // le panneau est ouvert : la caméra montre le guide dans la place qu'il laisse
+  useLayoutEffect(() => {
+    const cadrer = () => {
+      const p = page.current?.querySelector<HTMLElement>(".magasin-allure");
+      const large = !!p && p.offsetWidth < page.current!.clientWidth * 0.8;
+      guide.current?.mirer(miroir, p ? (large ? { x: p.offsetWidth + 18, y: 0 } : { x: 0, y: p.offsetHeight }) : undefined);
+    };
+    const ouvert = panneau.current;
+    panneau.current = miroir;
+    if (etape !== "accueil") return;
+    cadrer();
+    // le panneau se ferme : on revient au bouton qui l'a ouvert
+    if (ouvert && !miroir) choisir.current?.focus();
+    if (!miroir) return;
+    window.addEventListener("resize", cadrer);
+    return () => window.removeEventListener("resize", cadrer);
+  }, [miroir, etape]);
 
   const commencer = (g: SceneGuide) => {
     setEtape("visite");
@@ -177,7 +212,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     }
     if (avecCamera) {
       const capteurs = demanderCapteurs();
-      const flux = openBackCamera();
+      // pour le fond de l'image, c'est assez fin ; plus, et le téléphone ralentit
+      const flux = openBackCamera({ width: 1280, height: 720 });
       await capteurs;
       try {
         const s = await flux;
@@ -280,29 +316,38 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         </p>
       )}
 
-      {etape !== "visite" && (
+      {miroir && etape === "accueil" && <PanneauAllure titre="Votre guide" allure={allure} page={miroir} changer={changer} tourner={setMiroir} fermer={() => setMiroir(null)} erreur={souci} />}
+
+      {etape !== "visite" && !miroir && (
         <section className="guide-accueil">
           <h2 id="guide-titre" ref={titre} tabIndex={-1}>
             {etape === "sol" ? "Cherchez le sol" : "Votre guide vous explique la note"}
           </h2>
-          {etape === "charge" && <p role="status">Il arrive…</p>}
+          {etape === "charge" && <p role="status">Votre guide arrive…</p>}
           {etape === "erreur" && <p role="alert">Le guide n'a pas pu s'ouvrir sur ce téléphone. Le panneau 3D montre les mêmes chiffres.</p>}
           {etape === "sol" && <p role="status">Visez le sol devant vous et bougez doucement le téléphone. Le guide viendra s'y poser.</p>}
-          {etape === "accueil" && <p>Il apparaît dans la pièce, à taille réelle, et vous explique l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
+          {etape === "accueil" && <p>Votre guide apparaît dans la pièce, à taille réelle, et vous explique l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
           {etape === "accueil" && (
             <>
               <button type="button" className="guide-oui" onClick={() => void demarrer(true)}>
                 Ouvrir la caméra
               </button>
-              <button type="button" className="guide-non" onClick={() => void demarrer(false)}>
-                Continuer sans caméra
+              <button type="button" className="guide-non" ref={choisir} onClick={() => setMiroir("visage")}>
+                Choisir votre guide
               </button>
             </>
           )}
           {(etape === "accueil" || etape === "erreur") && (
-            <button type="button" className="guide-lien" onClick={onPanneau}>
-              Voir le panneau 3D
-            </button>
+            <div className="guide-liens">
+              {etape === "accueil" && (
+                <button type="button" className="guide-lien" onClick={() => void demarrer(false)}>
+                  Continuer sans caméra
+                </button>
+              )}
+              <button type="button" className="guide-lien" onClick={onPanneau}>
+                Voir le panneau 3D
+              </button>
+            </div>
           )}
         </section>
       )}

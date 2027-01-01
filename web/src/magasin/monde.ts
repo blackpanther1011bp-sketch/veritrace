@@ -5,7 +5,7 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GRADES } from "../lib/grades";
 import type { Grade } from "../lib/types";
 import type { Allure, Page } from "./allure";
-import { Apparence } from "./apparence";
+import { creer, type Apparence } from "./apparence";
 import { articlesDe, type Article } from "./articles";
 import { auPlusPres, chemin, ecart, glisser, type RayonPlan, type Sol } from "./chemin";
 import { Corps } from "./corps";
@@ -77,6 +77,9 @@ export class Magasin {
   private appoint = new THREE.DirectionalLight(0xfff4e8, 1.15);
   private corps!: Corps;
   private apparence!: Apparence;
+  private sexe = "homme";
+  private gltf!: GLTFLoader;
+  private tour = 0;
   /** devant le miroir : on choisit son allure ; `x` et `y`, la place que prend le panneau, en points */
   private miroir: { page: Page; x: number; y: number } | null = null;
   private decale = { x: 0, y: 0 };
@@ -111,19 +114,21 @@ export class Magasin {
     const m = new Magasin(toile);
     const types = PLAN.rayons.map((r) => articlesDe(r.type));
     const photos = [...new Set(types.flat().map((a) => a.photo))];
-    let [faits, total] = [0, photos.length + 9];
+    let [faits, total] = [0, photos.length + 7];
     const fini = () => progres(++faits / total);
     const gltf = new GLTFLoader();
-    const [salle, avatar, lumiere, beton, chene, tete, relief, poils, ...habits] = await Promise.all([
+    const [salle, guide, lumiere, beton, chene, ...habits] = await Promise.all([
       charger(gltf.loadAsync(fichier("magasin.glb")), fini),
-      charger(gltf.loadAsync(fichier("avatar.glb")), fini),
-      ...["lumiere", "beton", "chene", "avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => charger(image(fichier(`${n}.webp`)), fini)),
+      charger(creer(allure.sexe, gltf, image), fini),
+      ...["lumiere", "beton", "chene"].map((n) => charger(image(fichier(`${n}.webp`)), fini)),
       ...photos.map((n) => charger(image(`/vetements/${n}.webp`), fini)),
-    ] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, Awaited<ReturnType<GLTFLoader["loadAsync"]>>, ...HTMLImageElement[]];
+    ] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, Awaited<ReturnType<typeof creer>>, ...HTMLImageElement[]];
     m.poserSalle(salle.scene, { lumiere, beton, chene });
-    m.apparence = new Apparence(avatar.scene, { tete, relief, poils }, gltf, image);
+    m.gltf = gltf;
+    m.sexe = allure.sexe;
+    m.apparence = guide.apparence;
     await charger(m.apparence.appliquer(allure), fini);
-    m.corps = new Corps(avatar);
+    m.corps = new Corps(guide.modele);
     m.scene.add(m.corps.groupe);
     m.poserVetements(types, new Map(photos.map((n, i) => [n, habits[i]])));
     m.taille();
@@ -568,8 +573,18 @@ export class Magasin {
     return v.z > 1 ? null : { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
   }
   /** Il change d'allure ; rejette si sa tenue n'a pas pu être téléchargée. */
-  habiller(a: Allure): Promise<void> {
-    return this.apparence.appliquer(a);
+  async habiller(a: Allure): Promise<void> {
+    const tour = ++this.tour;
+    if (a.sexe === this.sexe) return this.apparence.appliquer(a);
+    const { modele, apparence } = await creer(a.sexe, this.gltf, image);
+    await apparence.appliquer(a);
+    // entre-temps, un autre choix : c'est lui qui compte
+    if (tour !== this.tour) return;
+    const corps = new Corps(modele);
+    corps.reprendre(this.corps);
+    this.scene.remove(this.corps.groupe);
+    this.scene.add(corps.groupe);
+    [this.corps, this.apparence, this.sexe] = [corps, apparence, a.sexe];
   }
   /** Il s'arrête face à nous et la caméra s'approche : de son visage, ou de toute sa tenue. null : la visite reprend. */
   mirer(page: Page | null, place = { x: 0, y: 0 }) {
@@ -739,7 +754,7 @@ export class Magasin {
     const { cap, haut, recul, face } = this.vue;
     const vers = (de: number, a: number) => de + (a - de) * Math.min(1, dt === 0 ? 1 : dt * 5);
     const m = this.miroir;
-    this.pres.y = vers(this.pres.y, m ? (m.page === "visage" ? 1.665 : 0.98) : YEUX - 0.2 * face);
+    this.pres.y = vers(this.pres.y, m ? (m.page === "visage" ? (this.sexe === "femme" ? 1.6 : 1.665) : 0.98) : YEUX - 0.2 * face);
     this.pres.recul = vers(this.pres.recul, m ? ((m.page === "visage" ? 0.82 : 2.55) * (this.camera.aspect < 1 ? 1.2 : 1)) : (recul + (2.75 - recul) * face) * (this.camera.aspect < 1 ? 1.15 : 1));
     // un peu décalé : l'avatar ne cache pas ce qu'il regarde
     const cote = m ? 0 : 0.42 * (1 - face);

@@ -20,12 +20,12 @@ export interface Plateau {
   libre: [number, number];
 }
 
-/** `demi` : la moitié de la largeur visible à sa distance, en mètres. */
-export function plateau(demi: number, distance: number): Plateau {
+/** `demi` : la moitié de la largeur visible à sa distance, en mètres ; `carrure` : une femme est plus étroite et a le bras plus court, l'écran vient plus près. */
+export function plateau(demi: number, distance: number, carrure = CARRURE): Plateau {
   const bord = Math.min(1.3, Math.max(0.84, demi)) - 0.05;
   // de trois quarts, il est moins large : on le rapproche un peu du milieu
-  const lui = CARRURE - bord + 0.03;
-  const debut = lui + CARRURE + JOUR;
+  const lui = carrure - bord + 0.03;
+  const debut = lui + carrure + JOUR;
   const k = (distance + RECUL) / distance;
   return { lui, ecran: { x: ((debut + bord) / 2) * k, z: -RECUL, l: Math.min(1.9, (bord - debut) * k * 0.95) }, libre: [debut, bord] };
 }

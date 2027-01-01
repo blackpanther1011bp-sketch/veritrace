@@ -128,6 +128,15 @@ test("on personnalise le guide, à la main ou en le lui disant, et il s'en souvi
   await page.getByRole("button", { name: "Entrer dans le magasin" }).click();
   await expect(page.locator("canvas[data-ouvert]")).toBeVisible({ timeout: 60_000 });
   expect(await tenue()).toBe("pull");
+
+  // une femme prend sa place ; « chemise » est aussi dans ses choix à elle
+  await dire(page, "je veux une guide femme");
+  await expect(page.getByRole("radio", { name: "Femme" })).toBeChecked();
+  await expect.poll(tenue, { timeout: 60_000 }).toBe("tshirt");
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await dire(page, "mets-toi une chemise blanche");
+  await expect.poll(tenue, { timeout: 30_000 }).toBe("chemise");
+  expect(await gardee()).toMatchObject({ sexe: "femme", tenueF: "chemise", haut: "blanc", tenue: "pull" });
   expect(erreurs).toEqual([]);
 });
 

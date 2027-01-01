@@ -48,6 +48,8 @@ export class Corps {
     D: { force: 0, cible: new THREE.Vector3(), paume: new THREE.Vector3(0, 1, 0), index: 0 },
     G: { force: 0, cible: new THREE.Vector3(), paume: new THREE.Vector3(0, 1, 0), index: 0 },
   };
+  /** un écran tout près : ses mains restent devant lui. `vers` : sa face ; `relief` : l'épaisseur de ce qui y est accroché à cet endroit ; `force` : de 0, pas d'écran, à 1 */
+  readonly mur = { point: new THREE.Vector3(), vers: new THREE.Vector3(0, 0, 1), relief: (_: THREE.Vector3): number => 0, force: 0 };
   /** le buste se tourne sans bouger les pieds, en radians */
   torsion = 0;
 
@@ -95,11 +97,25 @@ export class Corps {
     }
   }
 
+  /** Un autre corps prend la place de celui-ci : mêmes bras occupés, même phrase, même place. */
+  reprendre(de: Corps) {
+    for (const m of ["D", "G"] as const) Object.assign(this.bras, { [m]: de.bras[m] }), Object.assign(this.montre, { [m]: de.montre[m] });
+    Object.assign(this.mur, de.mur);
+    for (const k of ["vitesse", "cap", "regard", "parle", "aimable", "vif", "penche", "torsion"] as const) Object.assign(this, { [k]: de[k] });
+    this.phrase = de.phrase;
+    this.groupe.position.copy(de.groupe.position);
+  }
+
   /** Un geste, une fois. */
   jouer(nom: Geste) {
     const a = this.clips[nom];
     a.time = 0;
     this.geste = { clip: nom, reste: Math.min(nom === "expliquer" || nom === "reflechir" ? 4 : 9, a.getClip().duration - 0.35), boucle: false };
+  }
+
+  /** Laisse tomber le geste en cours. */
+  calmer() {
+    this.geste = null;
   }
 
   /** Prépare la bouche pour cette phrase : un mouvement par son, au rythme d'une voix normale. */
@@ -160,6 +176,7 @@ export class Corps {
     for (const main of ["D", "G"] as const) {
       if (this.bras[main].tendre > 0.001) this.tendre(main);
       if (this.montre[main].force > 0.001) this.montrer(main);
+      if (this.mur.force > 0.01) this.ecarter(main);
     }
     this.visage(dt);
     this.groupe.updateMatrixWorld(true);
@@ -322,6 +339,35 @@ export class Corps {
     tordre(M, 1);
     [clav, H, A, M].forEach((o, i) => o.quaternion.copy(Q3.copy(avant[i]).slerp(o.quaternion, force)));
     clav.updateMatrixWorld(true);
+  }
+
+  /** De combien ses mains et ses avant-bras sont devant l'écran et ce qui y est accroché, en mètres. Pour les essais. */
+  devantMur(): number {
+    const d = (["R", "L"] as const).flatMap((s) => ["Forearm", "Hand", "Finger12", "Finger22", "Finger42"].map((n) => this.os[`${s}_${n}`].getWorldPosition(new THREE.Vector3())));
+    return Math.min(...d.map((p) => p.clone().sub(this.mur.point).dot(this.mur.vers) - this.mur.relief(p)));
+  }
+  /** Un bras qui passerait à travers l'écran s'en écarte, depuis l'épaule, juste assez. */
+  private ecarter(main: Main) {
+    const { point, vers, relief, force } = this.mur;
+    const s = COTE[main];
+    const H = this.os[`${s}_UpperArm`];
+    for (let i = 0; i < 4; i++) {
+      let manque = 0;
+      // du coude au bout des doigts ; `vers2`, à mi-chemin : l'avant-bras aussi a une épaisseur
+      for (const [nom, vers2, marge] of [["Forearm", "", 0.07], ["Forearm", "Hand", 0.06], ["Hand", "", 0.06], ["Finger12", "", 0.07], ["Finger22", "", 0.07], ["Finger42", "", 0.07], ["Finger02", "", 0.06]] as const) {
+        this.os[`${s}_${nom}`].getWorldPosition(V2);
+        if (vers2) V2.add(this.os[`${s}_${vers2}`].getWorldPosition(V3)).multiplyScalar(0.5);
+        const d = marge + relief(V2) - V3.copy(V2).sub(point).dot(vers);
+        if (d > manque) {
+          manque = d;
+          V1.copy(V2);
+        }
+      }
+      if (manque < 0.002) return;
+      H.getWorldPosition(V4);
+      V2.copy(V1).addScaledVector(vers, manque * force).sub(V4).normalize();
+      this.pivoter(H, Q1.setFromUnitVectors(V1.sub(V4).normalize(), V2));
+    }
   }
 
   private tourner(dt: number) {

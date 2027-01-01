@@ -8,7 +8,7 @@ test.use({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 1, launchOp
 
 interface Essai {
   avancer(dt: number): void;
-  etat(): { scene: string | null; arrive: boolean; montre: string | null; ouvert: number; tete: [number, number]; pos: [number, number, number]; colonnes: { nom: string; x: number; y: number }[] };
+  etat(): { sexe: string; tenue: string; devant: number | null; scene: string | null; arrive: boolean; montre: string | null; ouvert: number; tete: [number, number]; pos: [number, number, number]; colonnes: { nom: string; x: number; y: number }[] };
 }
 type Fenetre = { __guide: Essai; __avancer: (dt: number) => void; __piste: MediaStreamTrack };
 
@@ -178,4 +178,96 @@ test("caméra refusée : il explique quand même ; le panneau 3D reste accessibl
   await page.getByRole("button", { name: /Voir en réalité augmentée/ }).click();
   await page.getByRole("button", { name: "Voir le panneau 3D" }).click({ timeout: 60_000 });
   await expect(page.locator("model-viewer")).toBeVisible({ timeout: 30_000 });
+});
+
+test("homme ou femme, et sa tenue : on choisit le guide, et il revient pareil", async ({ page }) => {
+  const erreurs = await ouvrir(page);
+  await page.getByRole("button", { name: "Choisir votre guide" }).click();
+  await expect(page.getByRole("heading", { name: "Votre guide", exact: true })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Barbe" })).toBeVisible();
+  await page.getByRole("radio", { name: "Femme" }).check({ force: true });
+  await expect.poll(async () => (await etat(page)).sexe, { timeout: 60_000 }).toBe("femme");
+  await expect(page.getByRole("group", { name: "Barbe" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tenue" }).click();
+  await page.getByRole("radio", { name: "Tailleur" }).check({ force: true });
+  await expect.poll(async () => (await etat(page)).tenue, { timeout: 30_000 }).toBe("tailleur");
+  // Échap ferme le panneau, pas le guide
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Choisir votre guide" })).toBeFocused();
+
+  // elle entre et montre le vêtement ; ni sa main ni son bras ne traversent l'écran
+  await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
+  await expect(page.locator(".guide-ra[data-etape=visite][data-filme]")).toBeVisible();
+  await passer(page, 6);
+  await page.getByRole("button", { name: "La note", exact: true }).click();
+  let [vues, moins] = [0, 1];
+  for (let i = 0; i < 40; i++) {
+    await passer(page, 0.3);
+    const { devant } = await etat(page);
+    if (devant !== null) [vues, moins] = [vues + 1, Math.min(moins, devant)];
+  }
+  expect(vues).toBeGreaterThan(10);
+  expect(moins).toBeGreaterThan(0);
+
+  await page.reload();
+  await page.getByRole("button", { name: /Voir en réalité augmentée/ }).click();
+  await expect(page.getByRole("button", { name: "Ouvrir la caméra" })).toBeVisible({ timeout: 60_000 });
+  expect(await etat(page)).toMatchObject({ sexe: "femme", tenue: "tailleur" });
+  expect(erreurs).toEqual([]);
+});
+
+test("sa voix : une seule phrase à la fois, jamais deux l'une sur l'autre, et pas de voix métallique", async ({ page }) => {
+  await page.addInitScript(() => {
+    const suivi = { dites: 0, ensemble: 0, colle: 0, voix: new Set<string>(), hauteurs: new Set<number>() };
+    Object.assign(window, { __suivi: suivi });
+    let [enCours, coupee]: [SpeechSynthesisUtterance | null, number] = [null, -1e9];
+    const voix = [["Jacques", "com.apple.eloquence.fr-FR.Jacques"], ["Thomas", "com.apple.voice.compact.fr-FR.Thomas"]].map(([name, voiceURI]) => ({ name, voiceURI, lang: "fr-FR", default: false, localService: true }));
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { voice = null; lang = ""; rate = 1; pitch = 1; constructor(public text: string) {} } });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => voix,
+        get speaking() { return !!enCours; },
+        pending: false,
+        speak(u: SpeechSynthesisUtterance) {
+          if (!u.text) return;
+          suivi.dites++;
+          if (enCours) suivi.ensemble++;
+          // le téléphone finit de se taire : parler tout de suite ferait entendre les deux
+          if (performance.now() - coupee < 100) suivi.colle++;
+          suivi.voix.add(u.voice?.name ?? "aucune");
+          suivi.hauteurs.add(u.pitch).add(u.rate);
+          enCours = u;
+          setTimeout(() => u.onstart?.(new Event("start") as SpeechSynthesisEvent), 10);
+          setTimeout(() => {
+            if (enCours !== u) return;
+            enCours = null;
+            u.onend?.(new Event("end") as SpeechSynthesisEvent);
+          }, 400);
+        },
+        cancel() {
+          const u = enCours;
+          if (!u) return;
+          [enCours, coupee] = [null, performance.now()];
+          setTimeout(() => u.onerror?.(new Event("error") as SpeechSynthesisErrorEvent), 5);
+        },
+      },
+    });
+  });
+  await ouvrir(page, "refusee");
+  await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
+  await expect(page.locator(".guide-ra[data-etape=visite]")).toBeVisible();
+  await passer(page, 6);
+  await expect(page.getByRole("button", { name: "La note", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  // il parle : on change de partie plusieurs fois de suite
+  for (const nom of ["Le climat", "Les étapes", "La note", "Les étapes"]) {
+    await page.getByRole("button", { name: nom, exact: true }).click();
+    await page.waitForTimeout(700);
+  }
+  await page.waitForTimeout(1500);
+  const s = await page.evaluate(() => {
+    const { dites, ensemble, colle, voix, hauteurs } = (window as unknown as { __suivi: { dites: number; ensemble: number; colle: number; voix: Set<string>; hauteurs: Set<number> } }).__suivi;
+    return { dites, ensemble, colle, voix: [...voix], hauteurs: [...hauteurs] };
+  });
+  expect(s).toEqual({ dites: s.dites, ensemble: 0, colle: 0, voix: ["Thomas"], hauteurs: [1] });
+  expect(s.dites).toBeGreaterThan(6);
 });

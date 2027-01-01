@@ -5,7 +5,7 @@
 import bpy, bmesh, sys, json, math
 from mathutils import Vector
 D, T, P = (x.rstrip('/') for x in sys.argv[1:4])
-TENUES = dict(tshirt=('Male_Adult_09', 'm017'), chemise=('Male_Adult_08', 'm014'), pull=('Male_Adult_02', 'm003'), veste=('a12', 'm007'))
+TENUES = dict(tshirt=('Male_Adult_09', 'm017'), chemise=('Male_Adult_08', 'm014'), pull=('Male_Adult_02', 'm003'), veste=('a12', 'm007'), costume=('Business_Male_02', 'm008'), tunique=('Male_Adult_15', 'm204'))
 def anneau(corps, partie):
     """le bord du cou d'un morceau (head ou body), trié en tournant : place, normale, uv, poids des os"""
     me = corps.data; faces = [p for p in me.polygons if partie in me.materials[p.material_index].name]; n = {}

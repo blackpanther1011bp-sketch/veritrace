@@ -8,6 +8,10 @@ export interface Choix {
   couleur?: string;
 }
 export const CHOIX = {
+  sexe: [
+    { id: "homme", nom: "Homme" },
+    { id: "femme", nom: "Femme" },
+  ],
   peau: [
     { id: "ebene", nom: "Très foncée", couleur: "#38221a" },
     { id: "cacao", nom: "Foncée", couleur: "#5a3a2a" },
@@ -21,6 +25,22 @@ export const CHOIX = {
     { id: "degrade", nom: "Dégradé" },
     { id: "boucles", nom: "Bouclés" },
     { id: "afro", nom: "Afro" },
+  ],
+  coiffureF: [
+    { id: "longs", nom: "Longs" },
+    { id: "carre", nom: "Carré" },
+    { id: "courts", nom: "Courts" },
+    { id: "chignon", nom: "Chignon" },
+    { id: "afro", nom: "Afro" },
+    { id: "voile", nom: "Voile" },
+  ],
+  voile: [
+    { id: "blanc", nom: "Blanc", couleur: "#ece8de" },
+    { id: "sable", nom: "Sable", couleur: "#c7ab84" },
+    { id: "noir", nom: "Noir", couleur: "#232327" },
+    { id: "indigo", nom: "Bleu indigo", couleur: "#3b4f6d" },
+    { id: "sauge", nom: "Vert sauge", couleur: "#7d9777" },
+    { id: "prune", nom: "Prune", couleur: "#6d3550" },
   ],
   cheveux: [
     { id: "noir", nom: "Noirs", couleur: "#1c1512" },
@@ -46,6 +66,15 @@ export const CHOIX = {
     { id: "chemise", nom: "Chemise" },
     { id: "pull", nom: "Pull" },
     { id: "veste", nom: "Veste en jean" },
+    { id: "costume", nom: "Costume" },
+    { id: "tunique", nom: "Tunique longue" },
+  ],
+  tenueF: [
+    { id: "tshirt", nom: "T-shirt et jean" },
+    { id: "chemise", nom: "Chemise et jupe" },
+    { id: "gilet", nom: "Gilet long" },
+    { id: "robe", nom: "Robe" },
+    { id: "tailleur", nom: "Tailleur" },
   ],
   haut: [
     { id: "noir", nom: "Noir", couleur: "#26272a" },
@@ -68,13 +97,19 @@ export const CHOIX = {
 
 export type Trait = keyof typeof CHOIX;
 export type Allure = Record<Trait, string>;
+/** Ce qui se choisit pour ce guide : un homme n'a pas de chignon, une robe n'a pas de pantalon, un voile cache les cheveux. */
+export function aChoisir(t: Trait, a: Allure): boolean {
+  const femme = a.sexe === "femme";
+  const voile = femme && a.coiffureF === "voile";
+  return t === "coiffure" || t === "barbe" || t === "tenue" ? !femme : t === "coiffureF" || t === "tenueF" ? femme : t === "voile" ? voile : t === "cheveux" ? !voile : t === "bas" ? !(femme && a.tenueF === "robe") : true;
+}
 /** Les deux pages du panneau, et ce que la caméra cadre. */
 export type Page = "visage" | "tenue";
 export const PAGES: Record<Page, { nom: string; traits: [Trait, string][] }> = {
-  visage: { nom: "Visage", traits: [["peau", "Peau"], ["coiffure", "Coiffure"], ["cheveux", "Couleur des cheveux"], ["barbe", "Barbe"], ["lunettes", "Lunettes"]] },
-  tenue: { nom: "Tenue", traits: [["tenue", "Vêtement"], ["haut", "Couleur du haut"], ["bas", "Couleur du pantalon"]] },
+  visage: { nom: "Visage", traits: [["peau", "Peau"], ["coiffure", "Coiffure"], ["coiffureF", "Coiffure"], ["cheveux", "Couleur des cheveux"], ["voile", "Couleur du voile"],["barbe", "Barbe"], ["lunettes", "Lunettes"]] },
+  tenue: { nom: "Tenue", traits: [["tenue", "Vêtement"], ["tenueF", "Vêtement"], ["haut", "Couleur du haut"], ["bas", "Couleur du bas"]] },
 };
-export const ALLURE: Allure = { peau: "cacao", coiffure: "boucles", cheveux: "noir", barbe: "bouc", lunettes: "aucune", tenue: "tshirt", haut: "noir", bas: "kaki" };
+export const ALLURE: Allure = { sexe: "homme", peau: "cacao", coiffure: "boucles", coiffureF: "chignon", voile: "sable", cheveux: "noir", barbe: "bouc", lunettes: "aucune", tenue: "tshirt", tenueF: "tshirt", haut: "noir", bas: "kaki" };
 
 export const choix = (trait: Trait, id: string): Choix => (CHOIX[trait] as Choix[]).find((c) => c.id === id) ?? (CHOIX[trait] as Choix[]).find((c) => c.id === ALLURE[trait])!;
 
@@ -105,9 +140,10 @@ export function gardee(): Allure {
   }
 }
 
-/** Une allure au hasard, différente de celle qu'il a. */
+/** Une allure au hasard, différente de celle qu'il a ; un homme reste un homme, une femme une femme. */
 export function auHasard(de: Allure, hasard: () => number = Math.random): Allure {
   const a = Object.fromEntries((Object.keys(CHOIX) as Trait[]).map((t) => [t, CHOIX[t][Math.floor(hasard() * CHOIX[t].length)].id])) as Allure;
+  a.sexe = de.sexe;
   if (JSON.stringify(a) === JSON.stringify(de)) a.haut = CHOIX.haut[(CHOIX.haut.findIndex((c) => c.id === a.haut) + 1) % CHOIX.haut.length].id;
   return a;
 }
@@ -117,6 +153,17 @@ export interface Demande {
   page: Page;
   /** ce qu'il change tout de suite ; vide : il ouvre seulement le panneau */
   change: Partial<Allure>;
+}
+/** Ce que l'on demande à une femme : une chemise, des cheveux courts… se trouvent dans ses propres choix. */
+export function adapter(change: Partial<Allure>, a: Allure): Partial<Allure> {
+  const { coiffure, tenue, ...reste } = change;
+  if ((change.sexe ?? a.sexe) !== "femme") {
+    const { tenueF, coiffureF, ...sien } = change;
+    return tenueF === "tailleur" ? { ...sien, tenue: "costume" } : sien;
+  }
+  const C: Record<string, string> = { ras: "courts", degrade: "courts", boucles: "chignon", afro: "afro" };
+  const T: Record<string, string> = { tshirt: "tshirt", chemise: "chemise", pull: "gilet", veste: "tailleur", costume: "tailleur", tunique: "robe" };
+  return { ...(coiffure && { coiffureF: C[coiffure] }), ...(tenue && { tenueF: T[tenue] }), ...reste };
 }
 const TEINTES: [RegExp, string][] = [[/ noire?s? /, "noir"], [/ (blanc|blanche)s? /, "blanc"], [/ grise?s? /, "gris"], [/ bleue?s? | indigo /, "indigo"], [/ sauge /, "sauge"], [/ verte?s? /, "vert"], [/ rouges? | garance /, "garance"], [/ jaunes? | moutarde /, "moutarde"]];
 const BAS: [RegExp, string][] = [[/ kakis? | verte?s? /, "kaki"], [/ bleue?s? | jeans? /, "bleu"], [/ noire?s? /, "noir"], [/ beiges? /, "beige"], [/ grise?s? /, "gris"]];
@@ -129,6 +176,9 @@ const trouve = (p: string, l: [RegExp, string][]) => l.find(([r]) => r.test(p))?
  */
 export function demandeAllure(p: string): Demande | null {
   const sans = / (enleve|enleves|enlever|retire|retires|retirer|ote|sans|pas de|plus de|rase|raser) /.test(p);
+  const qui = / (?:deviens|sois|(?:transforme|change) toi en|(?:un|une) (?:guide|avatar|personnage)|(?:guide|avatar|personnage)) (?:(?:un|une) )?(homme|femme) /.exec(p)?.[1];
+  if (qui) return { page: "visage", change: { sexe: qui } };
+  if (/ (voile|hijab|foulard) /.test(p)) return { page: "visage", change: sans ? { coiffureF: "longs" } : { coiffureF: "voile" } };
   if (/ lunettes? /.test(p)) return { page: "visage", change: { lunettes: sans ? "aucune" : / soleil | noires? /.test(p) ? "soleil" : / rondes? /.test(p) ? "rondes" : "rectangle" } };
   if (/ (barbe|barbu|moustache|bouc) /.test(p)) return { page: "visage", change: { barbe: sans ? "aucune" : / (bouc|moustache) /.test(p) ? "bouc" : / (courte|petite|naissante|legere|3 jours|trois jours) /.test(p) ? "naissante" : "complete" } };
   if (/ (cheveux|coiffures?|coiffe|afro|crane|degrade) /.test(p)) {
@@ -140,9 +190,9 @@ export function demandeAllure(p: string): Demande | null {
   const surLui = / (habille toi|rhabille toi|habille le|mets toi|met toi|mais toi|change toi|porte|tu portes) /.test(p);
   if (surLui || / (look|ta tenue|de tenue|ton style|de style|tes (vetements|habits)|de (vetements?|habits?)) /.test(p) && / (change|changer|changes|autre|nouveau|nouvelle|choisir|modifie) /.test(p)) {
     const pantalon = / (pantalon|jean|bas) /.test(p) && !/ (veste|t ?shirt|tee shirt|chemise|pull) /.test(p);
-    const tenue = trouve(p, [[/ chemises? /, "chemise"], [/ pulls? | pullover /, "pull"], [/ vestes? /, "veste"], [/ t ?shirts? | tee shirts? /, "tshirt"]]);
+    const tenue = trouve(p, [[/ chemises? /, "chemise"], [/ pulls? | pullover /, "pull"], [/ vestes? /, "veste"], [/ costumes? | costards? | tailleurs? /, "costume"], [/ tuniques? | djellabas? | qamis /, "tunique"], [/ t ?shirts? | tee shirts? /, "tshirt"]]);
     const teinte = trouve(p, pantalon ? BAS : TEINTES);
-    return { page: "tenue", change: { ...(tenue && { tenue }), ...(teinte && (pantalon ? { bas: teinte } : { haut: teinte })) } };
+    return { page: "tenue", change: { ...(/ robes? /.test(p) && { tenueF: "robe" }), ...(tenue && { tenue }), ...(teinte && (pantalon ? { bas: teinte } : { haut: teinte })) } };
   }
   return null;
 }

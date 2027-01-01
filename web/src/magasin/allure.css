@@ -1,0 +1,43 @@
+/* L'allure du guide : le panneau à droite, lui ou elle à gauche. Au magasin et dans la réalité augmentée. */
+.magasin-allure { position: absolute; right: 18px; top: 82px; bottom: 26px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: min(372px, 40vw); border-radius: 24px; background: #fdfbf5; color: #14281e; box-shadow: 0 24px 60px rgba(8, 20, 13, 0.45); overflow: hidden; }
+.magasin-allure header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; }
+.magasin-allure h2 { margin: 0 0 0 4px; font: 700 24px/1.1 var(--font-display); outline: none; }
+.magasin-allure-fin { min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: #1f6b49; color: #fff; font: 700 16px var(--font-display); }
+/* homme ou femme : toujours visible, avant tout le reste */
+.magasin-allure .magasin-allure-qui { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; }
+.magasin-allure-qui label > span { justify-content: center; min-height: 48px; font-size: 16.5px; }
+.magasin-allure-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 16px; padding: 4px; border-radius: 14px; background: #e6e1d3; }
+.magasin-allure-pages button { min-height: 44px; border: 0; border-radius: 11px; background: none; color: #33463b; font: 600 16px var(--font-display); }
+.magasin-allure-pages button[aria-pressed="true"] { background: #fff; color: #14281e; box-shadow: 0 2px 6px rgba(20, 40, 30, 0.16); }
+.magasin-allure-traits { overflow-y: auto; padding: 6px 20px 14px; }
+.magasin-allure fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 14px 0 0; border: 0; min-width: 0; }
+.magasin-allure legend { float: left; width: 100%; padding: 0; font: 700 15.5px var(--font-display); }
+.magasin-allure legend span { margin-left: 8px; font-weight: 500; color: #55685d; }
+.magasin-allure label { position: relative; cursor: pointer; }
+.magasin-allure input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.magasin-allure label > span { display: flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 14px; background: #ece7db; font: 600 15px var(--font-display); }
+.magasin-allure input:checked + span { background: #14281e; color: #fff; }
+.magasin-allure [data-couleurs] label > span { width: 44px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(20, 40, 30, 0.25); }
+.magasin-allure [data-couleurs] input:checked + span { box-shadow: 0 0 0 3px #fdfbf5, 0 0 0 6px #1f6b49; }
+.magasin-allure input:focus-visible + span { outline: 3px solid #17a866; outline-offset: 7px; }
+.magasin-allure label:has(input:not(:checked)):hover > span { filter: brightness(0.94); }
+.magasin-allure footer { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #e0dac9; }
+.magasin-allure footer button { flex: 1; min-height: 44px; border: 0; border-radius: 14px; background: #ece7db; color: #14281e; font: 600 15px var(--font-display); }
+.magasin-allure .magasin-souci { margin: 14px 0 0; padding: 8px 14px; border-radius: 12px; background: #5c2a22; color: #fff; font-size: 14.5px; line-height: 1.35; text-align: center; }
+/* téléphone tenu droit : le panneau en bas, lui ou elle au-dessus */
+@media (max-width: 700px) and (orientation: portrait) {
+  .magasin-allure { inset: auto 0 0; width: auto; height: 56%; border-radius: 24px 24px 0 0; }
+  /* une seule ligne en haut : le titre ne se lit plus qu'à voix haute, la place va aux choix */
+  .magasin-allure header { flex-wrap: nowrap; padding: 12px 16px 8px; }
+  .magasin-allure h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .magasin-allure .magasin-allure-qui { flex: 1; order: -1; }
+  .magasin-allure-qui label > span { min-height: 44px; }
+  .magasin-allure fieldset { padding-top: 11px; }
+  .magasin-allure footer { padding: 8px 16px max(10px, env(safe-area-inset-bottom)); }
+}
+/* téléphone couché : tout le panneau défile */
+@media (max-height: 560px) {
+  .magasin-allure { display: block; top: 12px; bottom: 12px; overflow-y: auto; }
+  .magasin-allure header { position: sticky; top: 0; z-index: 2; background: #fdfbf5; }
+  .magasin-allure-traits { overflow: visible; }
+}

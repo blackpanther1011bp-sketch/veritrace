@@ -1,8 +1,9 @@
-// L'apparence du guide, dessinée : sa peau et ses vêtements prennent la couleur choisie, ses cheveux et sa barbe poussent en
-// couches fines sur la tête, ses lunettes suivent ses mouvements. Une tenue n'est téléchargée que si on la choisit.
+// L'apparence du guide, dessinée : sa peau et ses vêtements prennent la couleur choisie, ses lunettes suivent ses mouvements.
+// Lui : ses cheveux et sa barbe poussent en couches fines sur la tête. Elle : chaque coiffure est une tête toute faite.
+// Une tenue ou une coiffure n'est téléchargée que si on la choisit.
 import * as THREE from "three";
 import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { choix, type Allure } from "./allure";
+import { choix, type Allure, type Trait } from "./allure";
 import { fichier } from "./fichiers";
 
 type Lire = (src: string) => Promise<HTMLImageElement>;
@@ -35,38 +36,209 @@ const BARBES: Record<string, { long: number; plein: number; ombre: number; bouc:
 const COUCHES = { cheveux: 26, barbe: 9 };
 
 const couleur = (c: string | undefined) => new THREE.Color(c ?? "#808080");
+type Modele = Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
 /** Les os d'une tenue sont ceux du guide : mêmes noms, mêmes places au repos. */
 function habiller(m: THREE.SkinnedMesh, os: Map<string, THREE.Bone>): THREE.Skeleton {
   return new THREE.Skeleton(m.skeleton.bones.map((b) => os.get(b.name)!), m.skeleton.boneInverses);
 }
 
-export class Apparence {
+/** Sa couleur, ses tenues, ses lunettes : ce qui est commun à l'homme et à la femme. */
+export abstract class Apparence {
   /** la tenue portée, une fois chargée */
   tenue = "";
-  private tete: THREE.SkinnedMesh;
-  private os = new Map<string, THREE.Bone>();
-  private corps: THREE.SkinnedMesh | null = null;
-  private tenues = new Map<string, Promise<THREE.SkinnedMesh>>();
-  private poils: { cheveux: THREE.SkinnedMesh; barbe: THREE.SkinnedMesh };
+  protected os = new Map<string, THREE.Bone>();
+  /** le maillage du squelette : tout ce qui s'ajoute prend sa place et ses os */
+  protected base: THREE.SkinnedMesh;
+  private morceaux = new Map<string, Promise<THREE.SkinnedMesh>>();
+  private portes = new Map<string, THREE.SkinnedMesh>();
   private lunettes = new Map<string, THREE.Group>();
-  private voulue = "";
-  private u = {
-    cPeau: { value: new THREE.Color() }, cCheveux: { value: new THREE.Color() }, cHaut: { value: new THREE.Color() }, cBas: { value: new THREE.Color() },
+  private voulue = 0;
+  protected u = {
+    cPeau: { value: new THREE.Color() }, cCheveux: { value: new THREE.Color() }, cVoile: { value: new THREE.Color() }, cHaut: { value: new THREE.Color() }, cBas: { value: new THREE.Color() },
     ombre: { value: 0 }, bouc: { value: 0 }, grain: { value: 1 },
   };
+  /** la peau du raccord entre le cou et l'encolure */
+  protected abstract peauDuCou(): THREE.Material;
+  /** ce qu'il faut télécharger pour cette allure, et où le porter */
+  protected abstract voulus(a: Allure): { place: "tenue" | "tete"; nom: string; charger: () => Promise<THREE.SkinnedMesh> }[];
+  /** ce qui change tout de suite */
+  protected abstract teinter(a: Allure): void;
+
+  constructor(scene: THREE.Object3D, protected gltf: GLTFLoader, protected lire: Lire) {
+    let base: THREE.SkinnedMesh | null = null;
+    scene.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh) base = o;
+      if (o instanceof THREE.Bone) this.os.set(o.name, o);
+    });
+    this.base = base!;
+    this.base.frustumCulled = false;
+  }
+
+  protected texture(i: HTMLImageElement, couleur: boolean) {
+    const x = new THREE.Texture(i);
+    if (couleur) x.colorSpace = THREE.SRGBColorSpace;
+    x.flipY = false;
+    x.anisotropy = 4;
+    x.needsUpdate = true;
+    return x;
+  }
+  /** Une matière ordinaire dont la couleur est calculée par `calcul`. */
+  protected matiere(options: THREE.MeshStandardMaterialParameters, uniformes: Record<string, THREE.IUniform>, entete: string, calcul: string) {
+    const m = new THREE.MeshStandardMaterial({ metalness: 0, ...options });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, uniformes);
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${entete}`).replace("#include <map_fragment>", calcul);
+    };
+    m.customProgramCacheKey = () => calcul;
+    return m;
+  }
+
+  /** Trois montures inventées ici, sans marque, accrochées à l'os de la tête. */
+  protected monterLunettes(place: (g: THREE.Group) => void = () => undefined) {
+    const tete = this.os.get("Bip01_Head")!;
+    const i = this.base.skeleton.bones.indexOf(tete);
+    const repos = this.base.skeleton.boneInverses[i];
+    const [ecaille, acier] = [new THREE.MeshStandardMaterial({ color: 0x15120f, roughness: 0.35 }), new THREE.MeshStandardMaterial({ color: 0xb79a5b, metalness: 0.9, roughness: 0.3 })];
+    const contour = (l: number, h: number, r: number) => {
+      const s = new THREE.Shape();
+      s.moveTo(-l + r, -h);
+      s.lineTo(l - r, -h).quadraticCurveTo(l, -h, l, -h + r).lineTo(l, h - r).quadraticCurveTo(l, h, l - r, h).lineTo(-l + r, h).quadraticCurveTo(-l, h, -l, h - r).lineTo(-l, -h + r).quadraticCurveTo(-l, -h, -l + r, -h);
+      return s;
+    };
+    for (const [nom, rond, monture, fil, verre] of [["rectangle", false, ecaille, 0.0032, 0.1], ["rondes", true, acier, 0.0013, 0.1], ["soleil", false, ecaille, 0.0036, 0.93]] as const) {
+      const g = new THREE.Group();
+      const r = nom === "soleil" ? 0.0145 : 0.009;
+      const [l, h, y, z] = [rond ? 0.0235 : nom === "soleil" ? 0.0275 : 0.0265, rond ? 0.0225 : nom === "soleil" ? 0.019 : 0.0172, rond ? 1.6835 : 1.685, 0.1265];
+      const lentille = new THREE.MeshStandardMaterial({ color: nom === "soleil" ? 0x0c0e0d : 0xdfeee8, transparent: true, opacity: verre, roughness: 0.08, metalness: 0.1, depthWrite: false });
+      for (const c of [-1, 1]) {
+        const trou = rond ? new THREE.Shape().absarc(0, 0, l, 0, Math.PI * 2, false) : contour(l, h, r);
+        const bord = rond ? new THREE.Shape().absarc(0, 0, l + fil, 0, Math.PI * 2, false) : contour(l + fil, h + fil, r + 0.002);
+        (bord as THREE.Shape).holes = [new THREE.Path((trou as THREE.Shape).getPoints(24))];
+        const cadre = new THREE.Mesh(new THREE.ExtrudeGeometry(bord as THREE.Shape, { depth: 0.0026, bevelEnabled: false, curveSegments: 24 }), monture);
+        const vitre = new THREE.Mesh(new THREE.ShapeGeometry(trou as THREE.Shape, 24), lentille);
+        vitre.position.z = 0.0013;
+        const oeil = new THREE.Group();
+        oeil.add(cadre, vitre);
+        oeil.position.set(c * 0.0335, y, z);
+        oeil.rotation.set(0.06, c * 0.16, 0);
+        // la branche va du coin du cadre au-dessus de l'oreille
+        const [a, b] = [new THREE.Vector3(c * (0.0335 + (l + fil) * 0.985), y + h * 0.45, z - 0.0035), new THREE.Vector3(c * 0.0865, 1.688, 0.012)];
+        const branche = new THREE.Mesh(new THREE.BoxGeometry(rond ? 0.0014 : 0.0026, rond ? 0.0018 : 0.0052, a.distanceTo(b)), monture);
+        branche.position.copy(a).add(b).multiplyScalar(0.5);
+        branche.lookAt(b);
+        g.add(oeil, branche);
+      }
+      const pont = new THREE.Mesh(new THREE.TorusGeometry(0.0085, rond ? 0.0009 : 0.0016, 8, 16, Math.PI), monture);
+      pont.scale.y = 0.55;
+      pont.position.set(0, y + 0.0035, z + 0.006);
+      g.add(pont);
+      g.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== lentille) o.castShadow = true; });
+      place(g);
+      // posées dans le repère de la tête au repos
+      g.updateMatrix();
+      g.applyMatrix4(repos);
+      g.visible = false;
+      tete.add(g);
+      this.lunettes.set(nom, g);
+    }
+  }
+
+  /** Télécharge un morceau une seule fois ; s'il n'est pas arrivé, il pourra être redemandé. */
+  protected une(nom: string, faire: () => Promise<THREE.SkinnedMesh>): Promise<THREE.SkinnedMesh> {
+    let p = this.morceaux.get(nom);
+    if (!p) {
+      p = faire();
+      p.catch(() => this.morceaux.delete(nom));
+      this.morceaux.set(nom, p);
+    }
+    return p;
+  }
+  /** Un fichier et ses images. */
+  protected async prendre(nom: string, images: string[]): Promise<[Map<string, THREE.SkinnedMesh>, ...HTMLImageElement[]]> {
+    const [glb, ...lues] = await Promise.all([this.gltf.loadAsync(fichier(`${nom}.glb`)), ...images.map((x) => this.lire(fichier(`${nom}${x}.webp`)))] as const) as [Modele, ...HTMLImageElement[]];
+    const m = new Map<string, THREE.SkinnedMesh>();
+    glb.scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) m.set((o.material as THREE.Material).name, o); });
+    return [m, ...lues];
+  }
+  /** Ces morceaux prennent ses os ; le premier porte les autres. */
+  protected monter(morceaux: THREE.SkinnedMesh[]): THREE.SkinnedMesh {
+    const [m] = morceaux;
+    for (const o of morceaux) {
+      o.castShadow = o === m;
+      o.frustumCulled = false;
+      const os = habiller(o, this.os);
+      o.removeFromParent();
+      if (o === m) {
+        o.position.copy(this.base.position);
+        o.quaternion.copy(this.base.quaternion);
+        o.scale.copy(this.base.scale);
+      } else m.add(o);
+      o.bind(os, o.bindMatrix);
+    }
+    return m;
+  }
+  /** Une tenue : haut et bas prennent la couleur choisie, les mains et les bras celle de la peau. */
+  protected async habit(nom: string): Promise<THREE.SkinnedMesh> {
+    const [m, map, relief, zones] = await this.prendre(nom, ["", "-relief", "-zones"]);
+    const [cou, habit] = [m.get("cou"), [...m.values()].find((o) => o !== m.get("cou"))!];
+    const { cPeau, cHaut, cBas, grain } = this.u;
+    habit.material = this.matiere(
+      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86 },
+      { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, grain },
+      "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform float grain;",
+      `vec3 zone=texture2D(tZones,vMapUv).rgb;
+      diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*(vec3(max(0.,1.-zone.r-zone.g-zone.b))+2.*(cHaut*zone.r+cBas*zone.g+cPeau*zone.b));`,
+    );
+    if (!cou) return this.monter([habit]);
+    cou.material = this.peauDuCou();
+    // visible des deux côtés, avec la même lumière
+    const i = [...cou.geometry.index!.array];
+    cou.geometry.setIndex([...i, ...i.reverse()]);
+    return this.monter([habit, cou]);
+  }
+
+  /** Change son apparence. Les couleurs tout de suite ; la tenue quand elle est arrivée, il garde l'autre en attendant. */
+  async appliquer(a: Allure): Promise<void> {
+    const { u } = this;
+    const teinte = (t: Trait) => couleur(choix(t, a[t]).couleur);
+    u.cPeau.value.copy(teinte("peau"));
+    // sous les lampes du magasin, une peau foncée paraît plus sombre et une peau claire trop blanche que sur la pastille ; et le
+    // grain du visage, pris sur une peau foncée, s'adoucit sur une peau claire
+    const clair = THREE.MathUtils.smoothstep(u.cPeau.value.g, 0.03, 0.4);
+    u.cPeau.value.multiplyScalar(1.55 - 0.75 * clair);
+    u.grain.value = 1 - 0.5 * clair;
+    u.cCheveux.value.copy(teinte("cheveux"));
+    u.cVoile.value.copy(teinte("voile"));
+    this.teinter(a);
+    for (const [nom, g] of this.lunettes) g.visible = nom === a.lunettes;
+    const tour = ++this.voulue;
+    const voulus = this.voulus(a);
+    const arrives = await Promise.all(voulus.map((v) => this.une(`${v.place}-${v.nom}`, v.charger)));
+    if (this.voulue !== tour) return;
+    // les couleurs du vêtement changent avec lui, pas avant
+    u.cHaut.value.copy(teinte("haut"));
+    u.cBas.value.copy(teinte("bas"));
+    voulus.forEach(({ place, nom }, i) => {
+      if (place === "tenue") this.tenue = nom;
+      const [avant, m] = [this.portes.get(place), arrives[i]];
+      if (avant === m) return;
+      avant?.removeFromParent();
+      this.base.parent!.add(m);
+      this.portes.set(place, m);
+    });
+  }
+}
+
+class Homme extends Apparence {
+  private poils: { cheveux: THREE.SkinnedMesh; barbe: THREE.SkinnedMesh };
   private coupe = { dessus: { value: 0 }, cotes: { value: 0 }, boucle: { value: 0.005 }, plein: { value: 0 }, pointe: { value: 0.5 }, inegal: { value: 0.4 } };
   private barbe = { dessus: { value: 0 }, cotes: { value: 0 }, boucle: { value: 0.0014 }, plein: { value: 0 }, pointe: { value: 0.5 }, inegal: { value: 0.45 } };
 
-  constructor(scene: THREE.Object3D, images: Record<"tete" | "relief" | "poils", HTMLImageElement>, private gltf: GLTFLoader, private lire: Lire) {
-    let tete: THREE.SkinnedMesh | null = null;
-    scene.traverse((o) => {
-      if (o instanceof THREE.SkinnedMesh) tete = o;
-      if (o instanceof THREE.Bone) this.os.set(o.name, o);
-    });
-    this.tete = tete!;
+  constructor(scene: THREE.Object3D, images: Record<"tete" | "relief" | "poils", HTMLImageElement>, gltf: GLTFLoader, lire: Lire, private couches: typeof COUCHES) {
+    super(scene, gltf, lire);
     const poils = this.texture(images.poils, false);
     const { u } = this;
-    this.tete.material = this.matiere(
+    this.base.material = this.matiere(
       { map: this.texture(images.tete, true), normalMap: this.texture(images.relief, false), roughness: 0.6 },
       { tPoils: { value: poils }, cPeau: u.cPeau, cCheveux: u.cCheveux, ombre: u.ombre, bouc: u.bouc, grain: u.grain },
       "uniform sampler2D tPoils;uniform vec3 cPeau;uniform vec3 cCheveux;uniform float ombre;uniform float bouc;uniform float grain;",
@@ -77,21 +249,12 @@ export class Apparence {
       vec3 matiere=mix(vec3(.5),image.rgb,mix(grain,1.,zone.r));
       diffuseColor.rgb*=mix(matiere,image.rgb,interieur)*mix(2.*mix(cPeau,cCheveux,poil),vec3(1.),interieur);`,
     );
-    this.tete.castShadow = true;
-    this.tete.frustumCulled = false;
+    this.base.castShadow = true;
     const lu = this.pixels(images.poils);
     this.poils = { cheveux: this.pousser(poils, lu, "cheveux"), barbe: this.pousser(poils, lu, "barbe") };
     this.monterLunettes();
   }
 
-  private texture(i: HTMLImageElement, couleur: boolean) {
-    const x = new THREE.Texture(i);
-    if (couleur) x.colorSpace = THREE.SRGBColorSpace;
-    x.flipY = false;
-    x.anisotropy = 4;
-    x.needsUpdate = true;
-    return x;
-  }
   private pixels(i: HTMLImageElement) {
     const c = document.createElement("canvas");
     const n = (c.width = c.height = 256);
@@ -101,20 +264,9 @@ export class Apparence {
     return (u: number, v: number, canal: number) => data[(Math.min(n - 1, Math.max(0, Math.floor(v * n))) * n + Math.min(n - 1, Math.max(0, Math.floor(u * n)))) * 4 + canal] / 255;
   }
 
-  /** Une matière ordinaire dont la couleur est calculée par `calcul`. */
-  private matiere(options: THREE.MeshStandardMaterialParameters, uniformes: Record<string, THREE.IUniform>, entete: string, calcul: string) {
-    const m = new THREE.MeshStandardMaterial({ metalness: 0, ...options });
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniformes);
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${entete}`).replace("#include <map_fragment>", calcul);
-    };
-    m.customProgramCacheKey = () => calcul;
-    return m;
-  }
-
   /** Cheveux et barbe : la peau de la tête, recopiée en couches de plus en plus hautes ; chaque couche ne garde que les mèches. */
-  private pousser(poils: THREE.Texture, lu: ReturnType<Apparence["pixels"]>, sorte: "cheveux" | "barbe") {
-    const g = this.tete.geometry;
+  private pousser(poils: THREE.Texture, lu: ReturnType<Homme["pixels"]>, sorte: "cheveux" | "barbe") {
+    const g = this.base.geometry;
     const [uv, index] = [g.attributes.uv, g.index!];
     const canaux = sorte === "cheveux" ? [0] : [1, 2];
     const couvert = (i: number) => Math.max(...canaux.map((c) => lu(uv.getX(i), uv.getY(i), c))) > 0.02;
@@ -125,7 +277,7 @@ export class Apparence {
     }
     const sommets = [...new Set(faces)];
     const rang = new Map(sommets.map((s, i) => [s, i]));
-    const n = COUCHES[sorte];
+    const n = this.couches[sorte];
     const q = new THREE.BufferGeometry();
     for (const [nom, a] of Object.entries(g.attributes)) {
       const Type = a.array.constructor as new (n: number) => THREE.TypedArray;
@@ -170,113 +322,20 @@ export class Apparence {
     m.customProgramCacheKey = () => sorte;
     const maille = new THREE.SkinnedMesh(q, m);
     maille.frustumCulled = false;
-    this.tete.parent!.add(maille);
-    maille.bind(this.tete.skeleton, this.tete.bindMatrix);
+    this.base.parent!.add(maille);
+    maille.bind(this.base.skeleton, this.base.bindMatrix);
     return maille;
   }
 
-  /** Trois montures inventées ici, sans marque, accrochées à l'os de la tête. */
-  private monterLunettes() {
-    const tete = this.os.get("Bip01_Head")!;
-    const i = this.tete.skeleton.bones.indexOf(tete);
-    const repos = this.tete.skeleton.boneInverses[i];
-    const [ecaille, acier] = [new THREE.MeshStandardMaterial({ color: 0x15120f, roughness: 0.35 }), new THREE.MeshStandardMaterial({ color: 0xb79a5b, metalness: 0.9, roughness: 0.3 })];
-    const contour = (l: number, h: number, r: number) => {
-      const s = new THREE.Shape();
-      s.moveTo(-l + r, -h);
-      s.lineTo(l - r, -h).quadraticCurveTo(l, -h, l, -h + r).lineTo(l, h - r).quadraticCurveTo(l, h, l - r, h).lineTo(-l + r, h).quadraticCurveTo(-l, h, -l, h - r).lineTo(-l, -h + r).quadraticCurveTo(-l, -h, -l + r, -h);
-      return s;
-    };
-    for (const [nom, rond, monture, fil, verre] of [["rectangle", false, ecaille, 0.0032, 0.1], ["rondes", true, acier, 0.0013, 0.1], ["soleil", false, ecaille, 0.0036, 0.93]] as const) {
-      const g = new THREE.Group();
-      const r = nom === "soleil" ? 0.0145 : 0.009;
-      const [l, h, y, z] = [rond ? 0.0235 : nom === "soleil" ? 0.0275 : 0.0265, rond ? 0.0225 : nom === "soleil" ? 0.019 : 0.0172, rond ? 1.6835 : 1.685, 0.1265];
-      const lentille = new THREE.MeshStandardMaterial({ color: nom === "soleil" ? 0x0c0e0d : 0xdfeee8, transparent: true, opacity: verre, roughness: 0.08, metalness: 0.1, depthWrite: false });
-      for (const c of [-1, 1]) {
-        const trou = rond ? new THREE.Shape().absarc(0, 0, l, 0, Math.PI * 2, false) : contour(l, h, r);
-        const bord = rond ? new THREE.Shape().absarc(0, 0, l + fil, 0, Math.PI * 2, false) : contour(l + fil, h + fil, r + 0.002);
-        (bord as THREE.Shape).holes = [new THREE.Path((trou as THREE.Shape).getPoints(24))];
-        const cadre = new THREE.Mesh(new THREE.ExtrudeGeometry(bord as THREE.Shape, { depth: 0.0026, bevelEnabled: false, curveSegments: 24 }), monture);
-        const vitre = new THREE.Mesh(new THREE.ShapeGeometry(trou as THREE.Shape, 24), lentille);
-        vitre.position.z = 0.0013;
-        const oeil = new THREE.Group();
-        oeil.add(cadre, vitre);
-        oeil.position.set(c * 0.0335, y, z);
-        oeil.rotation.set(0.06, c * 0.16, 0);
-        // la branche va du coin du cadre au-dessus de l'oreille
-        const [a, b] = [new THREE.Vector3(c * (0.0335 + (l + fil) * 0.985), y + h * 0.45, z - 0.0035), new THREE.Vector3(c * 0.0865, 1.688, 0.012)];
-        const branche = new THREE.Mesh(new THREE.BoxGeometry(rond ? 0.0014 : 0.0026, rond ? 0.0018 : 0.0052, a.distanceTo(b)), monture);
-        branche.position.copy(a).add(b).multiplyScalar(0.5);
-        branche.lookAt(b);
-        g.add(oeil, branche);
-      }
-      const pont = new THREE.Mesh(new THREE.TorusGeometry(0.0085, rond ? 0.0009 : 0.0016, 8, 16, Math.PI), monture);
-      pont.scale.y = 0.55;
-      pont.position.set(0, y + 0.0035, z + 0.006);
-      g.add(pont);
-      g.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== lentille) o.castShadow = true; });
-      // posées dans le repère de la tête au repos
-      g.applyMatrix4(repos);
-      g.visible = false;
-      tete.add(g);
-      this.lunettes.set(nom, g);
-    }
+  protected peauDuCou() {
+    return this.base.material as THREE.Material;
   }
-
-  private charger(nom: string): Promise<THREE.SkinnedMesh> {
-    let p = this.tenues.get(nom);
-    if (!p) {
-      p = (async () => {
-        const [glb, map, relief, zones] = await Promise.all([this.gltf.loadAsync(fichier(`tenue-${nom}.glb`)), ...["", "-relief", "-zones"].map((x) => this.lire(fichier(`tenue-${nom}${x}.webp`)))] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, HTMLImageElement, HTMLImageElement, HTMLImageElement];
-        const morceaux: THREE.SkinnedMesh[] = [];
-        glb.scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) morceaux.push(o); });
-        // le raccord de peau entre le cou et l'encolure se peint comme la tête
-        const cou = morceaux.find((o) => (o.material as THREE.Material).name === "cou");
-        const m = morceaux.find((o) => o !== cou)!;
-        const { cPeau, cHaut, cBas, grain } = this.u;
-        m.material = this.matiere(
-          { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86 },
-          { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, grain },
-          "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform float grain;",
-          `vec3 zone=texture2D(tZones,vMapUv).rgb;
-          diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,vec3(.5),zone.b*(1.-grain))*(vec3(max(0.,1.-zone.r-zone.g-zone.b))+2.*(cHaut*zone.r+cBas*zone.g+cPeau*zone.b));`,
-        );
-        if (cou) {
-          cou.material = this.tete.material;
-          // visible des deux côtés, avec la même lumière
-          const i = [...cou.geometry.index!.array];
-          cou.geometry.setIndex([...i, ...i.reverse()]);
-        }
-        for (const o of morceaux) {
-          o.castShadow = o === m;
-          o.frustumCulled = false;
-          const os = habiller(o, this.os);
-          o.removeFromParent();
-          o.position.copy(this.tete.position);
-          o.quaternion.copy(this.tete.quaternion);
-          o.scale.copy(this.tete.scale);
-          o.bind(os, o.bindMatrix);
-          if (o === cou) m.add(o);
-        }
-        return m;
-      })();
-      // une tenue qui n'a pas pu être téléchargée pourra être redemandée
-      p.catch(() => this.tenues.delete(nom));
-      this.tenues.set(nom, p);
-    }
-    return p;
+  protected voulus(a: Allure) {
+    const { id } = choix("tenue", a.tenue);
+    return [{ place: "tenue" as const, nom: id, charger: () => this.habit(`tenue-${id}`) }];
   }
-
-  /** Change son apparence. Les couleurs tout de suite ; la tenue quand elle est arrivée, il garde l'autre en attendant. */
-  async appliquer(a: Allure): Promise<void> {
+  protected teinter(a: Allure) {
     const { u, coupe, barbe } = this;
-    u.cPeau.value.copy(couleur(choix("peau", a.peau).couleur));
-    // sous les lampes du magasin, une peau foncée paraît plus sombre et une peau claire trop blanche que sur la pastille ; et le
-    // grain du visage, pris sur une peau foncée, s'adoucit sur une peau claire
-    const clair = THREE.MathUtils.smoothstep(u.cPeau.value.g, 0.03, 0.4);
-    u.cPeau.value.multiplyScalar(1.55 - 0.75 * clair);
-    u.grain.value = 1 - 0.5 * clair;
-    u.cCheveux.value.copy(couleur(choix("cheveux", a.cheveux).couleur));
     const c = COUPES[choix("coiffure", a.coiffure).id];
     for (const k of ["dessus", "cotes", "boucle", "plein", "pointe", "inegal"] as const) coupe[k].value = c[k];
     const b = BARBES[choix("barbe", a.barbe).id];
@@ -284,17 +343,65 @@ export class Apparence {
     barbe.plein.value = b.plein;
     [u.ombre.value, u.bouc.value] = [b.ombre, b.bouc];
     this.poils.barbe.visible = b.long > 0;
-    for (const [nom, g] of this.lunettes) g.visible = nom === a.lunettes;
-    const nom = (this.voulue = choix("tenue", a.tenue).id);
-    const m = await this.charger(nom);
-    if (this.voulue !== nom) return;
-    // les couleurs du vêtement changent avec lui, pas avant
-    u.cHaut.value.copy(couleur(choix("haut", a.haut).couleur));
-    u.cBas.value.copy(couleur(choix("bas", a.bas).couleur));
-    if (this.corps === m) return;
-    this.corps?.removeFromParent();
-    this.tete.parent!.add(m);
-    this.corps = m;
-    this.tenue = nom;
   }
+}
+
+class Femme extends Apparence {
+  private cou: THREE.Material;
+  constructor(scene: THREE.Object3D, gltf: GLTFLoader, lire: Lire) {
+    super(scene, gltf, lire);
+    // un seul triangle, qui ne sert qu'à porter les os
+    this.base.visible = false;
+    this.cou = this.matiere({ roughness: 0.6, vertexColors: true }, { cPeau: this.u.cPeau }, "uniform vec3 cPeau;", "diffuseColor.rgb*=cPeau;");
+    // ses yeux sont plus bas que ceux du guide homme, et moins en avant
+    this.monterLunettes((g) => {
+      g.position.set(0, -0.073 - 1.612 * (0.95 - 1), -0.0635);
+      g.scale.setScalar(0.95);
+    });
+  }
+  protected peauDuCou() {
+    return this.cou;
+  }
+  protected voulus(a: Allure) {
+    const [tenue, tete] = [choix("tenueF", a.tenueF).id, choix("coiffureF", a.coiffureF).id];
+    return [
+      { place: "tenue" as const, nom: tenue, charger: () => this.habit(`femme-tenue-${tenue}`) },
+      { place: "tete" as const, nom: tete, charger: () => this.tete(tete) },
+    ];
+  }
+  protected teinter() {
+    // tout est déjà dans les couleurs communes
+  }
+  /** Le visage et la coiffure, ensemble : la tête, les mèches découpées, les cils, et parfois un bijou. */
+  private async tete(nom: string): Promise<THREE.SkinnedMesh> {
+    const [m, map, relief, zones, decoupe] = await this.prendre(`femme-tete-${nom}`, ["", "-relief", "-zones", "-meches"]);
+    const { cPeau, cCheveux, cVoile, grain } = this.u;
+    m.get("tete")!.material = this.matiere(
+      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.62 },
+      { tZones: { value: this.texture(zones, false) }, cPeau, cCheveux, cVoile, grain },
+      "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cCheveux;uniform vec3 cVoile;uniform float grain;",
+      // les yeux, les dents et les bijoux gardent leur image
+      `vec3 image=texture2D(map,vMapUv).rgb;vec3 zone=texture2D(tZones,vMapUv).rgb;
+      vec3 matiere=mix(mix(2.*cPeau*mix(vec3(.5),image,mix(1.,grain,.6)),2.*cCheveux*image,zone.r),2.*cVoile*image,zone.g);
+      diffuseColor.rgb*=mix(matiere,image,zone.b);`,
+    );
+    const meches = this.texture(decoupe, true);
+    const coupee = (teinte: string, uniformes: Record<string, THREE.IUniform>, options: THREE.MeshStandardMaterialParameters = {}) =>
+      this.matiere({ map: meches, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, ...options }, uniformes, Object.keys(uniformes).map((k) => `uniform vec3 ${k};`).join(""), `vec4 image=texture2D(map,vMapUv);diffuseColor.a*=image.a;diffuseColor.rgb*=${teinte};`);
+    const pose = (quoi: string, matiere: THREE.Material) => m.has(quoi) && (m.get(quoi)!.material = matiere);
+    pose("meches", nom === "voile" ? coupee("2.*cVoile*image.rgb", { cVoile }) : coupee("1.7*cCheveux*image.rgb", { cCheveux }));
+    pose("cils", coupee("vec3(.012,.009,.007)", {}));
+    pose("bijou", coupee("vec3(.75,.52,.2)", {}, { metalness: 0.6, roughness: 0.35 }));
+    return this.monter([m.get("tete")!, ...[...m].filter(([n]) => n !== "tete").map(([, o]) => o)]);
+  }
+}
+
+/** Le squelette, ses mouvements et son apparence : lui ou elle. `couches` : la finesse de ses cheveux à lui. */
+export async function creer(sexe: string, gltf: GLTFLoader, lire: Lire, couches = COUCHES): Promise<{ modele: Modele; apparence: Apparence }> {
+  if (sexe === "femme") {
+    const modele = await gltf.loadAsync(fichier("femme.glb"));
+    return { modele, apparence: new Femme(modele.scene, gltf, lire) };
+  }
+  const [modele, tete, relief, poils] = await Promise.all([gltf.loadAsync(fichier("avatar.glb")), ...["avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => lire(fichier(`${n}.webp`)))] as const) as [Modele, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  return { modele, apparence: new Homme(modele.scene, { tete, relief, poils }, gltf, lire, couches) };
 }

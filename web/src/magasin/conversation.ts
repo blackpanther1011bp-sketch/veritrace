@@ -198,7 +198,7 @@ export class Conversation {
     window.clearTimeout(this.patience);
     this.onChange = () => undefined;
     this.oreille.fermer();
-    this.voix.taire();
+    this.voix.fermer();
   }
   private changer(e: Partial<EtatParole>) {
     this.etat = { ...this.etat, ...e };

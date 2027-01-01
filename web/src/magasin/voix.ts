@@ -1,19 +1,20 @@
 // Parler et écouter, avec ce que le navigateur sait faire : gratuit, sans serveur à nous. L'avatar lit ses réponses à voix
 // haute ; le micro ne s'ouvre que si l'on appuie sur « Parler ».
 import { pourVoix } from "./parole";
-
-/** Une voix d'homme en français si l'appareil en a une, sinon une voix française. */
-function choisirVoix(): SpeechSynthesisVoice | null {
-  const fr = (window.speechSynthesis?.getVoices() ?? []).filter((v) => v.lang.toLowerCase().startsWith("fr"));
-  const homme = /henri|r[ée]my|paul|claude|thomas|nicolas|antoine|alain|g[ée]rard|jacques|maurice|yves|lucien/i;
-  const note = (v: SpeechSynthesisVoice) => (homme.test(v.name) ? 4 : 0) + (/natural|premium|enhanced|am[ée]lior/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase() === "fr-fr" ? 1 : 0);
-  return fr.sort((a, b) => note(b) - note(a))[0] ?? null;
-}
+import { laquelle } from "./timbre";
 
 export class Voix {
   muette = false;
   private file: { texte: string; debut: () => void; fin: () => void }[] = [];
   private enCours: { fin: () => void; minuteur: number } | null = null;
+  /** la voix d'avant vient d'être coupée : le téléphone met un instant à se taire vraiment */
+  private coupee = 0;
+  /** une autre page de l'application, restée ouverte ailleurs, parle : une seule voix à la fois */
+  private canal = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("vt_voix");
+  /** la phrase en train d'être dite */
+  dite: SpeechSynthesisUtterance | null = null;
+  /** la voix d'un homme ou d'une femme, comme le guide */
+  sexe = "homme";
   /** ce qui se passe quand il commence et quand il a tout dit */
   onParle: (oui: boolean) => void = () => undefined;
   /** il commence cette phrase, puis il en est à ce caractère : les lèvres suivent */
@@ -23,6 +24,12 @@ export class Voix {
   constructor() {
     // certaines voix n'arrivent qu'après un premier appel
     window.speechSynthesis?.getVoices();
+    if (this.canal) this.canal.onmessage = () => this.taire();
+  }
+  /** La page se ferme : plus rien ne parle, et elle n'écoute plus les autres. */
+  fermer() {
+    this.taire();
+    this.canal?.close();
   }
   /** À appeler pendant un clic : sans cela, certains téléphones refusent de parler ensuite. */
   reveiller() {
@@ -39,7 +46,9 @@ export class Voix {
     const c = this.enCours;
     this.enCours = null;
     if (c) window.clearTimeout(c.minuteur);
-    window.speechSynthesis?.cancel();
+    const s = window.speechSynthesis;
+    if (s?.speaking || s?.pending) this.coupee = performance.now();
+    s?.cancel();
     if (c) this.onParle(false);
   }
   private suivant() {
@@ -48,7 +57,8 @@ export class Voix {
     const lu = pourVoix(x.texte);
     // sans voix, on laisse le temps de lire la bulle
     const duree = 900 + lu.split(" ").length * 330;
-    const voix = this.muette ? null : choisirVoix();
+    const choisie = this.muette ? null : laquelle(window.speechSynthesis?.getVoices() ?? [], this.sexe);
+    const voix = choisie?.voix;
     let clos = false;
     const fin = () => {
       if (clos) return;
@@ -74,22 +84,32 @@ export class Voix {
       this.enCours.minuteur = window.setTimeout(fin, duree);
       this.onPhrase(lu);
     };
-    // une phrase à la fois : les longs textes sont parfois coupés par le navigateur
+    // une phrase après l'autre, jamais deux en attente : les longs textes sont parfois coupés, et deux phrases en file se
+    // chevauchent sur certains téléphones
     const phrases = lu.match(/[^.!?…]+[.!?…]*/g) ?? [lu];
-    phrases.forEach((p, i) => {
-      const u = new SpeechSynthesisUtterance(p.trim());
+    const prononcer = (i: number) => {
+      if (clos || this.enCours?.fin !== fin) return;
+      const p = phrases[i].trim();
+      const u = new SpeechSynthesisUtterance(p);
       u.voice = voix;
       u.lang = voix.lang;
-      u.rate = 1.06;
-      u.pitch = 0.96;
+      // à sa vitesse et à sa hauteur d'origine : les changer la fait résonner
+      u.rate = 1;
+      u.pitch = choisie!.accord ? 1 : this.sexe === "femme" ? 1.25 : 0.8;
       u.onstart = () => {
         entendue = true;
-        this.onPhrase(p.trim());
+        if (this.enCours?.fin === fin) this.onPhrase(p);
       };
-      u.onboundary = (e) => e.name === "word" && this.onMot(e.charIndex);
-      if (i === phrases.length - 1) u.onend = u.onerror = finie;
+      u.onboundary = (e) => e.name === "word" && this.enCours?.fin === fin && this.onMot(e.charIndex);
+      u.onend = u.onerror = () => (i + 1 < phrases.length ? prononcer(i + 1) : finie());
+      // gardée en vie : sinon certains navigateurs l'oublient avant la fin
+      this.dite = u;
       window.speechSynthesis.speak(u);
-    });
+    };
+    this.canal?.postMessage("");
+    const attendre = 160 - (performance.now() - this.coupee);
+    if (attendre > 0) window.setTimeout(() => prononcer(0), attendre);
+    else prononcer(0);
   }
 }
 

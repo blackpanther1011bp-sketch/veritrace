@@ -5,7 +5,7 @@ import { fetchProduct } from "../lib/api";
 import { gain } from "../lib/gain";
 import { navigate } from "../lib/router";
 import { reloadForNewVersion, versionDepassee } from "../lib/version";
-import { garder, gardee, type Allure, type Page } from "../magasin/allure";
+import { adapter, garder, gardee, type Allure, type Page } from "../magasin/allure";
 import type { Article } from "../magasin/articles";
 import { SILENCE, type Conversation, type EtatParole } from "../magasin/conversation";
 import type { Etat, Magasin, Main } from "../magasin/monde";
@@ -219,9 +219,10 @@ export default function MagasinScreen() {
       m.onEtat = setEtat;
       const c = new Conversation(m, setParole);
       conversation.current = c;
+      c.voix.sexe = gardee().sexe;
       c.onAllure = ({ page, change }) => {
         setMiroir(page);
-        if (Object.keys(change).length) changer.current({ ...gardee(), ...change });
+        if (Object.keys(change).length) changer.current({ ...gardee(), ...adapter(change, gardee()) });
       };
       aFermer.push(() => c.fermer());
       // lu par les essais automatiques (e2e/magasin.spec.ts)
@@ -370,6 +371,7 @@ export default function MagasinScreen() {
     setAllure(a);
     garder(a);
     setSouci(null);
+    if (conversation.current) conversation.current.voix.sexe = a.sexe;
     magasin.current?.habiller(a).catch(async () => (await versionDepassee()) && reprendre() ? undefined : setSouci("Cette tenue n'a pas pu se télécharger. Vérifie ta connexion, puis choisis-la de nouveau."));
   };
   changer.current = changerAllure;

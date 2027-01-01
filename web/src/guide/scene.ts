@@ -7,20 +7,21 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GRADE_COLOR, GRADES, LEVEL_COLOR } from "../lib/grades";
 import { PHOTOS, teintes } from "../lib/teintes";
 import type { Grade, Product } from "../lib/types";
-import type { Allure } from "../magasin/allure";
-import { Apparence } from "../magasin/apparence";
+import type { Allure, Page } from "../magasin/allure";
+import { creer, type Apparence } from "../magasin/apparence";
 import { gain } from "../lib/gain";
 import { ecart } from "../magasin/chemin";
 import { Corps } from "../magasin/corps";
 import { etiquette } from "../magasin/dessins";
-import { fichier, lireImage } from "../magasin/fichiers";
+import { lireImage } from "../magasin/fichiers";
 import { cintre, gonfler, NOEUD } from "../magasin/habits";
 import type { Geste, Main } from "../magasin/parole";
 import { construireBoule } from "./boule";
 import { cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
-import { ECRAN, placerBoule, plateau, RETRAIT } from "./plateau";
+import { CARRURE, ECRAN, placerBoule, plateau, RETRAIT } from "./plateau";
 import { angleVertical, cadrer, HAUTEUR, lacet } from "./regard";
+import { Rythme } from "./rythme";
 
 const VITESSE = 1.25;
 /** hauteur d'une photo de vêtement entière, en mètres, comme au magasin */
@@ -29,6 +30,9 @@ const HAUT: Record<string, number> = { "T-shirt": 1.1, Chemise: 1.16, Pull: 1.12
 const PROFIL = 0.74;
 /** le buste finit le mouvement : vers l'écran quand il le touche, vers nous quand il nous parle */
 const BUSTE = { ecran: 0.24, nous: -0.24 };
+
+/** ses cheveux et sa barbe en moins de couches qu'au magasin : ici, on est à trois mètres et le téléphone filme en même temps */
+const CHEVEUX = { cheveux: 14, barbe: 5 };
 
 interface Anime {
   objet: THREE.Object3D;
@@ -55,8 +59,8 @@ interface Repere {
 /** Un mouvement des mains, calculé : ouvrir l'écran, le balayer, écarter les mains. Places dans le repère du lieu. */
 interface Elan {
   mains: { main: Main; de: THREE.Vector3; a: THREE.Vector3; paume: THREE.Vector3 }[];
-  /** les places sont dans son repère à lui : x vers sa gauche, z devant lui */
-  alui?: boolean;
+  /** les places sont dans son repère à lui : x vers sa gauche, z devant lui ; son buste se tourne d'autant */
+  alui?: number;
   age: number;
   /** le temps de lever la main */
   debut: number;
@@ -65,17 +69,23 @@ interface Elan {
 /** Un vêtement suspendu, que le doigt fait tourner. */
 interface Suspendu {
   objet: THREE.Object3D;
+  /** sa hauteur, en mètres */
+  haut: number;
   angle: number;
   elan: number;
 }
 /** à partir de là, sa main est sur ce qu'il touche */
 const CONTACT = 0.75;
 
+const [DEVANT, ICI, Q] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion()];
 const rebond = (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
 const doux = (t: number) => t * t * (3 - 2 * t);
 
 export class SceneGuide {
-  readonly mesure = { images: 0, duree: 0 };
+  readonly mesure = { images: 0 };
+  /** points par pixel : baisse si le téléphone ne suit pas */
+  private finesse = 2;
+  private rythme = new Rythme();
   /** une étape touchée */
   onColonne: (c: Colonne) => void = () => undefined;
   /** la lettre touchée */
@@ -97,6 +107,15 @@ export class SceneGuide {
   private appoint = new THREE.DirectionalLight(0xfff4e8, 1.15);
   private corps!: Corps;
   private apparence!: Apparence;
+  private sexe = "";
+  /** on prépare les scènes : les calculs faits sont gardés */
+  private repetition = false;
+  /** les photos déjà gonflées en vêtements */
+  private habits = new Map<string, { carte: THREE.Texture; forme: THREE.BufferGeometry }>();
+  private miroir: { page: Page; x: number; y: number } | null = null;
+  /** où va la caméra du miroir ; `proche` : elle y est tout de suite */
+  private vers: { oeil: THREE.Vector3; proche: boolean } | null = null;
+  private tour = 0;
   private gltf = new GLTFLoader();
 
   /** l'endroit choisi dans la pièce ; +z y regarde vers nous */
@@ -145,7 +164,8 @@ export class SceneGuide {
 
   private regardVoulu: THREE.Quaternion | null = null;
   private video: { l: number; h: number } | null = null;
-  private lumiere = { voulue: 1, ici: 1 };
+  /** sans image de la pièce, le fond est sombre : on l'éclaire un peu plus */
+  private lumiere = { voulue: 1.3, ici: 1.3 };
   private temps = 0;
   private avant = 0;
   private cote: "gauche" | "droite" | null = null;
@@ -157,19 +177,68 @@ export class SceneGuide {
   static async ouvrir(toileDom: HTMLCanvasElement, allure: Allure): Promise<SceneGuide> {
     await document.fonts.load('700 100px "IBM Plex Sans"');
     const s = new SceneGuide(toileDom);
-    const [avatar, tete, relief, poils] = await Promise.all([s.gltf.loadAsync(fichier("avatar.glb")), ...["avatar-tete", "avatar-tete-relief", "avatar-poils"].map((n) => lireImage(fichier(`${n}.webp`)))] as const) as [Awaited<ReturnType<GLTFLoader["loadAsync"]>>, HTMLImageElement, HTMLImageElement, HTMLImageElement];
-    s.apparence = new Apparence(avatar.scene, { tete, relief, poils }, s.gltf, lireImage);
-    await s.apparence.appliquer(allure);
-    s.corps = new Corps(avatar);
-    s.corps.vif = true;
-    // l'image est transparente : un bord de cheveu à moitié couvert laisserait voir la pièce à travers la tête
-    s.corps.groupe.traverse((o) => {
-      if (o instanceof THREE.Mesh) (o.material as THREE.Material).alphaToCoverage = false;
-    });
-    s.monde.add(s.corps.groupe);
+    await s.habiller(allure);
+    s.corps.mur.relief = (p) => s.epaisseur(p);
     s.taille();
     s.placer(0);
     return s;
+  }
+
+  /** Il ou elle change d'allure ; rejette si un fichier n'a pas pu être téléchargé : l'allure d'avant reste. */
+  async habiller(a: Allure): Promise<void> {
+    const tour = ++this.tour;
+    if (a.sexe === this.sexe) return this.apparence.appliquer(a);
+    const { modele, apparence } = await creer(a.sexe, this.gltf, lireImage, CHEVEUX);
+    await apparence.appliquer(a);
+    // entre-temps, un autre choix : c'est lui qui compte
+    if (tour !== this.tour) return;
+    const corps = new Corps(modele);
+    corps.vif = true;
+    // l'image est transparente : un bord de cheveu à moitié couvert laisserait voir la pièce à travers la tête
+    corps.groupe.traverse((o) => {
+      if (o instanceof THREE.Mesh) (o.material as THREE.Material).alphaToCoverage = false;
+    });
+    // prêt à être dessiné : l'image ne s'arrête pas quand il apparaît
+    await this.rendu.compileAsync(corps.groupe, this.camera, this.monde).catch(() => undefined);
+    if (tour !== this.tour) return;
+    if (this.corps) {
+      corps.reprendre(this.corps);
+      this.corps.groupe.removeFromParent();
+    }
+    this.monde.add(corps.groupe);
+    const change = !!this.corps;
+    [this.corps, this.apparence, this.sexe] = [corps, apparence, a.sexe];
+    if (!change) return;
+    // le nouveau venu salue ; l'écran se remet à portée de sa main
+    if (this.miroir?.page === "tenue") corps.jouer("saluer");
+    this.taille();
+  }
+  /** Avant la visite, la caméra s'approche de son visage ou montre toute sa tenue, dans la place que laisse le panneau ; null : elle revient. */
+  mirer(page: Page | null, place = { x: 0, y: 0 }) {
+    // de près, une main qui salue cacherait le visage
+    if (page && !this.miroir) this.corps.calmer();
+    this.miroir = page && { page, ...place };
+    if (!page) {
+      this.vers = null;
+      this.camera.position.set(0, HAUTEUR, 0);
+      this.camera.rotation.set(0, 0, 0);
+      this.tournee = false;
+    }
+    this.taille();
+  }
+  /** Cadre le miroir : ce qu'on regarde tient dans la place libre, au-dessus du panneau ou à côté. */
+  private cadrerMiroir(l: number, h: number) {
+    const { page, x, y } = this.miroir!;
+    const femme = this.sexe === "femme";
+    const [milieu, haut, large] = page === "visage" ? [femme ? 1.6 : 1.68, 0.46, 0.42] : [femme ? 0.89 : 0.94, femme ? 2 : 2.1, 1.1];
+    const [libreL, libreH] = [l - x, h - y - 64];
+    this.camera.fov = 26;
+    const t = Math.tan(THREE.MathUtils.degToRad(13));
+    const d = Math.max((haut * h) / libreH, (large * h) / libreL) / (2 * t);
+    this.camera.setViewOffset(l, h, x / 2, y / 2 - 32, l, h);
+    this.camera.updateProjectionMatrix();
+    const devant = new THREE.Vector3(Math.sin(this.sens), 0, Math.cos(this.sens));
+    this.vers = { oeil: this.pos.clone().addScaledVector(devant, d).setY(milieu), proche: !this.vers };
   }
 
   private constructor(private dom: HTMLCanvasElement) {
@@ -178,6 +247,8 @@ export class SceneGuide {
     this.rendu.toneMapping = THREE.ACESFilmicToneMapping;
     this.rendu.toneMappingExposure = 0.6;
     this.rendu.shadowMap.enabled = true;
+    this.rendu.shadowMap.autoUpdate = false;
+    this.rendu.shadowMap.needsUpdate = true;
     this.rendu.shadowMap.type = THREE.PCFShadowMap;
     this.soleil.castShadow = true;
     this.soleil.shadow.mapSize.set(1024, 1024);
@@ -207,6 +278,9 @@ export class SceneGuide {
   }
 
   // ── où il est ───────────────────────────────────────────────────────────────────────────────────────────────────
+  private get carrure() {
+    return this.sexe === "femme" ? 0.22 : CARRURE;
+  }
   /** Choisit sa place devant nous. */
   private placer(vers: number) {
     const direction = vers + (this.session ? 0 : this.biais);
@@ -303,7 +377,7 @@ export class SceneGuide {
     if (scene === "climat" && fiche.climate_kg) {
       for (const q of this.feuillets) q.but = 0;
       // les mains partent l'une contre l'autre et s'écartent : la boule grandit entre elles
-      this.elan = { age: 0, debut: 0.45, duree: 1.15, alui: true, mains: [{ main: "G", de: v(0.08, 1.2, 0.4), a: v(0.36, 1.27, 0.38), paume: v(-1, 0.1, 0) }, { main: "D", de: v(-0.08, 1.2, 0.4), a: v(-0.36, 1.27, 0.38), paume: v(1, 0.1, 0) }] };
+      this.elan = { age: 0, debut: 0.45, duree: 1.15, alui: -0.12, mains: [{ main: "G", de: v(0.08, 1.2, 0.4), a: v(0.36, 1.27, 0.38), paume: v(-1, 0.1, 0) }, { main: "D", de: v(-0.08, 1.2, 0.4), a: v(-0.36, 1.27, 0.38), paume: v(1, 0.1, 0) }] };
       return this.boule(fiche.climate_kg);
     }
     const vitre = this.dresser();
@@ -316,7 +390,8 @@ export class SceneGuide {
       g.position.x = 0.5 * sens * vitre.l;
       const [loin, pres] = [v(epaule + 0.64, 1.4, -0.06), v(epaule + 0.32, 1.38, 0.1)];
       if (!seul) this.elan = { age: 0, debut: 0.4, duree: 0.5, mains: [{ main: "G", de: sens > 0 ? loin : pres, a: sens > 0 ? pres : loin, paume: v(-0.6 * sens, 0.1, -0.8) }] };
-    } else this.elan = { age: 0, debut: 0.45, duree: 0.85, mains: [{ main: "G", de: v(epaule + 0.42, 1, 0), a: v(epaule + 0.44, 1.84, -0.04), paume: v(0.1, 1, 0.3) }] };
+      // l'écran fermé, il l'ouvre : tourné vers lui, la main devant la taille, paume vers le haut, et il la lève
+    } else this.elan = { age: 0, debut: 0.55, duree: 0.95, alui: 0.16, mains: [{ main: "G", de: v(0.13, 1, 0.37), a: v(0.24, 1.47, 0.42), paume: v(0.15, 1, -0.1) }] };
     const { l } = vitre;
     if (scene === "note") this.note(g, l, fiche, couleurs[0].nom);
     else if (scene === "etapes") this.etapes(g, l, colonnes(fiche));
@@ -394,11 +469,17 @@ export class SceneGuide {
     if (!this.photos.has(src)) this.photos.set(src, lireImage(src));
     const photo = await this.photos.get(src)!.catch(() => null);
     if (!photo || this.montrant !== pour) return;
-    const m = new THREE.Texture(photo);
-    m.colorSpace = THREE.SRGBColorSpace;
-    m.anisotropy = 8;
-    m.needsUpdate = true;
-    const tissu = new THREE.Mesh(gonfler(photo, p.category, haut), new THREE.MeshStandardMaterial({ map: m, alphaTest: 0.5, roughness: 0.95 }));
+    const cle = `${src} ${haut}`;
+    if (!this.habits.has(cle)) {
+      const carte = new THREE.Texture(photo);
+      carte.colorSpace = THREE.SRGBColorSpace;
+      carte.anisotropy = 4;
+      carte.needsUpdate = true;
+      this.habits.set(cle, { carte, forme: gonfler(photo, p.category, haut) });
+    }
+    const { carte: m, forme } = this.habits.get(cle)!;
+    const tissu = new THREE.Mesh(forme, new THREE.MeshStandardMaterial({ map: m, alphaTest: 0.5, roughness: 0.95 }));
+    tissu.userData.garde = true;
     tissu.castShadow = true;
     const support = cintre(!!sorte.pinces, haut);
     const carte = new THREE.Mesh(new THREE.PlaneGeometry(0.136 * haut, 0.204 * haut), new THREE.MeshBasicMaterial({ map: etiquette(p.global_grade), alphaTest: 0.5, color: 0xf2efe8, toneMapped: false }));
@@ -408,7 +489,7 @@ export class SceneGuide {
     const clou = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.004, 8, 32), new THREE.MeshBasicMaterial({ color: LUEUR, toneMapped: false }));
     const g = new THREE.Group();
     g.add(tissu, new THREE.Mesh(support.acier, new THREE.MeshStandardMaterial({ color: 0xb9b4a6, metalness: 0.85, roughness: 0.35 })), new THREE.Mesh(support.bois, new THREE.MeshStandardMaterial({ color: 0xb98250, roughness: 0.6 })), carte, clou);
-    const tourne: Suspendu = { objet: g, angle: 0, elan: 0 };
+    const tourne: Suspendu = { objet: g, haut, angle: 0, elan: 0 };
     this.suspendus.push(tourne);
     const prise = new THREE.Mesh(new THREE.PlaneGeometry(0.6 * haut, 0.92 * haut), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
     prise.position.y = -0.46 * haut;
@@ -722,9 +803,10 @@ export class SceneGuide {
   taille() {
     const { clientWidth: l, clientHeight: h } = this.dom;
     if (!l || !h || this.session) return;
-    this.rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.rendu.setPixelRatio(Math.min(window.devicePixelRatio, this.finesse));
     this.rendu.setSize(l, h, false);
     this.camera.aspect = l / h;
+    if (this.miroir) return this.cadrerMiroir(l, h);
     this.camera.fov = this.video ? angleVertical(this.video, { l, h }) : l < h ? 62 : 46;
     this.camera.updateProjectionMatrix();
     const haut = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
@@ -742,7 +824,7 @@ export class SceneGuide {
     else this.camera.clearViewOffset();
     this.demi = demi * libre;
     const avant = this.plan.ecran.l;
-    this.plan = plateau(this.demi * this.distance, this.distance);
+    this.plan = plateau(this.demi * this.distance, this.distance, this.carrure);
     // le téléphone a tourné : tout reprend sa place
     if (this.montrant && Math.abs(this.plan.ecran.l - avant) > 0.05) {
       this.recentrer();
@@ -797,7 +879,7 @@ export class SceneGuide {
       this.sol = true;
       const loin = Math.hypot(p.x - oeil.x, p.z - oeil.z);
       this.distance = THREE.MathUtils.clamp(loin, 2.7, 3.4);
-      this.plan = plateau(1, this.distance);
+      this.plan = plateau(1, this.distance, this.carrure);
       this.onSol(true);
       return;
     }
@@ -813,13 +895,52 @@ export class SceneGuide {
     this.avant = t;
     if (image && !this.sol) this.chercherSol(image);
     this.avancer(dt);
+    // son ombre est redessinée une image sur deux : personne ne le voit, et c'est le quart du travail en moins
+    this.rendu.shadowMap.needsUpdate = this.mesure.images % 2 === 0;
+    // avant de dessiner : changer de finesse efface l'image
+    const finesse = this.session || !dt ? null : this.rythme.image(dt, this.rendu.getPixelRatio());
+    if (finesse) this.rendu.setPixelRatio((this.finesse = finesse));
     this.rendu.render(this.monde, this.camera);
     this.mesure.images++;
+  }
+  /**
+   * Avant la visite, tout ce qu'il montrera est construit une fois, hors de l'image : le téléphone prépare ses calculs de
+   * lumière et reçoit les photos. Sinon, chaque nouvel objet arrêterait le mouvement un instant.
+   */
+  async preparer(scenes: Scene[], fiche: Product, mieux: Product | null) {
+    const [pos, present] = [this.pos.clone(), this.present];
+    this.repetition = true;
+    for (const s of scenes) {
+      this.montrer(s, fiche, mieux);
+      await Promise.all(this.photos.values()).catch(() => undefined);
+      // les photos arrivées s'accrochent à l'écran
+      await new Promise((ok) => window.setTimeout(ok));
+      if (this.vitre) this.vitre.groupe.visible = true;
+      this.lueur.visible = true;
+      for (const a of this.decor) a.dessiner(1, 0, 0);
+      await this.rendu.compileAsync(this.monde, this.camera).catch(() => undefined);
+      this.monde.traverse((o) => o instanceof THREE.Mesh && (o.material as THREE.MeshStandardMaterial).map && this.rendu.initTexture((o.material as THREE.MeshStandardMaterial).map!));
+      this.ranger();
+      for (const a of this.decor.splice(0)) {
+        a.objet.removeFromParent();
+        this.jeter(a.objet);
+      }
+      this.feuillets.splice(0).forEach((q) => q.g.removeFromParent());
+    }
+    this.repetition = false;
+    if (this.vitre) this.vitre.groupe.visible = false;
+    Object.assign(this, { scene: null, montrant: null, but: null, arrive: true, present });
+    this.pos.copy(pos);
   }
   avancer(dt: number) {
     this.temps += dt;
     if (this.arrive) this.age += dt;
     if (this.regardVoulu && !this.session) this.camera.quaternion.slerp(this.regardVoulu, Math.min(1, dt * 22));
+    if (this.vers) {
+      this.camera.position.lerp(this.vers.oeil, this.vers.proche ? 1 : Math.min(1, dt * 7));
+      this.vers.proche = false;
+      this.camera.lookAt(this.pos.x, this.camera.position.y, this.pos.z);
+    }
     this.camera.updateMatrixWorld();
     const oeil = this.camera.getWorldPosition(new THREE.Vector3());
     if (this.present) this.marcher(dt, oeil);
@@ -865,7 +986,7 @@ export class SceneGuide {
     this.lumiere.ici += (this.lumiere.voulue - this.lumiere.ici) * Math.min(1, dt * 2);
     this.ciel.intensity = 1.9 * this.lumiere.ici;
     this.soleil.intensity = 1.5 * this.lumiere.ici;
-    this.appoint.intensity = 1.15 * this.lumiere.ici;
+    this.appoint.intensity = (this.video || this.session ? 1.15 : 2.1) * this.lumiere.ici;
     const c = this.lieu.position;
     this.soleil.position.set(c.x + 0.7, 4.2, c.z + 0.4).add(new THREE.Vector3(Math.sin(this.sens), 0, Math.cos(this.sens)).multiplyScalar(0.8));
     this.soleil.target.position.set(c.x, 0.6, c.z);
@@ -919,10 +1040,10 @@ export class SceneGuide {
     const voulues: Partial<Record<Main, { ou: THREE.Vector3; paume: THREE.Vector3; index: number }>> = {};
     let vu: THREE.Vector3 | null = null;
     if (elan) {
-      // la main se lève même s'il finit son pas
-      if (this.arrive || elan.age > 0 || this.vitesse < 0.5) elan.age += dt;
+      // il est d'abord à sa place, tourné vers l'écran : avant, sa main passerait dans son dos
+      if (this.arrive || elan.age > 0) elan.age += dt;
       const k = doux(THREE.MathUtils.clamp((elan.age - elan.debut) / elan.duree, 0, 1));
-      if (elan.age > 0) for (const m of elan.mains) voulues[m.main] = { ou: elan.alui ? this.devantLui(m.de.clone().lerp(m.a, k)) : this.lieu.localToWorld(m.de.clone().lerp(m.a, k)), paume: elan.alui ? m.paume.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cap + this.buste - this.sens) : m.paume, index: 0 };
+      if (elan.age > 0) for (const m of elan.mains) voulues[m.main] = { ou: elan.alui !== undefined ? this.devantLui(m.de.clone().lerp(m.a, k)) : this.lieu.localToWorld(m.de.clone().lerp(m.a, k)), paume: elan.alui !== undefined ? m.paume.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cap + this.buste - this.sens) : m.paume, index: 0 };
       vu = voulues.G?.ou.clone() ?? null;
       if (elan.age > elan.debut + elan.duree + 0.12) this.elan = null;
     } else if (visee && q && this.arrive) {
@@ -970,16 +1091,39 @@ export class SceneGuide {
       m.index += ((v?.index ?? 0) - m.index) * Math.min(1, dt * 8);
       m.force += ((v ? 1 : 0) - m.force) * Math.min(1, dt * (v ? (elan ? 8 : 5.5) : 3));
       Object.assign(corps.montre[main], { force: doux(m.force), index: m.index });
-      corps.montre[main].cible.copy(m.cible);
+      // d'un endroit à l'autre, la main se décolle de l'écran, puis s'y repose
+      const reste = v && !elan ? m.cible.distanceTo(v.ou) : 0;
+      corps.montre[main].cible.copy(m.cible).addScaledVector(DEVANT.set(Math.sin(this.sens), 0, Math.cos(this.sens)), Math.min(0.1, reste * 0.35));
       corps.montre[main].paume.copy(m.paume);
     }
     // ses pieds restent en place ; c'est le buste qui va de l'écran à nous
-    const buste = !this.scene || !this.arrive ? 0 : elan?.alui ? -0.12 : voulues.G ? BUSTE.ecran : BUSTE.nous;
+    const buste = !this.scene || !this.arrive ? 0 : elan?.alui !== undefined ? elan.alui : voulues.G ? BUSTE.ecran : BUSTE.nous;
     this.buste += (buste - this.buste) * Math.min(1, dt * 3.2);
     corps.torsion = this.buste;
+    // ses mains restent toujours devant la vitre
+    const { mur } = corps;
+    mur.force = this.vitre ? doux(Math.min(1, this.vitre.t * 2)) : 0;
+    if (!this.vitre || !mur.force) return;
+    this.vitre.groupe.getWorldPosition(mur.point);
+    mur.vers.set(0, 0, 1).applyQuaternion(this.vitre.groupe.getWorldQuaternion(Q));
+  }
+  /** L'épaisseur des vêtements suspendus devant la vitre, à cet endroit du monde : sa main passe devant eux aussi. */
+  private epaisseur(p: THREE.Vector3): number {
+    let e = 0;
+    for (const { objet: g, haut } of this.suspendus) {
+      if (!this.vitre || !g.parent) continue;
+      g.parent.worldToLocal(ICI.copy(p)).sub(g.position);
+      const k = g.scale.x;
+      // un bord doux : la main monte sur le vêtement au lieu de sauter
+      const [x, y] = [1 - (Math.abs(ICI.x) - 0.36 * haut * k) / 0.1, 1 - (Math.abs(ICI.y + 0.5 * haut * k) - 0.46 * haut * k) / 0.1];
+      e = Math.max(e, (g.position.z + 0.1 * haut * k) * doux(THREE.MathUtils.clamp(x, 0, 1)) * doux(THREE.MathUtils.clamp(y, 0, 1)));
+    }
+    return e;
   }
   /** Un endroit devant lui : x vers sa gauche, z vers l'avant, selon son buste. */
   private devantLui(v: THREE.Vector3): THREE.Vector3 {
+    // elle est un peu plus petite que lui
+    if (this.sexe === "femme") v.multiplyScalar(0.94);
     return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cap + this.buste).add(this.pos);
   }
   /** La lumière au bout de son doigt, et l'écran qui la sent venir. */
@@ -1008,17 +1152,20 @@ export class SceneGuide {
   private jeter(objet: THREE.Object3D) {
     objet.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
       const m = o.material as THREE.MeshBasicMaterial;
-      m.map?.dispose();
-      m.dispose();
+      if (!o.userData.garde) {
+        o.geometry.dispose();
+        m.map?.dispose();
+      }
+      // pendant la répétition, le calcul préparé resservira
+      if (!this.repetition) m.dispose();
     });
   }
 
   /** Pour les essais automatiques. */
   etat() {
     const e = this.corps.bouche(new THREE.Vector3()).project(this.camera);
-    return { scene: this.scene, arrive: this.arrive, present: this.present, tete: [e.x, e.y] as const, ouvert: this.vitre?.t ?? 0, colonnes: this.cibles.flatMap(({ objet, colonne }) => { const v = objet.getWorldPosition(new THREE.Vector3()).project(this.camera); return colonne ? [{ nom: colonne.court, x: v.x, y: v.y }] : []; }), montre: this.mains.G.force > 0.6 && !this.elan ? (this.visee?.nom ?? null) : null, pos: this.pos.toArray(), xr: !!this.session, sol: this.sol };
+    return { sexe: this.sexe, tenue: this.apparence.tenue, devant: this.vitre?.t === 1 ? this.corps.devantMur() : null, scene: this.scene, arrive: this.arrive, present: this.present, tete: [e.x, e.y] as const, ouvert: this.vitre?.t ?? 0, colonnes: this.cibles.flatMap(({ objet, colonne }) => { const v = objet.getWorldPosition(new THREE.Vector3()).project(this.camera); return colonne ? [{ nom: colonne.court, x: v.x, y: v.y }] : []; }), montre: this.mains.G.force > 0.6 && !this.elan ? (this.visee?.nom ?? null) : null, pos: this.pos.toArray(), xr: !!this.session, sol: this.sol };
   }
   fermer() {
     this.tourne(false);

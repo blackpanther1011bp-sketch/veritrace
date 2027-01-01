@@ -20,7 +20,8 @@
 .guide-accueil p { margin: 0 0 4px; font-size: 16px; line-height: 1.45; color: #33463b; }
 .guide-ra .guide-oui { min-height: 54px; border-radius: 16px; background: var(--green); color: #fff; font-size: 18px; }
 .guide-ra .guide-non { min-height: 48px; border-radius: 16px; background: #ece7db; color: #14281e; }
-.guide-ra .guide-lien { min-height: 44px; background: none; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.guide-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; }
+.guide-ra .guide-lien { min-height: 44px; padding: 0 2px; font-size: 15px; background: none; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
 
 .guide-bas { position: absolute; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); display: grid; gap: 10px; max-width: 560px; margin: 0 auto; pointer-events: none; }
 .guide-bas > * { pointer-events: auto; }
@@ -59,4 +60,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .guide-video { transition: none; }
+}
+@media (max-width: 380px) {
+  .guide-parties button { font-size: 14px; }
 }

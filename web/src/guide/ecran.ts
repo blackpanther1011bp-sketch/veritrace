@@ -123,15 +123,19 @@ export class Vitre {
           vec3 c=fond;
           // un reflet traverse lentement la vitre
           float s=fract(temps*.07)*3.2-1.1;
-          c+=clair*.07*exp(-pow((p.x/taille.x+y*.35-s)*5.,2.));
+          float e=(p.x/taille.x+y*.35-s)*5.;
+          c+=clair*.07*exp(-e*e);
           // un semis de points : ils s'allument près de la main et au passage des ondes
           vec2 m=fract(p/.045)-.5;
           float point=smoothstep(.13,.07,length(m));
-          float eveil=.05+doigt.z*.95*exp(-dot(p-doigt.xy,p-doigt.xy)/.022);
+          float eveil=.05;
+          if(doigt.z>.01)eveil+=doigt.z*.95*exp(-dot(p-doigt.xy,p-doigt.xy)/.022);
           float anneau=0.;
           for(int i=0;i<${ONDES};i++){
-            float r=distance(p,ondes[i].xy),t=ondes[i].z;
-            float force=max(0.,1.-t/1.1);
+            float t=ondes[i].z;
+            // éteinte : rien à calculer
+            if(t>=1.1)continue;
+            float r=distance(p,ondes[i].xy),force=1.-t/1.1;
             anneau+=force*(smoothstep(.016,0.,abs(r-t*.5))+.55*smoothstep(.01,0.,abs(r-t*.3)));
             eveil+=force*.8*smoothstep(.1,0.,abs(r-t*.5));
           }

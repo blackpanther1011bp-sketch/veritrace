@@ -19,7 +19,7 @@ def effacer(c, zones, rayon=5):
     lisse = cv2.inpaint((c * 255).astype(np.uint8), m, rayon, cv2.INPAINT_TELEA).astype(np.float32) / 255; lisse = np.stack([flou(lisse[..., i], 6) for i in range(3)], -1)
     bord = nd.binary_dilation(m > 0, iterations=14) & (m == 0); fin = c - np.stack([flou(c[..., i], 3) for i in range(3)], -1); force = np.median(abs(fin[bord])) * 1.4
     grain = np.random.default_rng(1).normal(0, force, (N, N, 1)); k = np.clip(flou(m > 0, 4) * 1.6, 0, 1)[..., None]; return c * (1 - k) + (lisse + grain) * k
-TENUES = dict(tshirt=('Male_Adult_09/m017', 1.), chemise=('Male_Adult_08/m014', 1.), pull=('Male_Adult_02/m003', 1.), veste=('a12/m007', .55))
+TENUES = dict(tshirt=('Male_Adult_09/m017', 1.), chemise=('Male_Adult_08/m014', 1.), pull=('Male_Adult_02/m003', 1.), veste=('a12/m007', .55), costume=('Business_Male_02/m008', .6), tunique=('Male_Adult_15/m204', 1.))
 mains = lire('a12/m007_body_color'); mainsR = lire('a12/m007_body_normal'); Y, X = np.mgrid[0:N, 0:N] / N
 for nom, (f, force) in TENUES.items():
     c, r = lire(f + '_body_color'), lire(f + '_body_normal')
@@ -32,13 +32,17 @@ for nom, (f, force) in TENUES.items():
     iles, n = nd.label(np.asarray(m) > 0); zone = np.zeros((N, N), int)   # 1 haut, 2 bas, 3 peau, 4 tel quel
     for i, s in enumerate(nd.find_objects(iles), 1):
         x, y = (s[1].start + s[1].stop) / 2 / N, (s[0].start + s[0].stop) / 2 / N; cote = x < .3 or x > .7
-        if s[0].stop / N < .44 and cote: z = 2
+        if s[0].stop / N < (.47 if nom == 'tunique' else .44) and cote: z = 2
         elif (.2 < x < .4 or .6 < x < .8) and .64 < y < .96 and s[1].stop - s[1].start < .2 * N: z = 4   # chaussures
-        elif cote and s[0].start / N > .84: z = 3
+        elif cote and s[0].start / N > (.79 if nom in ('costume', 'tunique') else .84): z = 3
         else: z = 1
         if nom == 'veste' and s[0].stop / N < .09: z = 4            # le maillot blanc sous la veste
         if nom == 'chemise' and y > .92 and .4 < x < .6: z = 4      # le col blanc sous la chemise
+        if nom == 'costume' and z == 1 and lum(c)[iles == i].mean() > .36: z = 4   # la chemise
+        if nom == 'tunique' and z == 4 and s[0].stop / N < .77: z = 1
         zone[iles == i] = z
+    if nom == 'costume':   # la cravate, comme la chemise, garde ses couleurs
+        zone[(X > .34) & (X < .64) & (Y > .865) & (zone > 0)] = 4
     if nom in ('tshirt', 'chemise'):   # le bras nu sort de la manche : la limite se voit à la couleur
         b = ((X < .3) | (X > .7)) & (Y > .44) & (zone == 1); peau = (c[..., 0] - c[..., 2] > .12); peau = nd.binary_opening(nd.binary_closing(peau, iterations=3), iterations=3)
         zone[b & peau] = 3
@@ -49,7 +53,7 @@ for nom, (f, force) in TENUES.items():
     for z, p, t in ((1, force, 0.), (2, .8, 0.)): q = zone == z; sortie[q] = relief(C, q & vu, p, t)[q]
     # la peau : les mains du modèle 12, paumes plus claires, se prolongent sur l'avant-bras
     M = lin(mains); dos = (Y > .86) & (Y < .92) & (((X > .09) & (X < .15)) | ((X > .85) & (X < .91))); main = np.clip((M / M[dos].mean(0)) ** .55 * .5, 0, 1); q = zone == 3
-    if nom != 'veste': bras = np.stack([relief(C, q & vu & (Y < .84) if nom != 'pull' else q & vu & (Y > .8), .9)[..., 0]] * 3, -1)
+    if nom != 'veste': bras = np.stack([relief(C, q & vu & (Y < .84) if nom not in ('pull', 'costume', 'tunique') else q & vu & (Y > .8), .9)[..., 0]] * 3, -1)
     a = np.clip((Y - .845) / .05, 0, 1)[..., None] if nom in ('tshirt', 'chemise') else np.ones((N, N, 1)); mel = main if nom == 'veste' else bras * (1 - a) + main * a; sortie[q] = mel[q]
     if nom == 'pull': v = q & (Y < .6); g = np.clip(flou(relief(C, v, .5)[..., 0], 3), .38, .54); sortie[v] = g[v][:, None]
     if nom != 'veste': r = np.where((q & (Y > .86))[..., None], mainsR, r)
