@@ -43,6 +43,12 @@
 @media (min-aspect-ratio: 1/1) {
   .guide-bas, .guide-accueil { left: auto; right: max(20px, env(safe-area-inset-right)); bottom: 20px; width: min(400px, 44vw); margin: 0; }
 }
+/* téléphone debout dans le navigateur : ses barres prennent de la hauteur */
+@media (max-height: 720px) {
+  .guide-bulle { font-size: 16.5px; padding: 10px 16px; }
+  .guide-bas { gap: 8px; }
+  .guide-parties button { min-height: 44px; }
+}
 @media (max-height: 480px) {
   .guide-bas { gap: 6px; bottom: 8px; }
   .guide-bulle, .guide-avis { font-size: 15.5px; padding: 8px 14px; }

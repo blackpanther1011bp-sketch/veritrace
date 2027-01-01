@@ -15,12 +15,8 @@ import { fichier, lireImage } from "../magasin/fichiers";
 import { cintre, gonfler, NOEUD, TIGE } from "../magasin/habits";
 import type { Geste } from "../magasin/parole";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
-import { angleVertical, lacet } from "./regard";
+import { angleVertical, cadrer, HAUTEUR, lacet } from "./regard";
 
-/** à quelle hauteur on tient le téléphone : sans WebXR, on ne peut pas la mesurer */
-const HAUTEUR = 1.45;
-/** sans capteurs, la vue penche un peu vers le sol */
-const PENCHE = -0.19;
 const VITESSE = 1.25;
 /** hauteur d'une photo de vêtement entière, en mètres, comme au magasin */
 const HAUT: Record<string, number> = { "T-shirt": 1.1, Chemise: 1.16, Pull: 1.12, Sweat: 1.12, Jean: 1.32, Pantalon: 1.34, Robe: 1.36, Veste: 1.16, "Maillot de bain": 0.8, "Sous-vêtement": 1 };
@@ -159,7 +155,6 @@ export class SceneGuide {
     this.repere = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: 0x3ddc97, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
     this.repere.rotation.x = -Math.PI / 2;
     this.camera.position.set(0, HAUTEUR, 0);
-    this.camera.rotation.x = PENCHE;
     this.monde.add(this.ciel, this.soleil, this.soleil.target, this.appoint, this.appoint.target, ombre, this.repere, this.lieu);
   }
 
@@ -454,9 +449,11 @@ export class SceneGuide {
     if (this.present && this.video) this.recentrer();
   }
   /** Sans capteurs : le doigt ou la souris fait tourner la vue, en part de l'écran. */
+  private tournee = false;
   tourner(dx: number, dy: number) {
     if (this.regardVoulu || this.session) return;
     this.camera.rotation.order = "YXZ";
+    this.tournee = true;
     this.camera.rotation.y += dx * 1.1;
     this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + dy * 0.8, -0.9, 0.5);
   }
@@ -479,10 +476,16 @@ export class SceneGuide {
     this.camera.aspect = l / h;
     this.camera.fov = this.video ? angleVertical(this.video, { l, h }) : l < h ? 62 : 46;
     this.camera.updateProjectionMatrix();
-    // assez loin pour que lui et ce qu'il montre tiennent dans la largeur
-    const demi = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect;
-    this.distance = THREE.MathUtils.clamp(0.8 / demi, 2.5, 3.3);
-    this.biais = demi > 0.6 ? Math.atan(demi * 0.34) : 0;
+    const haut = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const demi = haut * this.camera.aspect;
+    // écran large : le texte occupe la droite (guide.css), lui et son décor tiennent dans ce qui reste
+    const libre = l < h ? 1 : 1 - (Math.min(400, 0.44 * l) + 40) / l;
+    // assez loin pour que lui et ce qu'il montre tiennent dans la largeur, puis dans la hauteur : écran debout, le texte est en bas
+    const large = THREE.MathUtils.clamp((l < h ? 0.8 : 0.95) / (demi * libre), 2.5, 3.3);
+    const cadre = cadrer(haut, l < h ? -1 + 360 / h : -0.97, l < h ? 1 - 150 / h : 0.94, large);
+    this.distance = cadre.distance;
+    if (!this.regardVoulu && !this.tournee) this.camera.rotation.x = -cadre.penche;
+    this.biais = Math.atan(demi * (1 - libre));
   }
 
   // ── WebXR ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -502,7 +505,8 @@ export class SceneGuide {
       this.session = null;
       this.rendu.xr.enabled = false;
       this.camera.position.set(0, HAUTEUR, 0);
-      this.camera.rotation.set(PENCHE, 0, 0);
+      this.camera.rotation.set(0, 0, 0);
+      this.tournee = false;
       this.taille();
       this.onFinXR();
     });

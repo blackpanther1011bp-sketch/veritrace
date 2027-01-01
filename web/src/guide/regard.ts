@@ -32,3 +32,25 @@ export function angleVertical(video: { l: number; h: number }, vue: { l: number;
   const echelle = Math.max(vue.l / video.l, vue.h / video.h);
   return THREE.MathUtils.radToDeg(2 * Math.atan((haut * vue.h) / (video.h * echelle)));
 }
+
+/** À quelle hauteur on tient le téléphone : sans WebXR, on ne peut pas la mesurer. */
+export const HAUTEUR = 1.45;
+/** le haut de ses cheveux, et de quoi respirer */
+const CHEVEUX = 1.86;
+/** les colonnes sortent du sol un peu devant lui */
+const DEVANT = 0.26;
+/**
+ * Pour le voir en entier, lui et les colonnes à ses pieds, entre le texte du bas et les boutons du haut : à quelle distance
+ * le placer, et de combien pencher la vue vers le sol quand les capteurs ne le disent pas.
+ * `demi` : tangente du demi-angle de vue vertical ; `bas` et `haut` : la place libre, de -1 à 1.
+ */
+export function cadrer(demi: number, bas: number, haut: number, auMoins: number): { distance: number; penche: number } {
+  const [sous, sur] = [Math.atan(-bas * demi), Math.atan(haut * demi)];
+  const pieds = (d: number) => Math.atan(HAUTEUR / (d - DEVANT));
+  const tete = (d: number) => Math.atan((CHEVEUX - HAUTEUR) / d);
+  let distance = auMoins;
+  while (distance < 3.6 && pieds(distance) + tete(distance) > sous + sur) distance += 0.05;
+  const [moins, plus] = [pieds(distance) - sous, sur - tete(distance)];
+  // trop peu de place pour tout : sa tête d'abord ; s'il en reste, on l'y remonte un peu
+  return { distance, penche: Math.max(0, plus < moins ? plus : moins + 0.35 * (plus - moins)) };
+}
