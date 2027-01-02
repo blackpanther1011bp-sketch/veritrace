@@ -39,3 +39,14 @@ test("code-barres inconnu partout : écran « pas encore référencé » inchang
   await expect(page.getByRole("heading", { name: "Article pas encore référencé" })).toBeVisible();
   await expect(page.locator("#brand")).toHaveValue("");
 });
+
+// Le site ne doit plus rien lire dans le dépôt GitHub : ces fichiers sont livrés avec lui.
+test("les fichiers d'identification sont servis par le site lui-même", async ({ request }) => {
+  for (const n of ["0000", "2048", "4095"]) {
+    const r = await request.get(`/identification/${n}.json`);
+    expect(r.status()).toBe(200);
+    const fiches = Object.entries((await r.json()) as Record<string, unknown>);
+    expect(fiches.length).toBeGreaterThan(0);
+    for (const [code] of fiches) expect(Number(BigInt(code) % 4096n)).toBe(Number(n));
+  }
+});
