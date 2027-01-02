@@ -52,7 +52,7 @@ export function enMetres(m: number): string {
 }
 
 export const SOURCE: Record<Product["data_source"], string> = {
-  registre: "La marque a déclaré ce chiffre au registre officiel français. Il est calculé avec la méthode Ecobalyse.",
+  registre: "La marque a déclaré ce chiffre au registre français. Il est calculé avec Ecobalyse, la méthode officielle.",
   marque: "Il est calculé avec Ecobalyse, la méthode officielle française, à partir des données du fabricant.",
   etiquette: "C'est une estimation, calculée à partir de l'étiquette avec Ecobalyse, la méthode officielle française.",
   estimation: "C'est une estimation, calculée avec Ecobalyse, la méthode officielle française, et des valeurs habituelles.",

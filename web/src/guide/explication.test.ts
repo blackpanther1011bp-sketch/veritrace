@@ -17,7 +17,7 @@ const dit = (p: Fiche, m: typeof MIEUX | null = null) => expliquer(p, m).flatMap
 
 test("il donne la note, le chiffre et son origine", () => {
   const t = dit(TSHIRT, MIEUX);
-  for (const x of ["Ce T-shirt a la note D", "854 points", "registre officiel français", "au moins 6 vêtements sur 10, du même type, font mieux", "Cette boule, c'est tout le CO₂ que ce T-shirt rejette dans l'air pendant sa vie.", "Il y en a 4,1 kg", "1 mètre 60", "la teinture et les finitions, 49 %", "l'utilisation et la fin de vie, 24 %", "le transport, 2 %", "m'arrive au menton", "Lagoped, a la note A", "58 % plus faible", "2,5 kg de CO₂ en moins"]) assert.ok(t.includes(x), `${x} — ${t}`);
+  for (const x of ["Ce T-shirt a la note D", "854 points", "registre français", "au moins 6 vêtements sur 10, du même type, font mieux", "Cette boule, c'est tout le CO₂ que ce T-shirt rejette dans l'air pendant sa vie.", "Il y en a 4,1 kg", "1 mètre 60", "la teinture et les finitions, 49 %", "l'utilisation et la fin de vie, 24 %", "le transport, 2 %", "m'arrive au menton", "Lagoped, a la note A", "58 % plus faible", "2,5 kg de CO₂ en moins"]) assert.ok(t.includes(x), `${x} — ${t}`);
   assert.deepEqual(expliquer(TSHIRT, MIEUX).map((m) => m.scene), ["note", "climat", "etapes", "mieux"]);
 });
 

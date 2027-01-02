@@ -14,7 +14,7 @@ import { ecart } from "../magasin/chemin";
 import { Corps } from "../magasin/corps";
 import { etiquette } from "../magasin/dessins";
 import { lireImage } from "../magasin/fichiers";
-import { cintre, gonfler, NOEUD } from "../magasin/habits";
+import { gonfler, NOEUD } from "../magasin/habits";
 import type { Geste, Main } from "../magasin/parole";
 import { construireBoule } from "./boule";
 import { cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
@@ -481,14 +481,12 @@ export class SceneGuide {
     const tissu = new THREE.Mesh(forme, new THREE.MeshStandardMaterial({ map: m, alphaTest: 0.5, roughness: 0.95 }));
     tissu.userData.garde = true;
     tissu.castShadow = true;
-    const support = cintre(!!sorte.pinces, haut);
     const carte = new THREE.Mesh(new THREE.PlaneGeometry(0.136 * haut, 0.204 * haut), new THREE.MeshBasicMaterial({ map: etiquette(p.global_grade), alphaTest: 0.5, color: 0xf2efe8, toneMapped: false }));
     carte.position.set(0.036 * haut, -(sorte.pinces ? NOEUD.pinces : NOEUD.cintre) * haut - 0.136 * haut, 0.085 * haut + 0.01);
     carte.rotation.set(-0.06, 0, -0.08);
-    // rien ne le tient : un point de lumière
-    const clou = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.004, 8, 32), new THREE.MeshBasicMaterial({ color: LUEUR, toneMapped: false }));
+    // ni cintre ni crochet : le vêtement flotte devant l'écran
     const g = new THREE.Group();
-    g.add(tissu, new THREE.Mesh(support.acier, new THREE.MeshStandardMaterial({ color: 0xb9b4a6, metalness: 0.85, roughness: 0.35 })), new THREE.Mesh(support.bois, new THREE.MeshStandardMaterial({ color: 0xb98250, roughness: 0.6 })), carte, clou);
+    g.add(tissu, carte);
     const tourne: Suspendu = { objet: g, haut, angle: 0, elan: 0 };
     this.suspendus.push(tourne);
     const prise = new THREE.Mesh(new THREE.PlaneGeometry(0.6 * haut, 0.92 * haut), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
@@ -533,7 +531,7 @@ export class SceneGuide {
       });
     });
     const haut = Math.min((HAUT[p.category] ?? 1.1) * 0.74, (l / 2 + 0.03) / 0.75);
-    const crochet = ECRAN.bas + ECRAN.haut - 0.27;
+    const crochet = ECRAN.bas + ECRAN.haut - 0.23;
     const carte: [number, number] = sorte ? [-l / 4 + 0.036 * haut, crochet - (sorte.pinces ? NOEUD.pinces : NOEUD.cintre) * haut - 0.13 * haut] : [x, centre];
     const lettre = this.medaille(groupe, p.global_grade, r, x, centre, 0, sorte ? carte : undefined, this.quand("lettre", 5));
     const zone = new THREE.Mesh(new THREE.CircleGeometry(r * 1.2, 24), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
@@ -558,7 +556,7 @@ export class SceneGuide {
     const r = Math.min(0.105, l * 0.09);
     const haut = Math.min(0.86, (l / 2 - 0.03) / 0.75);
     const g = gain(p, m);
-    const [x, y] = [l / 4, ECRAN.bas + ECRAN.haut - 0.25];
+    const [x, y] = [l / 4, ECRAN.bas + ECRAN.haut - 0.21];
     this.page(groupe, l, "Mieux", (k) => {
       k.bloc(0.07, 0.07, l - 0.14, 0.18, 0.05, LUEUR);
       if (g) k.texte(`${g.pourcent} % d'impact en moins`, l / 2, 0.127, 0.095, { gras: 700, couleur: NUIT, cale: "center", large: l - 0.22 });
