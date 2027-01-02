@@ -597,7 +597,7 @@ export const fr = {
   "legal.navAria": "Informations légales",
   "legal.otherAria": "Autres informations légales",
   "legal.updated": "Dernière mise à jour : {date}.",
-  "legal.updatedDate": "28 décembre 2026",
+  "legal.updatedDate": "2 janvier 2027",
   "legal.arNotice": "",
   "contact.title": "Nous contacter",
   "contact.subject": "Sujet",

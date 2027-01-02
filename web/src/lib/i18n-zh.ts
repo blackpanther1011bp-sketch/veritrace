@@ -586,7 +586,7 @@ export const zh: Dict = {
   "legal.navAria": "法律信息",
   "legal.otherAria": "其他法律信息",
   "legal.updated": "最后更新：{date}。",
-  "legal.updatedDate": "2026年12月28日",
+  "legal.updatedDate": "2027年1月2日",
   "legal.arNotice": "以下法律文本为法语，以法语版本为准。",
   "contact.title": "联系我们",
   "contact.subject": "主题",

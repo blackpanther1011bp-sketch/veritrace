@@ -587,7 +587,7 @@ export const it: Dict = {
   "legal.navAria": "Informazioni legali",
   "legal.otherAria": "Altre informazioni legali",
   "legal.updated": "Ultimo aggiornamento: {date}.",
-  "legal.updatedDate": "28 dicembre 2026",
+  "legal.updatedDate": "2 gennaio 2027",
   "legal.arNotice": "Questi testi legali sono in francese, la versione di riferimento.",
   "contact.title": "Contattaci",
   "contact.subject": "Oggetto",
