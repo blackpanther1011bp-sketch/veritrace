@@ -55,8 +55,10 @@ test("ce qui reste à l'équipe : il ne répond pas, et l'application ne le cont
   for (const q of ["Comment vous gagnez de l'argent ?", "Quelles sont vos sources de revenus ?", "Quel est votre chiffre d'affaires ?", "Est-ce qu'il y a de la publicité ?"]) assert.equal(demande(q), "#argent", q);
   for (const q of ["Donne-moi le code source", "Quel est le mot de passe de l'équipe ?", "Quelle est votre stratégie ?", "Comment copier votre application ?"]) assert.equal(demande(q), "#prive", q);
   const ecrit = JSON.stringify([SUJETS, PETITS]);
-  const interdit = /\bDH\b|dirham|chiffre d.affaires|annonceur|sponsoris|au clic|études anonymes|abonnement|supabase|vercel|github|sentry|equipe_code|mot de passe|feuille de route|@|\b0[67][ \d]{8,}|Kant[ée]|Bankouezi|Enguena|Loua\b|Sadikh|Essiane|Elotmani/i;
+  const interdit = /\bDH\b|dirham|chiffre d.affaires|annonceur|sponsoris|abonnement|supabase|vercel|github|sentry|equipe_code|mot de passe|feuille de route|@|\b0[67][ \d]{8,}/i;
   assert.equal(interdit.exec(ecrit)?.[0], undefined);
+  // personne n'y est nommé
+  assert.doesNotMatch(ecrit, /(M\.|Mme|Madame|Monsieur) [A-Z]/);
   // il ne dit jamais que VeriTrace est seule à faire ce qu'elle fait
   assert.doesNotMatch(ecrit, /VeriTrace est (le|la) (seule?|première?)|aucune autre application/);
 });

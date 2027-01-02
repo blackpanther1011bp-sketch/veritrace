@@ -5,7 +5,7 @@ import { SUJETS, type Sujet } from "./savoir";
 const THEMES = [...new Set(SUJETS.map((s) => s.theme))];
 
 /** Lui poser une question : à voix haute, par écrit, ou en la touchant. */
-export function Questions({ etat, parle, demander, toucher, micro, fermer }: { etat: EtatDialogue; parle: boolean; demander: (t: string) => void; toucher: (s: Sujet) => void; micro: () => void; fermer: () => void }) {
+export function Questions({ etat, parle, elle, demander, toucher, micro, fermer }: { etat: EtatDialogue; parle: boolean; elle: boolean; demander: (t: string) => void; toucher: (s: Sujet) => void; micro: () => void; fermer: () => void }) {
   const [texte, setTexte] = useState("");
   const [toutes, setToutes] = useState(false);
   const liste = useRef<HTMLDivElement>(null);
@@ -47,7 +47,8 @@ export function Questions({ etat, parle, demander, toucher, micro, fermer }: { e
         </p>
       )}
       {!toutes && (
-        <div className="guide-idees">
+        // de nouvelles idées : la liste repart du début
+        <div className="guide-idees" key={etat.idees.map((s) => s.id).join()}>
           {etat.idees.map((s) => (
             <button key={s.id} type="button" onClick={() => choisir(s)}>
               {s.question}
@@ -61,7 +62,7 @@ export function Questions({ etat, parle, demander, toucher, micro, fermer }: { e
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <path d="M12 14.5a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v5.1a3.2 3.2 0 0 0 3.2 3.2Zm6-3.4a6 6 0 0 1-12 0M12 17.2V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            {!etat.ecoute ? "Parler" : etat.pret ? "J'écoute" : parle ? "Il parle" : "Un instant"}
+            {!etat.ecoute ? "Parler" : etat.pret ? "J'écoute" : parle ? (elle ? "Elle parle" : "Il parle") : "Un instant"}
           </button>
         )}
         <input value={etat.entendu || texte} onChange={(e) => setTexte(e.target.value)} placeholder={etat.pret ? "Parlez…" : "Écrivez ici"} aria-label="Votre question" enterKeyHint="send" maxLength={160} autoComplete="off" />

@@ -465,7 +465,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
               {questions && dialogue.source && <p className="guide-source">Source : {dialogue.source}</p>}
             </div>
           )}
-          {questions && <Questions etat={dialogue} parle={parle} demander={(t) => void discuter().demander([t])} toucher={(s) => discuter().repondre(s)} micro={() => (voix.current?.reveiller(), discuter().micro())} fermer={reprendre} />}
+          {questions && <Questions etat={dialogue} parle={parle} elle={allure.sexe === "femme"} demander={(t) => void discuter().demander([t])} toucher={(s) => discuter().repondre(s)} micro={() => (voix.current?.reveiller(), discuter().micro())} fermer={reprendre} />}
           {!questions && <div className="guide-parties" role="group" aria-label="Ce que le guide explique">
             {parties.map((s) => (
               <button key={s} type="button" aria-pressed={s === scene} data-suivante={s === suivante || undefined} onClick={() => ouvrir(s, false)}>
