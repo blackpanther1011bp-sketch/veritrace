@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
+import { bouche, relireSons } from "../magasin/bouche.ts";
 import { adresse, empreinte, morceaux, tous } from "./enregistres.ts";
 import { BIENVENUE, colonnes, CONNUS, direColonne, ETAPES, expliquer, type Fiche } from "./explication.ts";
 
@@ -26,6 +27,23 @@ test("quoi qu'il dise d'un vêtement, c'est enregistré, pour l'homme et pour la
       const c = colonnes(fiche);
       for (const p of [BIENVENUE, ...expliquer(fiche, mieux, sexe).flatMap((m) => m.phrases), ...c.map((x) => direColonne(x, c))])
         for (const t of morceaux(p)) assert.ok(prets.has(t), `${sexe} : « ${t} » (${p.texte})`);
+    }
+  }
+});
+
+test("chaque morceau a ses lèvres : les sons mesurés durent autant que l'enregistrement", () => {
+  for (const sexe of ["homme", "femme"]) {
+    const levres = JSON.parse(readFileSync(new URL(`../../public/voix/levres-${sexe}.json`, import.meta.url), "utf8")) as Record<string, string>;
+    const textes = tous(MARQUES, sexe);
+    assert.equal(Object.keys(levres).length, textes.length);
+    for (const t of textes) {
+      const { depart, sons } = relireSons(levres[empreinte(t)]);
+      // MP3 à 40 kbit/s : 5 000 octets par seconde
+      const duree = statSync(new URL(`../../public${adresse(t, sexe)}`, import.meta.url)).size / 5000;
+      const fin = sons[sons.length - 1].fin;
+      assert.ok(Math.abs(fin - duree) < 0.25 && depart < 0.3, `${sexe} : « ${t} » ${fin} ${duree} ${depart}`);
+      const b = { ouverte: 0, ronde: 0, serre: 0, dents: 0 };
+      assert.ok(sons.some((s) => bouche(sons, (s.debut + s.fin) / 2, b).ouverte > 0.25), t);
     }
   }
 });

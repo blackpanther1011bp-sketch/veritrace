@@ -17,6 +17,7 @@ import { lireImage } from "../magasin/fichiers";
 import { gonfler, NOEUD } from "../magasin/habits";
 import type { Geste, Main } from "../magasin/parole";
 import { construireBoule } from "./boule";
+import type { Suivi } from "./conteur";
 import { cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
 import { CARRURE, ECRAN, placerBoule, plateau, RETRAIT } from "./plateau";
@@ -682,8 +683,10 @@ export class SceneGuide {
     // l'étape qu'il montre s'éclaire, les autres attendent
     if (this.scene === "etapes") this.choisie = nom?.startsWith("etape") ? (this.cibles.filter((c) => c.colonne)[Number(nom.slice(5))]?.colonne ?? null) : null;
   }
-  levres(texte: string, duree?: number) {
-    this.corps.dire(texte, duree);
+  /** Il commence ce morceau. `suivi` : les vrais sons de l'enregistrement et l'heure de ce qu'on entend ; sinon il les devine. */
+  levres(texte: string, duree?: number, suivi?: Suivi) {
+    if (suivi) this.corps.suivre(suivi.sons, suivi.heure);
+    else this.corps.dire(texte, duree);
   }
   mot(caractere: number) {
     this.corps.caler(caractere);
@@ -898,8 +901,17 @@ export class SceneGuide {
     // avant de dessiner : changer de finesse efface l'image
     const finesse = this.session || !dt ? null : this.rythme.image(dt, this.rendu.getPixelRatio());
     if (finesse) this.rendu.setPixelRatio((this.finesse = finesse));
-    this.rendu.render(this.monde, this.camera);
+    this.dessiner();
     this.mesure.images++;
+  }
+  /**
+   * three.js ne transmet la pose du corps qu'une fois par numéro d'image, et l'ombre, quand elle est dessinée, prend déjà le
+   * numéro suivant. Comme elle ne l'est qu'une image sur deux, une image sur deux montrait la pose d'avant : gestes saccadés,
+   * lèvres en retard. Un numéro de plus, et chaque image a sa pose.
+   */
+  private dessiner() {
+    this.rendu.info.render.frame++;
+    this.rendu.render(this.monde, this.camera);
   }
   /**
    * Avant la visite, tout ce qu'il montrera est construit une fois, hors de l'image : le téléphone prépare ses calculs de

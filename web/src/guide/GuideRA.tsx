@@ -118,7 +118,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         const v = new Conteur();
         v.sexe = gardee().sexe;
         v.onParle = (oui) => !oui && g.parler(false);
-        v.onPhrase = (t, duree) => g.levres(t, duree);
+        v.onPhrase = (t, duree, suivi) => g.levres(t, duree, suivi);
         v.onMot = (c) => g.mot(c);
         voix.current = v;
         preparerVoix(v, gardee().sexe);

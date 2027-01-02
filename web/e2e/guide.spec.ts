@@ -286,7 +286,9 @@ test("sa voix est enregistrée : la même sur tous les téléphones, sans deux p
     speechSynthesis.speak = (u) => void (u.text.trim() && f.__telephone++);
   });
   const demandes: string[] = [];
-  page.on("response", (r) => r.url().includes("/voix/") && demandes.push(`${new URL(r.url()).pathname.split("/")[2]} ${r.status()} ${r.headers()["content-type"]}`));
+  const levres: number[] = [];
+  page.on("response", (r) => r.url().endsWith("/voix/levres-homme.json") && levres.push(r.status()));
+  page.on("response", (r) => r.url().endsWith(".mp3") && demandes.push(`${new URL(r.url()).pathname.split("/")[2]} ${r.status()} ${r.headers()["content-type"]}`));
   const erreurs = await ouvrir(page);
   await expect.poll(() => demandes.length, { timeout: 30_000 }).toBeGreaterThan(25);
   await page.waitForTimeout(1500);
@@ -297,9 +299,31 @@ test("sa voix est enregistrée : la même sur tous les téléphones, sans deux p
   await passer(page, 6);
   const sons = () => page.evaluate(() => (window as unknown as { __sons: [number, number][] }).__sons);
   await expect.poll(async () => (await sons()).length, { timeout: 40_000 }).toBeGreaterThan(5);
+  // ses lèvres suivent les sons mesurés de cet enregistrement
+  expect(levres).toEqual([200]);
   // chaque morceau attend la fin du précédent
   const s = await sons();
   for (let i = 1; i < s.length; i++) expect(s[i][0]).toBeGreaterThan(s[i - 1][0] + s[i - 1][1]);
   expect(await page.evaluate(() => (window as unknown as { __telephone: number }).__telephone)).toBe(0);
   expect(erreurs).toEqual([]);
+});
+
+test("chaque image montre la pose du moment, même quand son ombre n'est pas redessinée", async ({ page }) => {
+  await ouvrir(page);
+  const [images, poses] = await page.evaluate(async () => {
+    type Squelette = { update(): void };
+    const g = (window as unknown as { __guide: { monde: { traverse(f: (o: { skeleton?: Squelette; visible: boolean }) => void): void }; mesure: { images: number } } }).__guide;
+    const vus = new Map<Squelette, number>();
+    g.monde.traverse((o) => {
+      const s = o.skeleton;
+      if (!s || vus.has(s)) return;
+      vus.set(s, 0);
+      const vrai = s.update.bind(s);
+      s.update = () => (vus.set(s, vus.get(s)! + 1), vrai());
+    });
+    const debut = g.mesure.images;
+    while (g.mesure.images < debut + 8) await new Promise((ok) => setTimeout(ok, 20));
+    return [g.mesure.images - debut, Math.max(...vus.values())];
+  });
+  expect(poses).toBeGreaterThanOrEqual(images);
 });

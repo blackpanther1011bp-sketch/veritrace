@@ -1,7 +1,8 @@
 // Ce qu'il dit à voix haute : des phrases enregistrées d'avance (enregistres.ts), la même voix sur tous les téléphones, avec de
 // vrais silences. S'il manque un seul morceau, ou sans réseau, c'est la voix du téléphone qui parle, du début à la fin.
+import { relireSons, type Son } from "../magasin/bouche";
 import { Voix } from "../magasin/voix";
-import { adresse, morceaux } from "./enregistres";
+import { adresse, empreinte, morceaux } from "./enregistres";
 import type { Phrase } from "./explication";
 
 /** entre deux morceaux d'une même phrase, puis entre deux phrases, en secondes */
@@ -11,6 +12,18 @@ const PAUSE = 0.5;
 /** Une marque arrivée au registre après l'enregistrement : il dit tout le reste, son nom se lit dans la bulle. */
 const facultatif = (texte: string) => texte.startsWith("De la marque ");
 
+/** Ce qu'on entend en ce moment : les sons de l'enregistrement, et où on en est, en secondes. */
+export interface Suivi {
+  sons: Son[];
+  heure: () => number;
+}
+/** Le premier instant où l'on entend quelque chose. Certains téléphones gardent un court silence au début des MP3, d'autres non. */
+function depart(son: AudioBuffer): number {
+  const x = son.getChannelData(0);
+  const i = x.findIndex((v) => Math.abs(v) > 0.02);
+  return Math.max(0, i) / son.sampleRate;
+}
+
 interface AParler {
   phrase: Phrase;
   debut: () => void;
@@ -19,12 +32,13 @@ interface AParler {
 
 export class Conteur {
   onParle: (oui: boolean) => void = () => undefined;
-  /** il commence ce morceau ; `duree` en secondes si on la connaît : les lèvres la suivent */
-  onPhrase: (texte: string, duree?: number) => void = () => undefined;
+  /** il commence ce morceau ; `duree` en secondes si on la connaît, et `suivi` si on connaît ses sons : les lèvres les suivent */
+  onPhrase: (texte: string, duree?: number, suivi?: Suivi) => void = () => undefined;
   onMot: (caractere: number) => void = () => undefined;
   private secours = new Voix();
   private sons = new Map<string, Promise<AudioBuffer>>();
   private prets = new Map<string, AudioBuffer>();
+  private levres = new Map<string, Record<string, string>>();
   private sortie: AudioContext | null = null;
   private file: AParler[] = [];
   private enCours: AParler | null = null;
@@ -57,6 +71,8 @@ export class Conteur {
   async preparer(phrases: readonly Phrase[]): Promise<boolean> {
     const qui = this.qui;
     const textes = [...new Set(phrases.flatMap(morceaux))];
+    // sans ce fichier, il parle quand même : la bouche devine les sons
+    if (!this.levres.has(qui)) void fetch(`/voix/levres-${qui}.json`).then((r) => r.json()).then((j: Record<string, string>) => this.levres.set(qui, j), () => undefined);
     try {
       await Promise.all(textes.map((t) => this.charger(adresse(t, qui)).catch((e: unknown) => { if (!facultatif(t)) throw e; })));
       this.complet = qui;
@@ -159,14 +175,22 @@ export class Conteur {
         });
       };
       if (!son || !this.sortie) return void apres();
-      const s = this.sortie.createBufferSource();
+      const sortie = this.sortie;
+      const s = sortie.createBufferSource();
       s.buffer = son;
-      s.connect(this.sortie.destination);
-      s.start();
+      s.connect(sortie.destination);
+      const debut = sortie.currentTime + 0.02;
+      s.start(debut);
       this.source = s;
-      this.onPhrase(liste[i], son.duration);
+      const code = this.levres.get(this.qui)?.[empreinte(liste[i])];
+      if (code) {
+        const { depart: prevu, sons } = relireSons(code);
+        const zero = debut + depart(son) - prevu;
+        // entre le calcul du son et le haut-parleur, il y a un délai, long avec un casque sans fil
+        this.onPhrase(liste[i], son.duration, { sons, heure: () => sortie.currentTime - (sortie.outputLatency || sortie.baseLatency || 0) - zero });
+      } else this.onPhrase(liste[i], son.duration);
       // la fin du son est comptée, pas attendue : un appel ou un écran verrouillé ne laisse pas le guide muet pour toujours
-      attendre(son.duration, apres);
+      attendre(son.duration + 0.02, apres);
     };
     jouer(0);
   }
