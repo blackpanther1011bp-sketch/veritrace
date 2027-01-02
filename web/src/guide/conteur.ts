@@ -22,8 +22,6 @@ export class Conteur {
   /** il commence ce morceau ; `duree` en secondes si on la connaît : les lèvres la suivent */
   onPhrase: (texte: string, duree?: number) => void = () => undefined;
   onMot: (caractere: number) => void = () => undefined;
-  /** les deux voix, pour les essais et pour filmer */
-  onSon: (adresse: string) => void = () => undefined;
   private secours = new Voix();
   private sons = new Map<string, Promise<AudioBuffer>>();
   private prets = new Map<string, AudioBuffer>();
@@ -167,7 +165,6 @@ export class Conteur {
       s.start();
       this.source = s;
       this.onPhrase(liste[i], son.duration);
-      this.onSon(a);
       // la fin du son est comptée, pas attendue : un appel ou un écran verrouillé ne laisse pas le guide muet pour toujours
       attendre(son.duration, apres);
     };

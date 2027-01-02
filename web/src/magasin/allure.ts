@@ -190,17 +190,23 @@ function poser({ a, b }: Accord, allure: Allure): Pick<Allure, "haut" | "dessous
 }
 const meme = (x: Partial<Allure>, a: Allure) => (["haut", "dessous", "bas"] as const).every((t) => !aChoisir(t, a) || x[t] === a[t]);
 const envers = (x: Accord): Accord => ({ ...x, a: x.b, b: x.a });
-/** L'accord porté en ce moment, dans un sens ou dans l'autre. */
-export const accordPorte = (a: Allure): string | undefined => ACCORDS.find((x) => meme(poser(x, a), a) || meme(poser(envers(x), a), a))?.id;
+/** L'accord porté en ce moment, dans le sens où il est porté. */
+const porte = (a: Allure): Accord | undefined => ACCORDS.flatMap((x) => [x, envers(x)]).find((x) => meme(poser(x, a), a));
+export const accordPorte = (a: Allure): string | undefined => porte(a)?.id;
 /** Pose cet accord ; s'il est déjà porté, échange les deux couleurs. */
 export function accorder(a: Allure, id: string): Allure {
   const x = ACCORDS.find((c) => c.id === id)!;
   return { ...a, ...poser(meme(poser(x, a), a) ? envers(x) : x, a) };
 }
 
-/** Change un trait. Un costume reste d'une seule couleur, de la veste au pantalon, tant qu'on n'a pas choisi autrement. */
+/**
+ * Change un trait. L'accord porté suit d'une tenue à l'autre ; un costume reste d'une seule couleur, de la veste au pantalon,
+ * tant qu'on n'a pas choisi autrement.
+ */
 export function changerTrait(a: Allure, trait: Trait, id: string): Allure {
   const b = { ...a, [trait]: id };
+  const accord = (trait === "tenue" || trait === "tenueF") && !portee(a).entiere && porte(a);
+  if (accord) return { ...b, ...poser(accord, b) };
   const costume = portee(b).accord === "costume";
   const avant = portee(a).accord === "costume" && a.bas === a.haut;
   return costume && (trait === "tenue" || trait === "tenueF" || (trait === "haut" && avant)) ? { ...b, bas: b.haut } : b;

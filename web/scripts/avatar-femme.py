@@ -220,7 +220,7 @@ def zones_par_ile(nom, c, os_, vu):
         elif abs(x - .5) < .08 and y > .4 and y < .56 and x1 - x0 < .17 and part(peau) > .6: k = 3
         elif nom == 'blouson' and (y1 < .08 or y0 > .74 and y1 < .84 and x1 - x0 > .2): k = 5
         elif nom in ('veston', 'cache') and part(l < .215) > .6 and (abs(x - .5) < .2 or nom == 'veston'): k = 5
-        elif nom == 'jupe' and abs(x - .5) < .1 and .4 < y0 and y1 < .62 and x1 - x0 < .12: k = 5
+        elif nom == 'jupe' and (abs(x - .5) < .1 and .4 < y0 and y1 < .65 and x1 - x0 < .12 or y1 < .075 and abs(x - .5) < .2): k = 5
         elif nom == 'ceinture' and abs(x - .5) < .05 and y0 > .5 and y1 < .63: k = 5
         elif nom in ('ceinture', 'blouson') and coin and y0 > .87: k = 4
         z[q] = k
@@ -252,7 +252,7 @@ def tenues(cou):
     for nom, (n, code) in TENUES.items():
         if SEULES and nom not in SEULES: continue
         arm, corps = ouvrir(n); me = corps.data; c, ch, _, or_ = peau_et_cheveux(n, code); g = {q.index: q.name.replace('Bip01 ', '') for q in corps.vertex_groups}
-        habit = {p.index for p in me.polygons if partie(me, p) == 'body'}; gorge = {p.index for p in me.polygons if partie(me, p) == 'head' and min(me.vertices[v].co.z for v in p.vertices) < COUPE + .008 and not pixel(ch | or_ | INTERIEUR | ((X < .09) & (Y < .05)), *np.mean(uvs(me, p), 0))}
+        habit = {p.index for p in me.polygons if partie(me, p) == 'body'}; gorge = {p.index for p in me.polygons if partie(me, p) == 'head' and min(me.vertices[v].co.z for v in p.vertices) < COUPE + .008 and not pixel((INTERIEUR if nom == 'cache' and all(me.vertices[v].co.y < .09 for v in p.vertices) else ch | or_ | INTERIEUR) | ((X < .09) & (Y < .05)), *np.mean(uvs(me, p), 0))}   # son collier, peint sur la peau, n'est pas une mèche
         gorge = {i for i in gorge if max(me.vertices[v].co.z for v in me.polygons[i].vertices) < COUPE + .045 and max(abs(me.vertices[v].co.x) for v in me.polygons[i].vertices) < .2}
         # d'un seul tenant : ni perle de collier, ni bout de mèche
         ou = {}; lien = {}
@@ -288,7 +288,7 @@ def tenues(cou):
                 for t in (c, r): t[q] = np.stack([nd.median_filter(t[g][..., i], 31) for i in range(3)], -1)[30:-30, 30:-30][:q[0].stop - q[0].start, :q[1].stop - q[1].start]
         if nom == 'tshirt': c[:, (X[0] > .938) & (X[0] < .965)] = np.where(((Y > .29) & (Y < .5))[:, :1, None], c[:, [int(.93 * N)]], c[:, (X[0] > .938) & (X[0] < .965)])   # un bracelet peint sur le poignet
         c = unir(c, nom); C = lin(c); z = zones_par_ile(nom, c, os_, vu) if nom in PAR_ILE else zones(nom, c, os_); s = C.copy()
-        for i, f in ((1, .75 if nom in ('robe', 'tailleur', 'manteau') else .6 if nom == 'blazer' else .8 if nom in PAR_ILE else 1.), (2, .7), (5, .8)):
+        for i, f in ((1, .75 if nom in ('robe', 'tailleur', 'manteau') else .6 if nom == 'blazer' else .5 if nom == 'sweat' else .8 if nom in PAR_ILE else 1.), (2, .7), (5, .3 if nom in ('blouson', 'veston') else .8)):
             q = (z == i) & vu
             if q.any(): s[z == i] = relief(C, q, f)[z == i]
         if nom == 'torsade': s, r = torsader(s, r, z == 1)

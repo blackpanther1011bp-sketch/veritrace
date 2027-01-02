@@ -33,6 +33,8 @@ const BARBES: Record<string, { long: number; plein: number; ombre: number; bouc:
   bouc: { long: 0.0032, plein: 0.52, ombre: 0.42, bouc: 1 },
   complete: { long: 0.0085, plein: 0.72, ombre: 0.7, bouc: 0 },
 };
+/** On voit l'intérieur de ces vêtements : le pan d'un manteau, un col ouvert. */
+const DEUX_FACES = /tenue-(manteau|col)$/;
 const COUCHES = { cheveux: 26, barbe: 9 };
 
 const couleur = (c: string | undefined) => new THREE.Color(c ?? "#808080");
@@ -183,7 +185,7 @@ export abstract class Apparence {
     const [cou, habit] = [m.get("cou"), [...m.values()].find((o) => o !== m.get("cou"))!];
     const { cPeau, cHaut, cBas, cDessous, grain } = this.u;
     habit.material = this.matiere(
-      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86, side: THREE.DoubleSide, shadowSide: THREE.BackSide },
+      { map: this.texture(map, true), normalMap: this.texture(relief, false), roughness: 0.86, side: DEUX_FACES.test(nom) ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.BackSide },
       { tZones: { value: this.texture(zones, false) }, cPeau, cHaut, cBas, cDessous, grain },
       "uniform sampler2D tZones;uniform vec3 cPeau;uniform vec3 cHaut;uniform vec3 cBas;uniform vec3 cDessous;uniform float grain;",
       // haut et bas à la fois : ce qui se porte dessous, une chemise sous une veste

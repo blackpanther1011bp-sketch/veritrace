@@ -54,6 +54,12 @@ test("un costume est d'une seule couleur, tant qu'on n'a pas choisi autrement", 
   const depareille = changerTrait(changerTrait(marine, "bas", "beige"), "haut", "prune");
   assert.deepEqual([depareille.haut, depareille.bas], ["prune", "beige"]);
   assert.equal(changerTrait(ALLURE, "haut", "marine").bas, ALLURE.bas);
+  // l'accord suit d'une tenue à l'autre, dans le même sens
+  const accorde = accorder(accorder(costume, "marine-bordeaux"), "marine-bordeaux");
+  const manteau = changerTrait(accorde, "tenue", "manteau");
+  assert.deepEqual([accorde.haut, accorde.dessous, accorde.bas], ["bordeaux", "marine", "bordeaux"]);
+  assert.deepEqual([manteau.haut, manteau.dessous, manteau.bas], ["marine", "bordeaux", "bordeaux"]);
+  assert.deepEqual(changerTrait(manteau, "tenue", "col"), accorde);
 });
 
 test("chaque couleur dit ce qu'elle colore", () => {
