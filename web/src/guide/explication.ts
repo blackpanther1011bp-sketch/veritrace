@@ -61,9 +61,11 @@ export const SOURCE: Record<Product["data_source"], string> = {
 /** « LA HALLE » se lit « La Halle » : une voix épellerait les capitales. Les sigles courts (H&M, C&A) restent. */
 export const nomMarque = (n: string): string => {
   // la forme de la société n'est pas le nom de la marque
-  const court = n.replace(/\s+/g, " ").replace(/^(SOC D'|ETABLISSEMENTS )/i, "").replace(/[\s,-]+(FRANCE|EUROPE|SAS|S\.?A\.?|S\.?A\.?R\.?L\.?|S\.?P\.?A\.?|S\.?r\.?l\.?|AG|AS|APS|B\.?V\.?|GMBH|LLC|LTD\.?|LIMITED|HOLDING|INTERNATIONAL|GLOBAL|GROUP|GROUPE|WHOLESALE|WEAR)(?=\s|$)/gi, "").trim() || n;
+  const court = n.replace(/\s+/g, " ").replace(/^(SOC D'|ETABLISSEMENTS )/i, "").replace(/[\s,-]+(WORK WEAR|FRANCE|EUROPE|SAS|S\.?A\.?|S\.?A\.?R\.?L\.?|S\.?P\.?A\.?|S\.?r\.?l\.?|AG|AS|APS|B\.?V\.?|GMBH|LLC|LTD\.?|LIMITED|HOLDING|INTERNATIONAL|GLOBAL|GROUP|GROUPE|WHOLESALE|WEAR)(?=\s|$)/gi, "").trim() || n;
   return court.length > 4 && court === court.toUpperCase() ? court.toLowerCase().replace(/(^|[\s&-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : court;
 };
+/** « [ND] » : le registre ne connaît pas la marque, il n'y a rien à dire. */
+const sansMarque = (n: string) => /^\W*(ND|N\/A|NC)\W*$/i.test(n);
 /** Ce que veut dire la lettre : la place parmi les vêtements du même type (barème de « Comprendre la note »). */
 export const PLACE: Record<Grade, string> = {
   A: "À poids égal, il est parmi les 10 % les moins polluants de son type.",
@@ -187,7 +189,9 @@ export function expliquer(p: Fiche, mieux: Mieux | null, sexe = "homme"): Moment
       scene: "mieux",
       phrases: [
         { texte: "Et pour finir, une bonne nouvelle : j'ai trouvé mieux !" },
-        { texte: `${ceVetement(mieux.category).sujet}, de ${nomMarque(mieux.brand.name)}, ${ceVetement(mieux.category).a} la note ${mieux.global_grade}.`, vise: "mieux", dit: [noter(mieux.category, mieux.global_grade), DIT.marque(mieux.brand.name)] },
+        sansMarque(mieux.brand.name)
+          ? { texte: noter(mieux.category, mieux.global_grade), vise: "mieux" }
+          : { texte: `${ceVetement(mieux.category).sujet}, de ${nomMarque(mieux.brand.name)}, ${ceVetement(mieux.category).a} la note ${mieux.global_grade}.`, vise: "mieux", dit: [noter(mieux.category, mieux.global_grade), DIT.marque(mieux.brand.name)] },
         { texte: `Son impact est ${g.pourcent} % plus faible.${g.kg ? ` C'est ${nombre(g.kg, 1)} kg de CO₂ en moins.` : ""}`, vise: "gain", dit: [DIT.moins(g.pourcent), ...(g.kg ? [DIT.gain(g.kg)] : [])] },
         { texte: "Voilà pour ce vêtement. À vous de choisir !", geste: "oui" },
       ],

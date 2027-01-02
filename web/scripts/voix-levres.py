@@ -6,15 +6,13 @@
 # en centièmes de seconde, en base 36. Besoin de : pip install "piper-tts[alignment]".
 import json, os, re, subprocess, sys, unicodedata, numpy as np
 from piper_tts import PiperVoice, SynthesisConfig
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import voix_noms
 T, M, P = sys.argv[1:4]; QUI = sys.argv[4:] or ['homme', 'femme']; SR = 16000; PAS = 160
 source = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voix-guide.py')).read()
 VOIX = eval(re.search(r'^VOIX = (.*)$', source, re.M)[1]); DIRE = eval(re.search(r'^DIRE = (\[.*?\])\n(?=[A-Z])', source, re.M | re.S)[1])
 # ── une forme de bouche par son ─────────────────────────────────────────────────────────────────────────────────────
 FORMES = {'a': 'aɑæʌ', 'E': 'ɛ', 'e': 'e', '9': 'œəɜɐ', '8': 'ø', 'O': 'ɔ', 'o': 'o', 'i': 'ijɪ', 'y': 'yuwɥʊ', 'p': 'pbm', 'f': 'fv', 'S': 'ʃʒ', 's': 'sz', 't': 'tdnɲθð', 'l': 'lɫ', 'k': 'kɡgŋʁrxhɹ'}
 FORME = {s: f for f, l in FORMES.items() for s in l}; NASALES = {'a': '@', 'E': '5', '9': '5', 'O': '3', 'o': '3'}
-def dire(texte):
-    for a, b in DIRE: texte = re.sub(a, b, texte)
-    return texte
 def synthese(v, qui, lenteur, texte, bruit=.35, rythme=.3):
     """le son, et la suite (forme, durée en secondes)"""
     son, suite = [], []
@@ -67,11 +65,11 @@ def lire(f): return np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error'
 if __name__ == '__main__':
     textes = json.load(open(T))
     for s in QUI:
-        modele, qui, lenteur = VOIX[s]; v = PiperVoice.load(f'{M}/{modele}.onnx', include_alignments=True); J = {}
+        modele, qui, lenteur = VOIX[s]; voix_noms.choisir(s); v = voix_noms.brancher(PiperVoice.load(f'{M}/{modele}.onnx', include_alignments=True)); J = {}
         # ce qui a déjà été mesuré, et dont l'enregistrement n'a pas changé depuis, est gardé
         sortie = f'{P}/levres-{s}.json'; avant = json.load(open(sortie)) if os.path.exists(sortie) else {}; date = os.path.getmtime(sortie) if avant else 0
         for k, texte in textes[s].items():
             if k in avant and os.path.getmtime(f'{P}/{s}/{k}.mp3') < date: J[k] = avant[k].split(' ', 1); continue
-            y = lire(f'{P}/{s}/{k}.mp3'); x, sr, suite = synthese(v, qui, lenteur, dire(texte)); J[k] = [round(debut(y) * 100), coder(caler(x, suite, y, sr), len(y) / SR)]
+            y = lire(f'{P}/{s}/{k}.mp3'); x, sr, suite = synthese(v, qui, lenteur, voix_noms.dire(texte, DIRE)); J[k] = [round(debut(y) * 100), coder(caler(x, suite, y, sr), len(y) / SR)]
             if len(J) % 100 == 0: print(s, len(J), '/', len(textes[s]), flush=True)
         json.dump({k: f'{a} {c}' for k, (a, c) in J.items()}, open(f'{P}/levres-{s}.json', 'w'), separators=(',', ':')); print(s, 'fini', os.path.getsize(f'{P}/levres-{s}.json'), flush=True)

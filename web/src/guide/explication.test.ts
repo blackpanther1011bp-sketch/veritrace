@@ -43,7 +43,13 @@ test("il accorde les mots", () => {
 });
 
 test("les noms de marques en capitales se lisent", () => {
-  assert.deepEqual(["LAGOPED", "LA HALLE", "H&M", "LEVI'S", "Loom", "MAISON LEMAHIEU"].map(nomMarque), ["Lagoped", "La Halle", "H&M", "Levi's", "Loom", "Maison Lemahieu"]);
+  assert.deepEqual(["LAGOPED", "LA HALLE", "H&M", "LEVI'S", "Loom", "MAISON LEMAHIEU", "HELLY HANSEN - WORK WEAR"].map(nomMarque), ["Lagoped", "La Halle", "H&M", "Levi's", "Loom", "Maison Lemahieu", "Helly Hansen"]);
+  // le registre ne connaît pas toujours la marque : il ne dit pas « de la marque ND »
+  const mieux = { category: "T-shirt", global_grade: "A" as const, eco_cost: 400, climate_kg: 2 };
+  const phrases = (name: string) => expliquer({ ...TSHIRT, eco_cost: 850, climate_kg: 4 }, { ...mieux, brand: { name } }, "homme").flatMap((m) => m.phrases).flatMap((p) => p.dit ?? [p.texte]);
+  assert.ok(phrases("KIABI").includes("De la marque Kiabi."));
+  assert.ok(!phrases("[ND]").some((t) => /marque \[|ND/.test(t)));
+  assert.ok(phrases("[ND]").includes("Ce T-shirt a la note A. C'est la meilleure."));
 });
 
 test("la boule de CO₂ a la taille du vrai gaz", () => {

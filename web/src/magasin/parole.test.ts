@@ -128,4 +128,8 @@ test("bouger, s'arrêter", () => {
 
 test("ce qui est lu à voix haute", () => {
   assert.equal(pourVoix("Le T-shirt : 1 340 points, 4 kg de CO₂"), "Le tee-shirt : 1340 points, 4 kilos de C O 2");
+  // les noms étrangers s'écrivent comme ils se disent, pour une voix qui lit en français
+  assert.equal(pourVoix("la robe Sessùn, le jean Levi's, et Fairly Made, GOTS ou Oeko-Tex."), "la robe Séssoune, le jean Livaïsse, et Fèrli Mèïde, Gotse ou Écotexe.");
+  // un nom court ne se change pas au milieu d'un autre mot
+  assert.equal(pourVoix("un texte, un textile, Kiabi, La Halle"), "un texte, un textile, Kiabi, La Halle");
 });

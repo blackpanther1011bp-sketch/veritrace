@@ -57,7 +57,13 @@ test("le guide entre dans la pièce et présente le vêtement sur son écran", a
   await expect(bulle(page)).toHaveText("Bonjour ! Je vous présente l'impact de votre vêtement.");
   await expect(bulle(page)).toHaveText("Ce T-shirt a la note D. C'est une note faible.", { timeout: 15_000 });
   // sa main va vers la lettre ; il se tient à gauche, dans l'image, et laisse la place à l'écran
-  await expect.poll(async () => { await passer(page, 0.5); return (await etat(page)).montre; }, { intervals: [10] }).toBe("lettre");
+  // image par image, d'un seul trait : sur une machine lente, la phrase serait finie entre deux regards
+  const montre = await page.evaluate(() => {
+    const f = window as unknown as Fenetre;
+    for (let i = 0; i < 300 && f.__guide.etat().montre !== "lettre"; i++) f.__avancer(1 / 30);
+    return f.__guide.etat().montre;
+  });
+  expect(montre).toBe("lettre");
   expect((await etat(page)).ouvert).toBe(1);
   const [x, y] = (await etat(page)).tete;
   expect(x).toBeGreaterThan(-0.85);

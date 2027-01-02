@@ -1,5 +1,6 @@
 // Ce que l'avatar comprend et ce qu'il répond. Tout se passe dans le navigateur, avec des règles écrites ici : pas d'IA,
 // pas de serveur. Il ne dit que des choses vraies : notes et points des 42 vêtements, et la méthode de VeriTrace.
+import { direLesNoms } from "../guide/noms.ts";
 import { gain } from "../lib/gain.ts";
 import type { Grade } from "../lib/types";
 import { demandeAllure, type Demande } from "./allure.ts";
@@ -410,4 +411,4 @@ function reagir(phrase: string, c: Contexte): Reponse {
 }
 
 /** Le texte tel que la voix doit le lire. */
-export const pourVoix = (t: string) => t.replace(/[\u00a0\u202f]/g, " ").replace(/(\d) (?=\d{3}\b)/g, "$1").replace(/CO₂/g, "C O 2").replace(/T-shirt/g, "tee-shirt").replace(/VeriTrace/g, "Véritrace").replace(/\bkg\b/g, "kilos").replace(/Levi's/g, "Lévaïce").replace(/Kiabi/g, "Kiabi");
+export const pourVoix = (t: string) => direLesNoms(t).replace(/[\u00a0\u202f]/g, " ").replace(/(\d) (?=\d{3}\b)/g, "$1").replace(/CO₂/g, "C O 2").replace(/T-shirt/g, "tee-shirt").replace(/VeriTrace/g, "Véritrace").replace(/\bkg\b/g, "kilos");
