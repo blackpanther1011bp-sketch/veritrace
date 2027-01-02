@@ -117,6 +117,12 @@ export class Conteur {
     }
   }
 
+  /** Le micro s'ouvre ou se ferme. Sur iPhone, une page réglée pour parler seulement ne peut pas écouter. */
+  micro(ouvert: boolean) {
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = ouvert ? "play-and-record" : "playback";
+  }
+
   /** Dit cette phrase après celles qui attendent. */
   dire(phrase: Phrase, debut: () => void, fin: () => void = () => undefined) {
     this.mode ??= this.complet === this.qui && this.sortie ? "sons" : "telephone";
@@ -159,7 +165,7 @@ export class Conteur {
     x.debut();
     this.onParle(true);
     const liste = morceaux(x.phrase);
-    const jouer = (i: number) => {
+    const jouer = (i: number, reveille = false) => {
       if (this.enCours !== x) return;
       const a = adresse(liste[i], this.qui);
       const son = this.prets.get(a);
@@ -176,6 +182,14 @@ export class Conteur {
       };
       if (!son || !this.sortie) return void apres();
       const sortie = this.sortie;
+      // le micro ou un appel a pu arrêter le son du téléphone : on le rouvre avant de parler
+      if (sortie.state !== "running" && !reveille) {
+        const suite = () => this.enCours === x && this.source === null && jouer(i, true);
+        void sortie.resume().then(suite, suite);
+        this.minuteur = window.setTimeout(suite, 700);
+        return;
+      }
+      window.clearTimeout(this.minuteur);
       const s = sortie.createBufferSource();
       s.buffer = son;
       s.connect(sortie.destination);

@@ -18,7 +18,7 @@ import { gonfler, NOEUD } from "../magasin/habits";
 import type { Geste, Main } from "../magasin/parole";
 import { construireBoule } from "./boule";
 import type { Suivi } from "./conteur";
-import { cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
+import { couper, mesurer, cadre, FACE, feuille, FIN, LUEUR, NUIT, plaque, toile, Vitre } from "./ecran";
 import { colonnes, diametreCO2, type Colonne, type Scene } from "./explication";
 import { CARRURE, ECRAN, placerBoule, plateau, RETRAIT } from "./plateau";
 import { angleVertical, cadrer, HAUTEUR, lacet } from "./regard";
@@ -82,6 +82,13 @@ const [DEVANT, ICI, Q] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Qu
 const rebond = (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
 const doux = (t: number) => t * t * (3 - 2 * t);
 
+/** Ce qu'il montre en répondant à une question. */
+export interface Ardoise {
+  titre: string;
+  grand: string;
+  legende: string;
+}
+
 export class SceneGuide {
   readonly mesure = { images: 0 };
   /** points par pixel : baisse si le téléphone ne suit pas */
@@ -98,7 +105,7 @@ export class SceneGuide {
   /** WebXR : le sol est trouvé (true), ou pas encore (false) */
   onSol: (trouve: boolean) => void = () => undefined;
   onFinXR: () => void = () => undefined;
-  scene: Scene | null = null;
+  scene: Scene | "ardoise" | null = null;
 
   private rendu: THREE.WebGLRenderer;
   private monde = new THREE.Scene();
@@ -145,7 +152,7 @@ export class SceneGuide {
     G: { force: 0, cible: new THREE.Vector3(), paume: new THREE.Vector3(0, 1, 0), index: 0 },
   };
   private lueur: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private montrant: [Scene, Product, Product | null] | null = null;
+  private montrant: [Scene | Ardoise, Product, Product | null] | null = null;
   /** le geste à faire dès qu'il est arrêté */
   private geste: Geste | null = null;
   private pos = new THREE.Vector3();
@@ -364,11 +371,12 @@ export class SceneGuide {
     return () => this.touches.has(nom) || this.age > secours;
   }
   /** Change de partie. `sens` : 1, la suivante, -1, celle d'avant ; `seul` : on a balayé l'écran soi-même, il ne le refait pas. */
-  montrer(scene: Scene, fiche: Product, mieux: Product | null, sens = 1, seul = false) {
+  montrer(quoi: Scene | Ardoise, fiche: Product, mieux: Product | null, sens = 1, seul = false) {
+    const scene = typeof quoi === "string" ? quoi : "ardoise";
     const ouvert = !!this.vitre && this.vitre.t > 0.5 && !!this.scene && this.scene !== "climat";
     this.ranger();
     this.scene = scene;
-    this.montrant = [scene, fiche, mieux];
+    this.montrant = [quoi, fiche, mieux];
     this.aller(this.poste());
     // deux vêtements du même type n'ont jamais la même couleur
     const couleurs = teintes(mieux ? [fiche, mieux] : [fiche]);
@@ -394,7 +402,8 @@ export class SceneGuide {
       // l'écran fermé, il l'ouvre : tourné vers lui, la main devant la taille, paume vers le haut, et il la lève
     } else this.elan = { age: 0, debut: 0.55, duree: 0.95, alui: 0.16, mains: [{ main: "G", de: v(0.13, 1, 0.37), a: v(0.24, 1.47, 0.42), paume: v(0.15, 1, -0.1) }] };
     const { l } = vitre;
-    if (scene === "note") this.note(g, l, fiche, couleurs[0].nom);
+    if (typeof quoi !== "string") this.ardoise(g, l, quoi);
+    else if (scene === "note") this.note(g, l, fiche, couleurs[0].nom);
     else if (scene === "etapes") this.etapes(g, l, colonnes(fiche));
     else if (mieux) this.mieux(g, l, fiche, mieux, couleurs.map((c) => c.nom));
   }
@@ -510,6 +519,31 @@ export class SceneGuide {
       g.position.set(x * (nom === "mieux" ? 1 - 0.3 * avance : 1), y + Math.max(0, avance) * 0.03, FACE + 0.06 + Math.max(0, avance) * 0.2);
       g.rotation.set(0, tourne.angle + Math.sin(this.temps * 0.8) * 0.06, 0.16 * Math.exp(-age * 0.9) * Math.sin(age * 4.2));
     }, groupe);
+  }
+
+  /** Une réponse : un chiffre ou un mot en grand, et sa légende. Sa main souligne le grand mot. */
+  private ardoise(groupe: THREE.Group, l: number, { titre, grand, legende }: Ardoise) {
+    const large = l - 0.14;
+    let trait = 0.8;
+    this.page(groupe, l, titre, (k) => {
+      // un chiffre court s'écrit très grand ; une phrase, sur deux lignes
+      const long = mesurer(k, grand, 0.2, 700);
+      const haut = long > large * 1.45 ? couper(k, grand, 0.17, large, 2) : [grand];
+      const taille = haut.length > 1 ? 0.17 : Math.min(0.3, (0.2 * large) / long);
+      let y = 0.98;
+      for (const t of haut) {
+        k.texte(t, 0.07, y, taille, { gras: 700, couleur: LUEUR, large });
+        y -= taille * 1.08;
+      }
+      trait = y + taille * 0.72;
+      k.bloc(0.07, trait - 0.035, 0.22, 0.012, 0.006, LUEUR);
+      y = trait - 0.15;
+      for (const t of couper(k, legende, 0.088, large, 4)) {
+        k.texte(t, 0.07, y, 0.088, { large });
+        y -= 0.112;
+      }
+    });
+    this.reperer("ardoise", groupe, [-l / 2 + 0.1, ECRAN.bas + trait - 0.05, FACE], [-l / 2 + 0.3, ECRAN.bas + trait - 0.05, FACE], true);
   }
 
   /** La note : il touche l'étiquette du vêtement et en tire la lettre ; dessous, l'échelle de A à E. */

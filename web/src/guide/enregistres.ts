@@ -1,6 +1,7 @@
 // Tout ce que le guide peut dire, morceau par morceau. Chaque morceau est enregistré d'avance, par une voix d'homme et une voix
 // de femme (scripts/voix-guide.py) : la même voix, claire, sur tous les téléphones. Un fichier par morceau, dans public/voix.
 import { BIENVENUE, CONNUS, DIT, ETAPES, expliquer, genre, jusquOu, noter, PLACE, SOURCE, type Fiche, type Mieux, type Phrase } from "./explication.ts";
+import { reponses } from "./savoir.ts";
 import type { Grade } from "../lib/types";
 
 /** Ce qui se dit pour cette phrase, en morceaux. */
@@ -40,5 +41,7 @@ export function tous(marques: readonly string[], sexe: string): string[] {
     ...suite(1, 100, 1).map(DIT.part),
     ...suite(5, 99, 1).map(DIT.moins),
     ...marques.map(DIT.marque),
+    // ce qu'il répond quand on lui parle
+    ...reponses(sexe).flatMap(morceaux),
   ])];
 }

@@ -59,6 +59,22 @@ export function feuille(l: number, h: number, dessiner: (k: Crayon) => void): TH
   m.renderOrder = 3;
   return m;
 }
+/** La largeur de ce texte, en mètres. */
+export function mesurer({ c }: Crayon, t: string, taille: number, gras = 600): number {
+  c.font = `${gras} ${taille * FIN}px ${POLICE}`;
+  return c.measureText(t).width / FIN;
+}
+/** Un texte en lignes de `large` mètres ; au-delà de `max` lignes, la dernière garde tout (elle sera écrite plus petit). */
+export function couper(k: Crayon, texte: string, taille: number, large: number, max: number): string[] {
+  const lignes: string[] = [];
+  for (const mot of texte.split(" ")) {
+    const suite = lignes.length ? `${lignes[lignes.length - 1]} ${mot}` : mot;
+    // un signe seul (« », %, :) reste avec le mot d'avant
+    if (lignes.length && (lignes.length === max || mot.length < 2 || mesurer(k, suite, taille, 700) <= large)) lignes[lignes.length - 1] = suite;
+    else lignes.push(mot);
+  }
+  return lignes;
+}
 /** Un mot suspendu dans l'air, sur sa petite vitre. */
 export const vignette = (l: number, h: number, lignes: [string, number, number, number][]) =>
   feuille(l, h, (k) => {

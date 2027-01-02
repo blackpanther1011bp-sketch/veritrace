@@ -6,9 +6,13 @@ import { fetchAlternatives } from "../lib/api";
 import { garder, gardee, type Allure, type Page } from "../magasin/allure";
 import { PanneauAllure } from "../magasin/PanneauAllure";
 import { Conteur } from "./conteur";
+import { charger } from "./comprendre";
 import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
+import { Dialogue, REPOS } from "./dialogue";
 import { BIENVENUE, choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
 import "./guide.css";
+import { Questions } from "./Questions";
+import { PETITS, type Petit, type Sujet } from "./savoir";
 import type { SceneGuide } from "./scene";
 
 type Etape = "charge" | "accueil" | "sol" | "visite" | "erreur";
@@ -48,6 +52,15 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   const [miroir, setMiroir] = useState<Page | null>(null);
   const [souci, setSouci] = useState<string | null>(null);
   const panneau = useRef<Page | null>(null);
+  /** on lui pose des questions ; fermé, il parle du vêtement */
+  const [questions, setQuestions] = useState(false);
+  const [dialogue, setDialogue] = useState(REPOS);
+  const [parle, setParle] = useState(false);
+  const oreille = useRef<Dialogue | null>(null);
+  /** la partie où l'on était avant de poser des questions */
+  const avant = useRef<Scene>("note");
+  /** les dernières phrases dites : « répétez » */
+  const dernieres = useRef<Phrase[]>([]);
   const choisir = useRef<HTMLButtonElement>(null);
   const fermer = useRef(onClose);
   fermer.current = onClose;
@@ -58,6 +71,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     if (!v || !g) return;
     window.clearTimeout(suite.current);
     v.taire();
+    dernieres.current = phrases;
     phrases.forEach((p, i) =>
       v.dire(
         p,
@@ -86,7 +100,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       const g = guide.current;
       const m = moments.current.find((x) => x.scene === s);
       if (!g || !m) return;
-      const rang = (x: Scene | null) => moments.current.findIndex((y) => y.scene === x);
+      const rang = (x: string | null) => moments.current.findIndex((y) => y.scene === x);
       const sens = rang(s) < rang(g.scene) ? -1 : 1;
       setScene(s);
       g.montrer(s, product, mieux.current, sens, seul);
@@ -97,6 +111,50 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     },
     [dire, product],
   );
+
+  /** Ce qu'il répond est enregistré aussi : on attend le son un instant, sinon le téléphone parle à sa place. */
+  const direBientot = useCallback(
+    async (phrases: Phrase[]) => {
+      const v = voix.current;
+      if (!v) return;
+      window.clearTimeout(suite.current);
+      v.taire();
+      const jeton = (attente.current = {});
+      await Promise.race([v.preparer(phrases), new Promise((ok) => window.setTimeout(ok, 2500))]);
+      if (attente.current === jeton) dire(phrases);
+    },
+    [dire],
+  );
+  const attente = useRef<object | null>(null);
+  const discuter = useCallback(() => {
+    if (oreille.current) return oreille.current;
+    const d = new Dialogue(
+      {
+        sujet: (s: Sujet) => {
+          const g = guide.current;
+          if (!g) return;
+          setScene(null);
+          g.montrer({ titre: s.theme, grand: s.ecran[0], legende: s.ecran[1] }, product, mieux.current);
+          void direBientot(s.phrases);
+        },
+        petit: (p: Petit) => void direBientot([PETITS[p === "doute" && gardee().sexe === "femme" ? "douteElle" : p]]),
+        scene: (s) => {
+          if (!moments.current.some((m) => m.scene === s)) return false;
+          ouvrir(s, false);
+          return true;
+        },
+        taire: () => {
+          attente.current = null;
+          window.clearTimeout(suite.current);
+          voix.current?.taire();
+        },
+        encore: () => void direBientot(dernieres.current),
+      },
+      setDialogue,
+    );
+    d.onMicro = (ouvert) => voix.current?.micro(ouvert);
+    return (oreille.current = d);
+  }, [direBientot, ouvrir, product]);
 
   useEffect(() => {
     let fini = false;
@@ -117,7 +175,11 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         (window as unknown as { __guide?: SceneGuide }).__guide = g;
         const v = new Conteur();
         v.sexe = gardee().sexe;
-        v.onParle = (oui) => !oui && g.parler(false);
+        v.onParle = (oui) => {
+          setParle(oui);
+          oreille.current?.parle(oui);
+          if (!oui) g.parler(false);
+        };
         v.onPhrase = (t, duree, suivi) => g.levres(t, duree, suivi);
         v.onMot = (c) => g.mot(c);
         voix.current = v;
@@ -153,6 +215,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
       window.clearTimeout(suite.current);
       arrets.current.forEach((f) => f());
       arrets.current = [];
+      oreille.current?.fermer();
+      oreille.current = null;
       voix.current?.fermer();
       guide.current?.fermer();
       guide.current = null;
@@ -270,6 +334,26 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     if (scene) ouvrir(scene, false);
   };
   const suivante = scene && parties[parties.indexOf(scene) + 1];
+  const questionner = () => {
+    discuter();
+    if (scene) avant.current = scene;
+    // la visite n'avance plus toute seule
+    window.clearTimeout(suite.current);
+    attente.current = null;
+    voix.current?.taire();
+    setBulle("");
+    setDialogue(REPOS);
+    setQuestions(true);
+    void charger();
+    void voix.current?.preparer(Object.values(PETITS));
+    void direBientot([PETITS.ecoute]);
+  };
+  const reprendre = () => {
+    oreille.current?.fermer();
+    attente.current = null;
+    setQuestions(false);
+    ouvrir(scene ?? avant.current, false);
+  };
 
   return (
     <div className="guide-ra" ref={page} role="dialog" aria-modal="true" aria-labelledby="guide-titre" data-etape={etape} data-filme={filme || undefined} data-xr={ancre || undefined}>
@@ -341,7 +425,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           {etape === "charge" && <p role="status">Votre guide arrive…</p>}
           {etape === "erreur" && <p role="alert">Le guide n'a pas pu s'ouvrir sur ce téléphone. Le panneau 3D montre les mêmes chiffres.</p>}
           {etape === "sol" && <p role="status">Visez le sol devant vous et bougez doucement le téléphone. Le guide viendra s'y poser.</p>}
-          {etape === "accueil" && <p>Votre guide apparaît dans la pièce, à taille réelle, et vous explique l'impact de ce vêtement. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
+          {etape === "accueil" && <p>Votre guide apparaît dans la pièce, à taille réelle, et vous explique l'impact de ce vêtement. Vous pouvez aussi lui poser vos questions. Faites deux pas de recul. L'image de la caméra reste sur votre téléphone.{IPHONE && " Votre iPhone va demander deux autorisations : les mouvements, puis la caméra."}</p>}
           {etape === "accueil" && (
             <>
               <button type="button" className="guide-oui" onClick={() => void demarrer(true)}>
@@ -375,17 +459,25 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
             </p>
           )}
           {bulle && (
-            <p className="guide-bulle" role="status">
-              {bulle}
-            </p>
+            <div className="guide-bulle" role="status">
+              {questions && dialogue.toi && <p className="guide-toi">{dialogue.toi[0].toUpperCase() + dialogue.toi.slice(1)}</p>}
+              <p>{bulle}</p>
+              {questions && dialogue.source && <p className="guide-source">Source : {dialogue.source}</p>}
+            </div>
           )}
-          <div className="guide-parties" role="group" aria-label="Ce que le guide explique">
+          {questions && <Questions etat={dialogue} parle={parle} demander={(t) => void discuter().demander([t])} toucher={(s) => discuter().repondre(s)} micro={() => (voix.current?.reveiller(), discuter().micro())} fermer={reprendre} />}
+          {!questions && <div className="guide-parties" role="group" aria-label="Ce que le guide explique">
             {parties.map((s) => (
               <button key={s} type="button" aria-pressed={s === scene} data-suivante={s === suivante || undefined} onClick={() => ouvrir(s, false)}>
                 {NOMS[s]}
               </button>
             ))}
-          </div>
+          </div>}
+          {!questions && (
+            <button type="button" className="guide-demander" onClick={questionner}>
+              Poser une question
+            </button>
+          )}
           {scene === "etapes" && (
             // les colonnes sont dessinées dans la scène : voici les mêmes pour le clavier et les lecteurs d'écran
             <div className="guide-cache" role="group" aria-label="Les étapes">

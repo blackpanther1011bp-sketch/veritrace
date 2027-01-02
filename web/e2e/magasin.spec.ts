@@ -89,6 +89,20 @@ test("on lui écrit : il décroche, compare, explique, puis raccroche à la mêm
   expect(erreurs).toEqual([]);
 });
 
+test("dans le magasin aussi, il répond sur le projet, les lois et le greenwashing ; l'argent reste à l'équipe", async ({ page }) => {
+  const erreurs = await entrer(page);
+  await dire(page, "c'est quoi le passeport numérique ?");
+  await expect(bulle(page)).toContainText("carte d'identité d'un vêtement");
+  await dire(page, "quelles sont les sanctions pour une marque qui ment ?");
+  await expect(bulle(page)).toContainText("deux ans de prison");
+  await dire(page, "quelles sont vos sources de revenus ?");
+  await expect(bulle(page)).toContainText("c'est l'équipe qui en parle");
+  // un vêtement reste un vêtement
+  await dire(page, "montre-moi les jeans");
+  await expect(bulle(page)).toContainText("suis-moi aux jeans");
+  expect(erreurs).toEqual([]);
+});
+
 test("on personnalise le guide, à la main ou en le lui disant, et il s'en souvient", async ({ page }) => {
   const erreurs = await entrer(page);
   const tenue = () => page.evaluate(() => (window as unknown as { __magasin: Essai }).__magasin.tenue());

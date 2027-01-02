@@ -68,7 +68,10 @@ if __name__ == '__main__':
     textes = json.load(open(T))
     for s in QUI:
         modele, qui, lenteur = VOIX[s]; v = PiperVoice.load(f'{M}/{modele}.onnx', include_alignments=True); J = {}
+        # ce qui a déjà été mesuré, et dont l'enregistrement n'a pas changé depuis, est gardé
+        sortie = f'{P}/levres-{s}.json'; avant = json.load(open(sortie)) if os.path.exists(sortie) else {}; date = os.path.getmtime(sortie) if avant else 0
         for k, texte in textes[s].items():
+            if k in avant and os.path.getmtime(f'{P}/{s}/{k}.mp3') < date: J[k] = avant[k].split(' ', 1); continue
             y = lire(f'{P}/{s}/{k}.mp3'); x, sr, suite = synthese(v, qui, lenteur, dire(texte)); J[k] = [round(debut(y) * 100), coder(caler(x, suite, y, sr), len(y) / SR)]
             if len(J) % 100 == 0: print(s, len(J), '/', len(textes[s]), flush=True)
         json.dump({k: f'{a} {c}' for k, (a, c) in J.items()}, open(f'{P}/levres-{s}.json', 'w'), separators=(',', ':')); print(s, 'fini', os.path.getsize(f'{P}/levres-{s}.json'), flush=True)

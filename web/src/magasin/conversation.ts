@@ -1,9 +1,11 @@
 // Ce qu'on dit à l'avatar → ce qu'il entend (ouie.ts) → ce qu'il comprend (parole.ts) → ce qu'il répond (voix.ts) et ce qu'il fait (monde.ts).
+import { charger, comprendre, type Classeur } from "../guide/comprendre";
+import { PETITS } from "../guide/savoir";
 import type { Demande } from "./allure";
 import { TYPES } from "./articles";
 import type { Magasin } from "./monde";
 import { entendre, exercice, inachevee, retenir, type Appris, type Entendu } from "./ouie";
-import { estNon, estOui, repondre, type Contexte, type Ordre, type Reponse } from "./parole";
+import { estNon, estOui, marqueDans, repondre, simplifier, typeDans, type Contexte, type Ordre, type Reponse } from "./parole";
 import { Oreille, Voix } from "./voix";
 
 export interface EtatParole {
@@ -78,10 +80,12 @@ export class Conversation {
     erreur: (erreur) => this.changer({ erreur }),
   });
 
+  private classeur: Classeur | null = null;
   /** on lui a demandé de changer d'allure */
   onAllure: (d: Demande) => void = () => undefined;
 
   constructor(private magasin: Magasin, private onChange: (e: EtatParole) => void) {
+    void charger().then((c) => (this.classeur = c));
     this.voix.onParle = (oui) => {
       this.oreille.suspendre(oui);
       this.changer({ parle: oui });
@@ -117,11 +121,26 @@ export class Conversation {
     if (doute && estNon(lectures[0])) return this.repondre({ texte: "D'accord. Redis-le autrement, ou touche le nom du rayon en haut.", ordres: [{ fais: "regarder" }] }, lectures[0]);
     if (lectures.some((t) => /apprends? .*(ma )?voix|tu (me )?comprends? mal/i.test(t))) return this.apprendre();
     const e = entendre(lectures, this.contexte(), this.appris);
+    const su = this.savoir(lectures, e.reponse);
+    if (su) return this.repondre(su, lectures[0]);
     this.repondre(e.reponse, e.phrase);
     if (e.doute) {
       this.doute = e.doute;
       this.changer({ question: true });
     }
+  }
+
+  /** Une question sur le projet, la méthode, le greenwashing ou les lois : il en sait plus que les règles du magasin. */
+  private savoir(lectures: string[], r: Reponse): Reponse | null {
+    if (!this.classeur || r.allure || r.ordres.some((o) => o.fais !== "regarder")) return null;
+    const p = simplifier(lectures[0]);
+    const c = this.contexte();
+    // un vêtement, une marque ou « cette note » : c'est du magasin qu'on parle
+    if (r.compris !== false && (typeDans(p) || marqueDans(p, c.articles.map((a) => a.marque)) || / (cette|sa|ce|celui|celle) /.test(p))) return null;
+    const s = comprendre(lectures, this.classeur);
+    if (s.sorte === "petit" && (s.petit === "argent" || s.petit === "prive")) return { texte: PETITS[s.petit].texte, geste: "non", ordres: [{ fais: "regarder" }] };
+    if (s.sorte !== "sujet" || ["guide", "aide", "alternatives", "marque"].includes(s.sujet.id)) return null;
+    return { texte: s.sujet.phrases.map((x) => x.texte).join(" "), geste: "expliquer", ordres: [{ fais: "regarder" }] };
   }
 
   // ── apprendre une voix : sept phrases à répéter ───────────────────────────────────────────────────────────────────

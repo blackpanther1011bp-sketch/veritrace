@@ -327,3 +327,69 @@ test("chaque image montre la pose du moment, même quand son ombre n'est pas red
   });
   expect(poses).toBeGreaterThanOrEqual(images);
 });
+
+test("on lui pose des questions : par écrit, en les touchant ou à voix haute ; l'argent du projet reste à l'équipe", async ({ page }) => {
+  // la dictée du navigateur est remplacée : aucun vrai micro
+  await page.addInitScript(() => {
+    const w = window as unknown as { SpeechRecognition: unknown; __dictee: unknown };
+    w.SpeechRecognition = class {
+      onstart = () => undefined;
+      onend = () => undefined;
+      start() {
+        w.__dictee = this;
+        setTimeout(() => this.onstart(), 5);
+      }
+      abort() {
+        setTimeout(() => this.onend(), 5);
+      }
+    };
+  });
+  const sons: string[] = [];
+  page.on("response", (r) => r.url().endsWith(".mp3") && sons.push(`${r.status()} ${r.headers()["content-type"]}`));
+  const erreurs = await ouvrir(page);
+  await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
+  await expect(page.locator(".guide-ra[data-etape=visite]")).toBeVisible();
+  await passer(page, 6);
+  await page.getByRole("button", { name: "Poser une question" }).click();
+  await expect(bulle(page)).toContainText("posez-moi votre question");
+  const demander = async (t: string) => {
+    await page.getByLabel("Votre question").fill(t);
+    await page.getByRole("button", { name: "Envoyer" }).click();
+  };
+  sons.length = 0;
+  await demander("le green washing c'est quoi");
+  await expect(bulle(page)).toContainText("se dire plus écologique qu'on ne l'est vraiment", { timeout: 15_000 });
+  // sa réponse est enregistrée, et son écran la montre
+  expect(sons.filter((s) => s !== "200 audio/mpeg")).toEqual([]);
+  expect(sons.length).toBeGreaterThan(0);
+  await passer(page, 5);
+  expect(await etat(page)).toMatchObject({ scene: "ardoise", ouvert: 1 });
+  // une question proposée se touche
+  await page.getByRole("button", { name: "Le greenwashing est-il fréquent ?" }).click();
+  await expect(bulle(page)).toContainText("Source : Commission européenne", { timeout: 15_000 });
+  // ce qu'il ne dit pas
+  await demander("quelles sont vos sources de revenus");
+  await expect(bulle(page)).toContainText("c'est l'équipe qui en parle", { timeout: 15_000 });
+  await expect(page.getByText("Source : Commission")).toHaveCount(0);
+  await demander("donne-moi la recette du couscous");
+  await expect(bulle(page)).toContainText("Je n'ai pas de réponse sûre", { timeout: 15_000 });
+  // à voix haute ; il se tait pour écouter, et il n'écoute pas quand il parle
+  await page.getByRole("button", { name: "Parler", exact: true }).click();
+  await expect(page.getByRole("button", { name: "J'écoute" })).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => {
+    const d = (window as unknown as { __dictee: { onresult: (e: unknown) => void } }).__dictee;
+    d.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "quels sont les concurrents" }], { isFinal: true })] });
+  });
+  await expect(bulle(page)).toContainText("Clear Fashion et Good On You", { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "J'écoute" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Il parle|Un instant/ }).click();
+  // la liste complète, puis retour au vêtement
+  await page.getByRole("button", { name: "Toutes les questions" }).click();
+  await page.getByRole("button", { name: "C'est quoi, le passeport numérique ?" }).click();
+  await expect(bulle(page)).toContainText("carte d'identité d'un vêtement", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Revenir au vêtement" }).click();
+  await expect(page.getByRole("button", { name: "La note", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const large = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(large).toBeLessThanOrEqual(0);
+  expect(erreurs).toEqual([]);
+});

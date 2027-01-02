@@ -146,6 +146,8 @@ const ERREURS: Record<string, string> = {
   network: "La dictée a besoin d'Internet. Vérifie la connexion, ou écris-moi.",
   "language-not-supported": "La dictée en français n'est pas disponible ici. Écris-moi.",
 };
+/** Le guide de la réalité augmentée vouvoie. */
+export const poliment = (m: string) => m.replace("Autorise-le dans ton navigateur, ou écris-moi", "Autorisez-le dans les réglages, ou écrivez votre question").replace("Écris-moi, ou essaie", "Écrivez votre question, ou essayez").replace("Branche-en un, ou écris-moi", "Branchez-en un, ou écrivez votre question").replace("Vérifie la connexion, ou écris-moi", "Vérifiez la connexion, ou écrivez votre question").replace("Écris-moi.", "Écrivez votre question.");
 
 /** Les mots du magasin : quand la dictée se fait sur l'appareil, elle les attend. */
 const MOTS = ["T-shirt", "T-shirts", "chemise", "chemises", "pull", "pulls", "jean", "jeans", "pantalon", "pantalons", "robe", "robes", "veste", "vestes", "décroche", "raccroche", "compare", "le mieux noté", "le moins bon", "VeriTrace"];
@@ -169,6 +171,8 @@ export class Oreille {
       pret: (oui: boolean) => void;
       erreur: (message: string) => void;
     },
+    /** les mots qu'elle doit attendre */
+    private mots: readonly string[] = MOTS,
   ) {}
 
   async ouvrir() {
@@ -214,7 +218,7 @@ export class Oreille {
     const Mot = (window as unknown as { SpeechRecognitionPhrase?: new (t: string, force: number) => unknown }).SpeechRecognitionPhrase;
     if (Mot && "phrases" in r && !this.sansMots) {
       try {
-        r.phrases = MOTS.map((m) => new Mot(m, 4));
+        r.phrases = this.mots.map((m) => new Mot(m, 4));
       } catch {
         this.sansMots = true;
       }
