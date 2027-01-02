@@ -1,8 +1,8 @@
 // Reconnaître un vêtement absent du registre officiel : marque, nom et type, tirés de la base ouverte de
 // codes-barres de Nudger (open4goods, CC BY 4.0). Elle ne dit rien de l'impact : elle sert à afficher le nom du
 // vêtement et à préremplir la lecture de l'étiquette.
-// Les données sont rangées en 4 096 petits fichiers (un par reste de la division du code-barres par 4 096), publiés
-// dans la branche donnees-identification et servis sous /identification/ (voir vercel.json).
+// Les données sont rangées en 4 096 petits fichiers (un par reste de la division du code-barres par 4 096), livrés
+// avec le site dans web/public/identification : il ne lit plus rien dans le dépôt, qui peut donc être privé.
 
 import { CATEGORIES } from "./contribute";
 

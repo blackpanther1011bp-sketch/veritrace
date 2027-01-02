@@ -110,8 +110,8 @@ d'étiquette.
   lancement à la main), script `.github/scripts/identification.py`. Tri strict : catégorie de vêtement, nom contenant
   un type de vêtement de VeriTrace, marque renseignée, code-barres valide, hors codes internes aux magasins, absent du
   registre officiel.
-- Stockage : 4 096 petits fichiers JSON dans la branche `donnees-identification`, servis par le site sous
-  `/identification/NNNN.json` (réécriture dans `web/vercel.json`). **Rien dans la base de données.**
+- Stockage : 4 096 petits fichiers JSON dans la branche `donnees-identification`, à recopier dans
+  `web/public/identification/` : le site les sert lui-même sous `/identification/NNNN.json`. **Rien dans la base de données.**
 - Côté site : `web/src/lib/identify.ts`.
 - Limites connues : la copie date de novembre 2024 ; les noms viennent de flux de marchands (parfois en anglais,
   avec la taille ou la couleur) ; le type proposé peut être faux (« chemise oxford Tee Jays » classée T-shirt), il

@@ -2,7 +2,7 @@ name: Identification des vêtements (Nudger)
 
 # Fabrique les fichiers qui permettent de reconnaître (marque, nom, type) un vêtement absent du registre officiel,
 # à partir de la base ouverte de codes-barres de Nudger. Publie le résultat dans la branche donnees-identification,
-# que le site consulte seulement quand un code-barres est inconnu. Rien n'est écrit dans la base de données.
+# à recopier ensuite dans web/public/identification (le site les sert lui-même, seulement quand un code-barres est inconnu). Rien n'est écrit dans la base de données.
 # Lancement à la main : la copie utilisée (Zenodo, novembre 2024) ne change pas.
 on:
   workflow_dispatch:
