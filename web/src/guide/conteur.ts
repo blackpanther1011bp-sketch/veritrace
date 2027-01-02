@@ -1,5 +1,6 @@
 // Ce qu'il dit à voix haute : des phrases enregistrées d'avance (enregistres.ts), la même voix sur tous les téléphones, avec de
-// vrais silences. S'il manque un seul morceau, ou sans réseau, c'est la voix du téléphone qui parle, du début à la fin.
+// vrais silences. Sans réseau au départ, c'est la voix du téléphone qui parle, du début à la fin. Une fois la visite commencée
+// avec la voix enregistrée, elle ne change plus : si le son d'une réponse n'arrive pas, la réponse se lit dans la bulle.
 import { relireSons, type Son } from "../magasin/bouche";
 import { Voix } from "../magasin/voix";
 import { adresse, empreinte, morceaux } from "./enregistres";
@@ -8,6 +9,11 @@ import type { Phrase } from "./explication";
 /** entre deux morceaux d'une même phrase, puis entre deux phrases, en secondes */
 const SOUFFLE = 0.22;
 const PAUSE = 0.5;
+
+/** le temps que l'iPhone quitte le son d'un appel, quand le micro vient de se fermer */
+const BASCULE = 0.3;
+/** le temps de lire une phrase qu'on n'entend pas */
+const lecture = (texte: string) => 0.9 + texte.split(" ").length * 0.33;
 
 /** Une marque arrivée au registre après l'enregistrement : il dit tout le reste, son nom se lit dans la bulle. */
 const facultatif = (texte: string) => texte.startsWith("De la marque ");
@@ -35,7 +41,11 @@ export class Conteur {
   /** il commence ce morceau ; `duree` en secondes si on la connaît, et `suivi` si on connaît ses sons : les lèvres les suivent */
   onPhrase: (texte: string, duree?: number, suivi?: Suivi) => void = () => undefined;
   onMot: (caractere: number) => void = () => undefined;
+  /** le son d'une réponse n'est pas arrivé : elle se lit */
+  onManque: () => void = () => undefined;
   private secours = new Voix();
+  /** les fichiers tels quels : légers, on les garde tous ; les sons décodés prennent trente fois plus de place */
+  private fichiers = new Map<string, Promise<ArrayBuffer>>();
   private sons = new Map<string, Promise<AudioBuffer>>();
   private prets = new Map<string, AudioBuffer>();
   private levres = new Map<string, Record<string, string>>();
@@ -47,13 +57,26 @@ export class Conteur {
   private canal = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("vt_voix");
   private qui = "homme";
   private silence = false;
+  /** le micro est ouvert, ou se rouvrira dès qu'il aura fini de parler */
+  private ecoute = false;
+  /** la voix du téléphone parle */
+  private auSecours = false;
+  private ferme = false;
+  /** les sons de la dernière réponse */
+  private passage: string[] = [];
   /** tout est téléchargé pour cette voix */
   private complet = "";
+  /** la dernière préparation de la visite : elle dit si tout est arrivé */
+  visite: Promise<boolean> = Promise.resolve(false);
   /** décidé à la première phrase, et gardé : on ne change pas de voix au milieu d'une visite */
   private mode: "sons" | "telephone" | null = null;
 
   constructor() {
-    this.secours.onParle = (oui) => this.onParle(oui);
+    this.secours.onParle = (oui) => {
+      this.onParle(oui);
+      this.auSecours = oui;
+      this.regler();
+    };
     this.secours.onPhrase = (t) => this.onPhrase(t);
     this.secours.onMot = (c) => this.onMot(c);
     // une autre page de l'application se met à parler : celle-ci se tait
@@ -67,28 +90,55 @@ export class Conteur {
     this.silence = this.secours.muette = oui;
   }
 
-  /** Télécharge d'avance tout ce qu'il dira. Renvoie faux si un morceau manque : le téléphone parlera à sa place. */
-  async preparer(phrases: readonly Phrase[]): Promise<boolean> {
+  /** Prépare tout ce qu'il va dire. Renvoie faux si un morceau manque. `passage` : une réponse, oubliée à la suivante. */
+  async preparer(phrases: readonly Phrase[], passage = false): Promise<boolean> {
     const qui = this.qui;
     const textes = [...new Set(phrases.flatMap(morceaux))];
+    if (passage) {
+      const ici = new Set(textes.map((t) => adresse(t, qui)));
+      for (const a of this.passage) if (!ici.has(a)) (this.sons.delete(a), this.prets.delete(a));
+      this.passage = [...ici].filter((a) => !this.prets.has(a) || this.passage.includes(a));
+    }
     // sans ce fichier, il parle quand même : la bouche devine les sons
     if (!this.levres.has(qui)) void fetch(`/voix/levres-${qui}.json`).then((r) => r.json()).then((j: Record<string, string>) => this.levres.set(qui, j), () => undefined);
     try {
       await Promise.all(textes.map((t) => this.charger(adresse(t, qui)).catch((e: unknown) => { if (!facultatif(t)) throw e; })));
-      this.complet = qui;
+      if (!passage) this.complet = qui;
       return true;
     } catch {
       return false;
     }
   }
+  /** Télécharge sans presser ce qu'on lui demandera peut-être : la réponse partira tout de suite, avec la même voix. */
+  async avancer(phrases: readonly Phrase[]) {
+    const qui = this.qui;
+    const file = [...new Set(phrases.flatMap(morceaux))].map((t) => adresse(t, qui)).filter((a) => !this.fichiers.has(a));
+    const un = async () => {
+      for (let a = file.shift(); a && !this.ferme && qui === this.qui; a = file.shift()) await this.telecharger(a).catch(() => undefined);
+    };
+    await Promise.all([un(), un(), un()]);
+  }
+  private telecharger(a: string): Promise<ArrayBuffer> {
+    let p = this.fichiers.get(a);
+    if (!p) {
+      p = (async () => {
+        // un réseau de téléphone se coupe un instant : on redemande une fois
+        const r = await fetch(a).catch(() => new Promise<Response>((ok, non) => window.setTimeout(() => fetch(a).then(ok, non), 500)));
+        // une adresse inconnue renvoie la page de l'application, pas un son
+        if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("audio/")) throw new Error(a);
+        return r.arrayBuffer();
+      })();
+      p.catch(() => this.fichiers.delete(a));
+      this.fichiers.set(a, p);
+    }
+    return p;
+  }
   private charger(a: string): Promise<AudioBuffer> {
     let p = this.sons.get(a);
     if (!p) {
       p = (async () => {
-        const r = await fetch(a);
-        // une adresse inconnue renvoie la page de l'application, pas un son
-        if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("audio/")) throw new Error(a);
-        const son = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await r.arrayBuffer());
+        // décoder vide le fichier : on lui en donne une copie
+        const son = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData((await this.telecharger(a)).slice(0));
         this.prets.set(a, son);
         return son;
       })();
@@ -117,19 +167,31 @@ export class Conteur {
     }
   }
 
-  /** Le micro s'ouvre ou se ferme. Sur iPhone, une page réglée pour parler seulement ne peut pas écouter. */
+  /**
+   * Le micro s'ouvre ou se ferme. Sur iPhone, une page réglée pour parler seulement ne peut pas écouter ; et réglée pour
+   * écouter, tout ce qu'elle dit sort comme au téléphone, étouffé. On ne la règle donc pour écouter que pendant qu'il se tait.
+   */
   micro(ouvert: boolean) {
+    this.ecoute = ouvert;
+    this.regler();
+  }
+  private regler() {
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = ouvert ? "play-and-record" : "playback";
+    const type = this.ecoute && !this.enCours && !this.auSecours ? "play-and-record" : "playback";
+    if (session && session.type !== type) session.type = type;
   }
 
   /** Dit cette phrase après celles qui attendent. */
   dire(phrase: Phrase, debut: () => void, fin: () => void = () => undefined) {
     this.mode ??= this.complet === this.qui && this.sortie ? "sons" : "telephone";
     const sait = this.mode === "sons" && !this.silence && !!this.sortie && morceaux(phrase).every((t) => facultatif(t) || this.prets.has(adresse(t, this.qui)));
-    if (!sait && !this.enCours) return this.secours.dire(phrase.texte, debut, fin);
+    if (!sait && !this.enCours) {
+      const manque = this.mode === "sons" && !this.silence;
+      if (manque) this.onManque();
+      return this.secours.dire(phrase.texte, debut, fin, manque);
+    }
     this.file.push({ phrase, debut, fin });
-    if (!this.enCours) this.suivante();
+    if (!this.enCours) this.suivante(true);
   }
   taire() {
     this.file = [];
@@ -138,9 +200,11 @@ export class Conteur {
     window.clearTimeout(this.minuteur);
     this.couper();
     this.secours.taire();
+    this.regler();
     if (parlait) this.onParle(false);
   }
   fermer() {
+    this.ferme = true;
     this.taire();
     this.secours.fermer();
     this.canal?.close();
@@ -158,12 +222,18 @@ export class Conteur {
       // déjà fini
     }
   }
-  private suivante() {
+  private suivante(premiere = false) {
     const x = (this.enCours = this.file.shift() ?? null);
-    if (!x) return this.onParle(false);
+    if (!x) {
+      this.regler();
+      return this.onParle(false);
+    }
     this.canal?.postMessage("");
     x.debut();
+    // l'oreille se ferme d'abord, puis le téléphone quitte le son d'un appel
     this.onParle(true);
+    if (this.enCours !== x) return;
+    this.regler();
     const liste = morceaux(x.phrase);
     const jouer = (i: number, reveille = false) => {
       if (this.enCours !== x) return;
@@ -180,7 +250,8 @@ export class Conteur {
           if (!this.enCours) this.suivante();
         });
       };
-      if (!son || !this.sortie) return void apres();
+      // le nom d'une marque se lit dans la bulle ; une phrase entière, on laisse le temps de la lire
+      if (!son || !this.sortie) return void (facultatif(liste[i]) ? apres() : attendre(lecture(liste[i]), apres));
       const sortie = this.sortie;
       // le micro ou un appel a pu arrêter le son du téléphone : on le rouvre avant de parler
       if (sortie.state !== "running" && !reveille) {
@@ -206,6 +277,7 @@ export class Conteur {
       // la fin du son est comptée, pas attendue : un appel ou un écran verrouillé ne laisse pas le guide muet pour toujours
       attendre(son.duration + 0.02, apres);
     };
-    jouer(0);
+    if (this.ecoute && premiere) this.minuteur = window.setTimeout(() => jouer(0), BASCULE * 1000);
+    else jouer(0);
   }
 }

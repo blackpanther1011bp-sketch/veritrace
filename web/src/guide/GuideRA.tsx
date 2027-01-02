@@ -8,15 +8,17 @@ import { PanneauAllure } from "../magasin/PanneauAllure";
 import { Conteur } from "./conteur";
 import { charger } from "./comprendre";
 import { demanderCapteurs, mesurerLumiere, suivre } from "./capteurs";
-import { Dialogue, REPOS } from "./dialogue";
+import { Dialogue, REPOS, sujets } from "./dialogue";
 import { BIENVENUE, choisirMieux, colonnes, direColonne, expliquer, type Moment, type Phrase, type Scene } from "./explication";
 import "./guide.css";
 import { Questions } from "./Questions";
-import { PETITS, type Petit, type Sujet } from "./savoir";
+import { PETITS, reponses, type Petit, type Sujet } from "./savoir";
 import type { SceneGuide } from "./scene";
 
 type Etape = "charge" | "accueil" | "sol" | "visite" | "erreur";
 const NOMS: Record<Scene, string> = { note: "La note", climat: "Le climat", etapes: "Les étapes", mieux: "Mieux" };
+/** pendant que le son arrive */
+const PATIENCE = "Un instant…";
 
 /** Safari demande la permission d'utiliser les capteurs ; ailleurs, aucune question. */
 const IPHONE = /iPhone|iPad/.test(navigator.userAgent);
@@ -56,11 +58,15 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   const [questions, setQuestions] = useState(false);
   const [dialogue, setDialogue] = useState(REPOS);
   const [parle, setParle] = useState(false);
+  /** le son de la réponse n'est pas arrivé */
+  const [sansSon, setSansSon] = useState(false);
   const oreille = useRef<Dialogue | null>(null);
   /** la partie où l'on était avant de poser des questions */
   const avant = useRef<Scene>("note");
   /** les dernières phrases dites : « répétez » */
   const dernieres = useRef<Phrase[]>([]);
+  /** il attend le son de ce qu'il va dire ; autre chose commence : il n'attend plus */
+  const attente = useRef<object | null>(null);
   const choisir = useRef<HTMLButtonElement>(null);
   const fermer = useRef(onClose);
   fermer.current = onClose;
@@ -70,6 +76,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     const [v, g] = [voix.current, guide.current];
     if (!v || !g) return;
     window.clearTimeout(suite.current);
+    attente.current = null;
     v.taire();
     dernieres.current = phrases;
     phrases.forEach((p, i) =>
@@ -89,7 +96,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
   const preparerVoix = useCallback(
     (v: Conteur, sexe: string) => {
       const c = colonnes(product);
-      void v.preparer([BIENVENUE, ...expliquer(product, mieux.current, sexe).flatMap((m) => m.phrases), ...c.map((x) => direColonne(x, c))]);
+      v.visite = v.preparer([BIENVENUE, ...expliquer(product, mieux.current, sexe).flatMap((m) => m.phrases), ...c.map((x) => direColonne(x, c))]);
     },
     [product],
   );
@@ -112,20 +119,22 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     [dire, product],
   );
 
-  /** Ce qu'il répond est enregistré aussi : on attend le son un instant, sinon le téléphone parle à sa place. */
+  /** Ce qu'il répond est enregistré aussi. On attend le son : jamais une autre voix au milieu de la conversation. */
   const direBientot = useCallback(
     async (phrases: Phrase[]) => {
       const v = voix.current;
       if (!v) return;
       window.clearTimeout(suite.current);
       v.taire();
+      setSansSon(false);
       const jeton = (attente.current = {});
-      await Promise.race([v.preparer(phrases), new Promise((ok) => window.setTimeout(ok, 2500))]);
+      const patience = window.setTimeout(() => attente.current === jeton && setBulle(PATIENCE), 500);
+      await Promise.race([v.preparer(phrases, true), new Promise((ok) => window.setTimeout(ok, 12_000))]);
+      window.clearTimeout(patience);
       if (attente.current === jeton) dire(phrases);
     },
     [dire],
   );
-  const attente = useRef<object | null>(null);
   const discuter = useCallback(() => {
     if (oreille.current) return oreille.current;
     const d = new Dialogue(
@@ -135,7 +144,8 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
           if (!g) return;
           setScene(null);
           g.montrer({ titre: s.theme, grand: s.ecran[0], legende: s.ecran[1] }, product, mieux.current);
-          void direBientot(s.phrases);
+          // ce qu'on lui demandera sans doute après
+          void direBientot(s.phrases).then(() => voix.current?.avancer(sujets(s.suite).flatMap((x) => x.phrases)));
         },
         petit: (p: Petit) => void direBientot([PETITS[p === "doute" && gardee().sexe === "femme" ? "douteElle" : p]]),
         scene: (s) => {
@@ -182,6 +192,7 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
         };
         v.onPhrase = (t, duree, suivi) => g.levres(t, duree, suivi);
         v.onMot = (c) => g.mot(c);
+        v.onManque = () => setSansSon(true);
         voix.current = v;
         preparerVoix(v, gardee().sexe);
         g.onColonne = (c) => dire([direColonne(c, colonnes(product))]);
@@ -258,7 +269,18 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     setBulle("");
     g.onArrive = () => {
       g.onArrive = () => undefined;
-      dire([BIENVENUE], () => (suite.current = window.setTimeout(() => ouvrir("note", true), 250)));
+      const v = voix.current;
+      if (!v) return;
+      const jeton = (attente.current = {});
+      const patience = window.setTimeout(() => attente.current === jeton && setBulle(PATIENCE), 500);
+      // la voix se choisit maintenant, pour toute la visite : un réseau lent ne doit pas donner celle du téléphone
+      void Promise.race([v.visite, new Promise((ok) => window.setTimeout(ok, 8000))]).then(() => {
+        window.clearTimeout(patience);
+        if (attente.current !== jeton) return;
+        dire([BIENVENUE], () => (suite.current = window.setTimeout(() => ouvrir("note", true), 250)));
+        // les premières questions, pendant qu'il parle du vêtement
+        void v.avancer([...Object.values(PETITS), ...REPOS.idees.flatMap((s) => s.phrases)]);
+      });
     };
     g.entrer();
   };
@@ -342,6 +364,9 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
     attente.current = null;
     voix.current?.taire();
     setBulle("");
+    setSansSon(false);
+    // toutes ses réponses arrivent doucement, sauf si l'on économise ses données
+    if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) void voix.current?.avancer([...REPOS.idees.flatMap((s) => s.phrases), ...reponses(allure.sexe)]);
     setDialogue(REPOS);
     setQuestions(true);
     void charger();
@@ -464,6 +489,11 @@ export default function GuideRA({ product, onClose, onPanneau }: { product: Prod
               <p>{bulle}</p>
               {questions && dialogue.source && <p className="guide-source">Source : {dialogue.source}</p>}
             </div>
+          )}
+          {questions && sansSon && (
+            <p className="guide-avis" role="status">
+              Le son de cette réponse n'arrive pas : vous pouvez la lire.
+            </p>
           )}
           {questions && <Questions etat={dialogue} parle={parle} elle={allure.sexe === "femme"} demander={(t) => void discuter().demander([t])} toucher={(s) => discuter().repondre(s)} micro={() => (voix.current?.reveiller(), discuter().micro())} fermer={reprendre} />}
           {!questions && <div className="guide-parties" role="group" aria-label="Ce que le guide explique">

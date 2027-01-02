@@ -5,7 +5,7 @@ import { laquelle } from "./timbre";
 
 export class Voix {
   muette = false;
-  private file: { texte: string; debut: () => void; fin: () => void }[] = [];
+  private file: { texte: string; debut: () => void; fin: () => void; muet: boolean }[] = [];
   private enCours: { fin: () => void; minuteur: number } | null = null;
   /** la voix d'avant vient d'être coupée : le téléphone met un instant à se taire vraiment */
   private coupee = 0;
@@ -35,9 +35,9 @@ export class Voix {
   reveiller() {
     if (window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
   }
-  /** Dit ce texte après ce qu'il est déjà en train de dire. */
-  dire(texte: string, debut: () => void, fin: () => void = () => undefined) {
-    this.file.push({ texte, debut, fin });
+  /** Dit ce texte après ce qu'il est déjà en train de dire. `muet` : sans voix, le temps de lire la bulle. */
+  dire(texte: string, debut: () => void, fin: () => void = () => undefined, muet = false) {
+    this.file.push({ texte, debut, fin, muet });
     if (!this.enCours) this.suivant();
   }
   /** Se tait tout de suite. */
@@ -57,7 +57,7 @@ export class Voix {
     const lu = pourVoix(x.texte);
     // sans voix, on laisse le temps de lire la bulle
     const duree = 900 + lu.split(" ").length * 330;
-    const choisie = this.muette ? null : laquelle(window.speechSynthesis?.getVoices() ?? [], this.sexe);
+    const choisie = this.muette || x.muet ? null : laquelle(window.speechSynthesis?.getVoices() ?? [], this.sexe);
     const voix = choisie?.voix;
     let clos = false;
     const fin = () => {

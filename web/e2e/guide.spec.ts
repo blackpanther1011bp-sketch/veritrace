@@ -399,3 +399,86 @@ test("on lui pose des questions : par écrit, en les touchant ou à voix haute ;
   expect(large).toBeLessThanOrEqual(0);
   expect(erreurs).toEqual([]);
 });
+
+test("pendant les questions, sa voix ne change pas : réseau lent, réseau coupé, ou micro ouvert sur un iPhone", async ({ page }) => {
+  await page.addInitScript(() => {
+    type Essai = { __joues: string[]; __ecoutes: string[]; __telephone: number; __dictee: unknown; SpeechRecognition: unknown };
+    const w = window as unknown as Essai;
+    Object.assign(w, { __joues: [], __ecoutes: [], __telephone: 0 });
+    // l'iPhone : « play-and-record » donne à tout le son la qualité d'un appel
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { value: session });
+    const jouer = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      if (this.buffer && this.buffer.duration > 0.1) w.__joues.push(session.type);
+      return jouer.apply(this, a);
+    };
+    // le téléphone a une voix française, prête à prendre la parole
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class { voice = null; lang = ""; rate = 1; pitch = 1; constructor(public text: string) {} } });
+    speechSynthesis.getVoices = () => [{ name: "Thomas", voiceURI: "com.apple.voice.compact.fr-FR.Thomas", lang: "fr-FR", default: false, localService: true }];
+    speechSynthesis.speak = (u) => void (u.text.trim() && w.__telephone++);
+    w.SpeechRecognition = class {
+      onstart = () => undefined;
+      onend = () => undefined;
+      start() {
+        w.__dictee = this;
+        w.__ecoutes.push(session.type);
+        setTimeout(() => this.onstart(), 5);
+      }
+      abort() {
+        setTimeout(() => this.onend(), 5);
+      }
+    };
+  });
+  let reseau: "bon" | "lent" | "coupe" = "bon";
+  let recus = 0;
+  await page.route("**/voix/homme/*.mp3", async (r) => {
+    recus++;
+    if (reseau === "lent") await new Promise((ok) => setTimeout(ok, 3500));
+    await (reseau === "coupe" ? r.abort() : r.continue()).catch(() => undefined);
+  });
+  const lire = () => page.evaluate(() => { const w = window as unknown as { __joues: string[]; __ecoutes: string[]; __telephone: number }; return { joues: w.__joues, ecoutes: w.__ecoutes, telephone: w.__telephone }; });
+  const erreurs = await ouvrir(page);
+  await expect.poll(() => recus, { timeout: 30_000 }).toBeGreaterThan(25);
+  await page.waitForTimeout(1500);
+  reseau = "lent";
+  await page.getByRole("button", { name: "Ouvrir la caméra" }).click();
+  await expect(page.locator(".guide-ra[data-etape=visite]")).toBeVisible();
+  await passer(page, 6);
+  await expect.poll(async () => (await lire()).joues.length, { timeout: 15_000 }).toBeGreaterThan(0);
+
+  // réseau lent : il fait attendre, puis répond avec sa voix
+  await page.getByRole("button", { name: "Poser une question" }).click();
+  await expect(bulle(page)).toContainText("posez-moi votre question", { timeout: 15_000 });
+  const avant = (await lire()).joues.length;
+  await page.getByRole("button", { name: "Toutes les questions" }).click();
+  await page.getByRole("button", { name: "C'est quoi, le passeport numérique ?" }).click();
+  await expect(bulle(page)).toContainText("Un instant", { timeout: 3000 });
+  await expect(bulle(page)).toContainText("carte d'identité d'un vêtement", { timeout: 15_000 });
+  await expect.poll(async () => (await lire()).joues.length).toBeGreaterThan(avant);
+
+  // à voix haute : le micro est réglé pour écouter, mais sa réponse garde le son normal
+  await page.getByRole("button", { name: /Parler|parle/ }).click();
+  await expect.poll(async () => (await lire()).ecoutes.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const dits = (await lire()).joues.length;
+  await page.evaluate(() => {
+    const r = Object.assign([{ transcript: "c'est quoi le greenwashing" }], { isFinal: true });
+    (window as unknown as { __dictee: { onresult: (e: unknown) => void } }).__dictee.onresult({ resultIndex: 0, results: [r] });
+  });
+  await expect(bulle(page)).toContainText("se dire plus écologique qu'on ne l'est vraiment", { timeout: 20_000 });
+  await expect.poll(async () => (await lire()).joues.length, { timeout: 10_000 }).toBeGreaterThan(dits);
+  await page.getByRole("button", { name: /écoute|parle|instant/i }).click();
+
+  // réseau coupé : la réponse se lit, le téléphone ne prend pas la parole
+  reseau = "coupe";
+  await page.getByRole("button", { name: "Toutes les questions" }).click();
+  await page.getByRole("button", { name: "Que dit la loi au Maroc ?" }).click();
+  await expect(bulle(page)).toContainText("31-08", { timeout: 20_000 });
+  await expect(page.getByText("Le son de cette réponse n'arrive pas")).toBeVisible();
+
+  const { joues, ecoutes, telephone } = await lire();
+  expect(new Set(joues)).toEqual(new Set(["playback"]));
+  expect(new Set(ecoutes)).toEqual(new Set(["play-and-record"]));
+  expect(telephone).toBe(0);
+  expect(erreurs).toEqual([]);
+});
