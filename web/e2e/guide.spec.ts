@@ -386,7 +386,7 @@ test("on lui pose des questions : par écrit, en les touchant ou à voix haute ;
     const d = (window as unknown as { __dictee: { onresult: (e: unknown) => void } }).__dictee;
     d.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "quels sont les concurrents" }], { isFinal: true })] });
   });
-  await expect(bulle(page)).toContainText("Clear Fashion et Good On You", { timeout: 15_000 });
+  await expect(bulle(page)).toContainText("Clear Fashion, et Good On You", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "J'écoute" })).toHaveCount(0);
   await page.getByRole("button", { name: /Il parle|Un instant/ }).click();
   // la liste complète, puis retour au vêtement
