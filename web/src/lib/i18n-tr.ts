@@ -588,7 +588,7 @@ export const tr: Dict = {
   "legal.navAria": "Yasal bilgiler",
   "legal.otherAria": "Diğer yasal bilgiler",
   "legal.updated": "Son güncelleme: {date}.",
-  "legal.updatedDate": "28 Aralık 2026",
+  "legal.updatedDate": "2 Ocak 2027",
   "legal.arNotice": "Bu yasal metinler, esas alınan sürüm olan Fransızcadır.",
   "contact.title": "Bize yazın",
   "contact.subject": "Konu",

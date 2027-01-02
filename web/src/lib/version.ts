@@ -22,3 +22,16 @@ export function reloadForNewVersion(): boolean {
   window.location.reload();
   return true;
 }
+
+/** Le site a-t-il été mis à jour depuis l'ouverture de cette page ? Sans réponse rapide du serveur : non. */
+export async function versionDepassee(): Promise<boolean> {
+  const programme = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]');
+  if (!programme) return false; // en développement
+  try {
+    const r = await fetch("/", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+    const page = r.ok ? await r.text() : "";
+    return page.includes("/assets/index-") && !page.includes(new URL(programme.src).pathname);
+  } catch {
+    return false;
+  }
+}

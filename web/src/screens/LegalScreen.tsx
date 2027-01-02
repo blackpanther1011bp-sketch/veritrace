@@ -158,7 +158,13 @@ function Privacy() {
       </p>
       <p>
         La caméra sert à lire les codes-barres et les étiquettes. Les images restent sur l'appareil, sauf la photo d'une étiquette que vous choisissez
-        d'envoyer pour le calcul.
+        d'envoyer pour le calcul. En réalité augmentée, l'image de la caméra s'affiche derrière le guide : elle n'est ni enregistrée ni envoyée.
+      </p>
+      <p>
+        Le micro ne s'ouvre que si vous touchez « Parler » pour poser une question au guide. Votre voix est changée en texte par le service vocal de votre
+        téléphone ou de votre navigateur (par exemple Apple ou Google), qui peut la traiter sur ses serveurs selon ses propres règles. VeriTrace ne reçoit ni
+        votre voix ni votre question : la réponse est cherchée sur votre appareil. Vous pouvez aussi écrire ou toucher une question. L'apparence choisie pour le
+        guide reste sur votre appareil.
       </p>
 
       <p>

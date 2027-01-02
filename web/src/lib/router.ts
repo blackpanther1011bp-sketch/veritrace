@@ -68,12 +68,17 @@ export type Route =
   | { name: "team" }
   | { name: "studies" }
   | { name: "studyPro" }
+  | { name: "store" }
   | { name: "passport"; id: string }
   | { name: "manage"; id: string; key: string }
   | { name: "legal"; page: "confidentialite" | "mentions-legales" | "conditions" };
 
 /** Code d'un vêtement : code-barres (8 à 14 chiffres) ou étiquette lue sans code-barres (L + 12 caractères). */
 export const PRODUCT_CODE = /^(\d{8,14}|L[0-9a-f]{12})$/;
+
+/** Le magasin en 3D n'est pas encore publié : sur le site public, son adresse mène à l'accueil. */
+const SITE_PUBLIC = /^veritrace(-wine|-studiokante|-git-main-studiokante)?\.vercel\.app$/;
+export const pagesDEssai = (hote = globalThis.location?.hostname ?? ""): boolean => !SITE_PUBLIC.test(hote);
 
 export function parseRoute(fullPath: string): Route {
   const [path, query = ""] = fullPath.split("?");
@@ -105,6 +110,7 @@ export function parseRoute(fullPath: string): Route {
   }
   if (parts[0] === "passeport" && /^[0-9a-f]{12}$/.test(ean)) return { name: "passport", id: ean };
   if (parts[0] === "ar") return { name: "ar" };
+  if (parts[0] === "magasin" && pagesDEssai()) return { name: "store" };
   if (parts[0] === "confidentialite" || parts[0] === "mentions-legales" || parts[0] === "conditions") return { name: "legal", page: parts[0] };
   return { name: "scan" };
 }

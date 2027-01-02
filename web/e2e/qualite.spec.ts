@@ -60,7 +60,8 @@ test.describe("Sécurité", () => {
     expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(h["x-frame-options"]).toBe("DENY");
     expect(h["x-content-type-options"]).toBe("nosniff");
-    expect(h["permissions-policy"]).toContain("microphone=()");
+    // le micro sert au guide du magasin 3D, sur appui et avec l'accord du navigateur ; jamais à un autre site
+    expect(h["permissions-policy"]).toContain("microphone=(self)");
   });
 
   test("aucune ressource chargée depuis un autre site (polices comprises)", async ({ page }) => {

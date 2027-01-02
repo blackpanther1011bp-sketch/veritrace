@@ -34,6 +34,8 @@ const EquipeScreen = lazy(() => import("./screens/EquipeScreen"));
 const EtudesScreen = lazy(() => import("./screens/EtudesScreen"));
 // Étude vue par un professionnel (démonstration réservée à l'équipe tant qu'elle n'est pas publiée), chargée à part
 const EtudeProScreen = lazy(() => import("./screens/EtudeProScreen"));
+// Essai du magasin en 3D : page sans lien depuis l'application, moteur 3D chargé seulement ici
+const MagasinScreen = lazy(() => import("./screens/MagasinScreen"));
 
 // QR code imprimé sur une étiquette (GS1 Digital Link : https://…/01/<GTIN>?passeport=…), ouvert avec
 // l'appareil photo du téléphone : on redirige vers la page du passeport ou la fiche du vêtement.
@@ -64,13 +66,14 @@ const SCREEN_TITLES: Record<ReturnType<typeof parseRoute>["name"], Key> = {
   // page réservée à l'équipe, en français seulement : même titre que la page Équipe
   studies: "title.team",
   studyPro: "title.team",
+  store: "title.selection",
   passport: "title.passport",
   manage: "title.manage",
   legal: "title.legal",
 };
 
 /** Pages où la question de l'accord n'est pas posée : informations légales (à lire avant de répondre) et équipe. */
-const SANS_QUESTION = new Set<ReturnType<typeof parseRoute>["name"]>(["legal", "team", "studies", "studyPro"]);
+const SANS_QUESTION = new Set<ReturnType<typeof parseRoute>["name"]>(["legal", "team", "studies", "studyPro", "store"]);
 
 export default function App() {
   const path = useRoute();
@@ -92,7 +95,8 @@ function Ecran({ path }: { path: string }) {
 
   // Titre de l'onglet par écran (lecteurs d'écran, historique, favoris)
   useEffect(() => {
-    document.title = `${t(SCREEN_TITLES[route.name])} · VeriTrace`;
+    // le magasin est une page d'essai, en français seulement
+    document.title = `${route.name === "store" ? "Le magasin" : t(SCREEN_TITLES[route.name])} · VeriTrace`;
   }, [route.name]);
 
   switch (route.name) {
@@ -144,6 +148,12 @@ function Ecran({ path }: { path: string }) {
       return (
         <Suspense fallback={<div className="screen" />}>
           <EtudeProScreen />
+        </Suspense>
+      );
+    case "store":
+      return (
+        <Suspense fallback={<div className="screen" />}>
+          <MagasinScreen />
         </Suspense>
       );
     case "passport":
